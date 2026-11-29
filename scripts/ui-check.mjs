@@ -130,6 +130,11 @@ function measure(scopeSel) {
   // U2 同じ働きの入口が二重（見えているものだけ）
   const GROUPS = [['見やすさ', '[data-a11y-open]'], ['引き継ぎ', '[data-hk]'], ['共有', '[data-share]'], ['感想', 'a[data-feedback],a[href*="docs.google.com/forms"]'], ['応援', 'a[href*="ko-fi.com"]']];
   const dup = GROUPS.map(([n, sel]) => [n, [...scope.querySelectorAll(sel)].filter(vis).length]).filter(([, k]) => k > 1).map(([n, k]) => `${n}×${k}`);
+  // 共通の「見やすさ」があるのに、画面にもう1つ文字の大きさを選ぶ所がある（見やすさの窓の「文字の大きさ」と同じ働き。開いた窓の中は数えない）。
+  // 2026-11-29 rekishi-narabe のホームの「文字 あ あ あ」が残り、押せる部品が 19 で上限を超えた（incidents/2026-11-29-home-max-duplicate-font-size.md）
+  const fsOwn = [...scope.querySelectorAll('[aria-label*="文字の大きさ"],[aria-label*="文字サイズ"]')].filter(vis).filter((e) => !e.closest('dialog[open],[role=dialog]'));
+  // 177本のゲームに同じ形が残っていて一度に直せないため、今は ::warning:: で知らせるだけ（全部を直したら dup に入れて落とす）
+  const fsDup = !!fsOwn.length && [...scope.querySelectorAll('[data-a11y-open]')].some(vis);
   // U10〜U12 ページの分け方（見えている見出し・長さ・畳みの入れ子・画面の数）
   const h2 = [...scope.querySelectorAll('h2')].filter(vis).length;
   const tall = scopeSel ? 0 : Math.round((document.documentElement.scrollHeight / innerHeight) * 10) / 10;
@@ -138,7 +143,7 @@ function measure(scopeSel) {
   // U13 遊び方のあるゲームは、ページの上の右に共通の「？ 遊び方」（game-core 版5から）
   const howto = typeof window.openHow === 'function' || !!document.getElementById('howto');
   const helpMiss = !!(window.Core && window.Core.v >= 5 && howto && !document.getElementById('core-help'));
-  return { helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
+  return { helpMiss, first, tiny, unnamed, small, overflow, covered, dup, fsDup, h2, tall, nest, dest, split: dest > 0 };
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -195,6 +200,7 @@ if (process.exitCode === 2) process.exit(2);
 
 const fails = [];
 const warns = [];
+const fsWarns = []; // 見やすさと文字の大きさの二重（U2。今は知らせるだけ）
 const rows = [];
 const s0 = (key) => screens.find((x) => `${x.name}@` === key.slice(0, x.name.length + 1)) || {};
 for (const [key, r] of Object.entries(results)) {
@@ -204,6 +210,7 @@ for (const [key, r] of Object.entries(results)) {
   if (r.covered.length && !allowed('covered', key)) bad.push(`固定の部品の下に隠れた押せる所 ${r.covered.length}（${r.covered.join(' / ')}。U1）`);
   if (r.helpMiss && !allowed('help', key)) bad.push('遊び方があるのに、ページの上の右の「？ 遊び方」が無い（game-core を node scripts/sync-template.mjs で写す。U13）');
   if (r.dup.length && !allowed('dup', key)) bad.push(`同じ働きの入口が二重（${r.dup.join('・')}。U2）`);
+  if (r.fsDup && !allowed('dup-fs', key)) fsWarns.push(key);
   if (s0(key).home && Number(key.split('@')[1]) <= 500 && r.first > HOME_MAX && !allowed('home-max', key)) bad.push(`ホームで開いてすぐ見える押せる部品 ${r.first}（${HOME_MAX} まで。畳むか別の画面へ。U3）`);
   if (r.unnamed.length && !allowed('unnamed', key)) bad.push(`名前の無いボタン ${r.unnamed.length}（${r.unnamed.join(' / ')}）`);
   if (r.overflow && !allowed('overflow', key)) bad.push('横にはみ出している（U4）');
@@ -234,6 +241,7 @@ if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMA
 
 // 前からあるペライチ（U10〜U12）は落とさず知らせる。直し方は routines/ui-rules.md「ページの分け方」
 if (warns.length) console.log(`\n${warns.map((x) => `::warning::ページを分けるとよい（U10〜U12）: ${x}`).join('\n')}`);
+if (fsWarns.length) console.log(`\n::warning::見やすさと文字の大きさの二重（U2）: ${fsWarns.join('・')}（画面の「文字の大きさ」を消し、フッターの「見やすさ」だけにする。incidents/2026-11-29-home-max-duplicate-font-size.md）`);
 if (update) {
   if (!basePath) { console.error('設定に baseline が無いので書けません'); process.exit(2); }
   const out = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));

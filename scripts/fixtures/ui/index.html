@@ -11,5 +11,7 @@
 if(location.search.includes('bad')){const b=document.body;for(let i=0;i<3;i++){const x=document.createElement('button');x.textContent='足した'+i;b.append(x)}
 const t=document.createElement('button');t.textContent='?';t.style.cssText='min-width:0;min-height:0;width:16px;height:16px;padding:0';b.append(t);
 const n=document.createElement('button');n.textContent='✕';b.append(n);
-const w=document.createElement('div');w.style.width='2000px';w.textContent='はみ出し';b.append(w)}</script>
+const w=document.createElement('div');w.style.width='2000px';w.textContent='はみ出し';b.append(w)}
+if(location.search.includes('dup')){const b=document.body;const g=document.createElement('div');g.setAttribute('role','group');g.setAttribute('aria-label','文字の大きさ');g.innerHTML='<button aria-label="文字 ふつう">あ</button><button aria-label="文字 大きい">あ</button>';b.append(g);
+const f=document.createElement('footer');f.innerHTML='<a href="#" data-a11y-open>見やすさ</a>';b.append(f)}</script>
 </body></html>
