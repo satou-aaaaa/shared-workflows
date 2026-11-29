@@ -33,7 +33,7 @@ denkidai-ikura game
 dento-kogei game
 doko-oitsuku game
 doubutsu-nakama game
-dungeon-boardgame app
+dungeon-boardgame app # ゲーム一覧に載せない：ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう。載せるなら game にする
 ekisei-yomi game
 endaka-enyasu game
 energy-shurui game
@@ -138,7 +138,7 @@ kusuri-yomi game
 kyukoku-mei game
 kyukyusha-yobu game
 kyuyo-meisai game
-last-tell app
+last-tell app # ゲーム一覧に載せない：ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう。載せるなら game にする
 last-tell-godot private
 life-mikata game
 local-kanban app
@@ -157,7 +157,7 @@ mizu-mamoru game
 moraisugi-kimari game
 mukashi-narabe game
 musekitsui-nakama game
-naitei-no-michi app
+naitei-no-michi app # ゲーム一覧に載せない：ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう。載せるなら game にする
 nanban-soudan game
 nedan-timemachine game
 nemuri-kotsu game
@@ -227,7 +227,7 @@ tani-kankaku game
 tanpo-kimari game
 teate-junban game
 teko-tsuriai game
-tenbin app
+tenbin game
 tenji-yomi game
 tenkizu-yomi game
 tenso-edawakare game

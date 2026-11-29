@@ -45,7 +45,6 @@
 | local-kanban（カンバン） | 業務ツール | local-kanban `AGENTS.md`・`README.md` | 見本データでの自動検査（QA）・satou さん自身が毎日使う | 実際の使い方（スマホでの追加・済み・確認への答え）で詰まった所を Issue にする |
 | security-toolkit（防御の資料・道具。非公開） | セキュリティ（防御の資料・道具） | security-toolkit `AGENTS.md`・`README.md` | テスト付きの道具・手元の `sh run_tests.sh`（テストと gitleaks） | 資料の「調べた日」が古いものを見直す周期を決める |
 | articles（公開記事） | 業務ツール | articles `AGENTS.md`・`README.md` | サイトの検査（QA：リンク・画像・フィード）・Site watch | 記事はメモアプリで直す。サイトの作り（tools/）だけを Issue にする |
-| tenbin（天秤の書） | 学習アプリ | tenbin `CLAUDE.md`、スキル add-ronbun-questions・law-app-ui-check | 間隔反復の復習ドリル・一次資料での確認 | 問題を足すときに「思い出させる形（答える前に考えさせる）」になっているかを見る点に加える |
 | carcassonne-research | 研究（ゲームAI） | carcassonne-research `CLAUDE.md`・`.claude/skills/steward/`・`docs/EXPERIMENTS.md` | シードを決めた先後入替の対戦・信頼区間・再現コマンド | 強さの判定に SPRT を使い、対戦数を減らしつつ誤りの率をそろえる |
 | gem-merchant-research（宝石商の工房） | 研究（ゲームAI） | gem-merchant-research `AGENTS.md`・`.claude/skills/steward/`・`docs/ROADMAP.md` | carcassonne-research と同じ（先後入替の対戦・信頼区間）。元のゲームの名前・絵・ルール文を使わない | ルールエンジンができたら、正解版と速い版の全手照合をテストに入れる |
 | isle-routes-research（島の交易路） | 研究（ゲームAI） | isle-routes-research `AGENTS.md`・`.claude/skills/steward/`・`docs/ROADMAP.md` | carcassonne-research と同じ（先後入替の対戦・信頼区間）。元のゲームの名前・絵・ルール文を使わない | 研究の成果を学習サイト（ルール入門・AIと対戦・初期配置クイズ）として公開する |
@@ -268,6 +267,7 @@
 | tanpo-kimari（担保のきまり） | 学習ゲーム（くらし・民法の留置権・質権・抵当権） | tanpo-kimari `AGENTS.md`・`README.md` | 今日の5問（全員同じ）・上級・練習・とことん・しくみ帳・直した物を預かる・物を預けて借りる・家を担保にする場面から「返すか・順番・いくらまで・住み続けられるか」を当てる・2段目（どの決まり？）・QA（別に書いた解き直しで22種類×3000問を照らす） | 中身は e-Gov の民法 第295〜302条・第342〜362条・第369〜398条（2026-06-24 の版）だけ。質屋営業法・根抵当・競売の手続き・一人ずつの相談は答えにしない（法テラスの案内） |
 | teate-junban（手当てじゅんばん） | 学習ゲーム（くらし・応急手当て） | teate-junban `AGENTS.md`・`README.md` | 今日の5問（全員同じ）・上級・練習・とことん・おさらい・QA（32場面の並びを日ごとに作り直し、正しい順のまま出ないか・3年分） | 手順は消防庁・自治体の消防局・日本赤十字社のページで確かめ、`data.js` の `SRC` に出典。資料が食いちがう場面は入れない。赤十字の印は使わない |
 | teko-tsuriai（てこのつりあい） | 学習ゲーム（理科・小6 てこ） | teko-tsuriai `AGENTS.md`・`README.md` | 今日の3問（全員同じ）・上級・練習・QA（いちばん少ないおもりの数を全部のつるし方で数え直す・1年分） | てこのきまりは学習指導要領・教科書会社の資料で確かめる |
+| tenbin（天秤の書） | 学習ゲーム（法律・司法試験の論文式と法律の資格試験） | tenbin `CLAUDE.md`、スキル add-ronbun-questions・law-app-ui-check | 間隔反復の復習ドリル・一次資料での確認 | 問題を足すときに「思い出させる形（答える前に考えさせる）」になっているかを見る点に加える |
 | tenji-yomi（点字よみ） | 学習ゲーム（くらし・点字のマスを読んでかなを当てる） | tenji-yomi `AGENTS.md`・`README.md` | 今日の5問（全員同じ）・上級・練習・とことん・点字帳・QA（全種類×3000問の点を gen.js と別に持った点字の表で読み直す・3年分） | 点の形は文部科学省『点字学習指導の手引』第4章・全視情協・日本点字委員会の表で確かめたものだけ。句読点・記号・わかち書きは確かめていないので出さない |
 | tenkizu-yomi（天気図よみ） | 学習ゲーム（気象） | tenkizu-yomi `AGENTS.md`・`README.md` | 今日の5問（全員同じ）・上級（8方位）・QA（答えが迷う所を出さない） | 天気図は架空で実際の予報として出さない。風は等圧線から低気圧側へ30度（北半球） |
 | tenso-edawakare（転送の枝分かれ） | 学習ゲーム（防災・デマの広がり） | tenso-edawakare `AGENTS.md`・`README.md` | 今日の5問（全員同じ）・上級・練習・とことん・帳・1人がN人に転送するとk段目に何人・合計・どこで止めると何人に届かないか・2段目で知らせの札を見て確かめる/止める/広げる・枝分かれを試す・QA（1段ずつ数えて検算） | 偽・誤情報の注意と数は総務省（上手にネットと付き合おう・情報通信白書 令和6年版）・内閣府「ぼうさい」。N^k の木はゲーム用の単純化で実測ではない。dema-tashikame（見分け）とは別に広がりの数が核 |
