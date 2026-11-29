@@ -153,7 +153,9 @@ export function firstPlayBlock(html) {
   const pick = firstPick(html);
   const area = FIRST_AREAS.find((id) => new RegExp(`id=\\\\?["']${id}\\\\?["']`).test(html));
   // 付ける所は、はじめの問題の画面で「見えている」ものを、問題の所・題・画面の上の順に選ぶ（問題の所があとから描かれる・題の無い画面もある。2026-11-22 地図記号よみ・お札のひみつ・部首たし算）
-  const sels = [...(area ? [`#${area}`] : []), '#app h1', '#app header', '#app'];
+  // 題より先に「🔊 読む」で読む所（data-a11y-say＝その画面の問題・お題）を見る。題に付けると吹き出しがすぐ下の読む所を隠す
+  // （2026-11-29 おつかいメモ：覚えるメモが吹き出しの下になった。incidents/2026-11-29-first-coach-covers-memo.md）
+  const sels = [...(area ? [`#${area}`] : []), '#app [data-a11y-say]', '#app h1', '#app header', '#app'];
   const playArg = /\nfunction play\(key\)/.test(html) ? '"p"' : ''; // play(key) の形は、練習の回の名前を渡す（暑さ指数よみ など）
   return `// first-play:begin（shared-workflows の scripts/sync-template.mjs が足した。直すときはひな形を直す）
 // はじめての人：長い「遊び方」の窓を出さず、点数に入らない練習の1問を遊びながら、吹き出しで一言ずつ教える（game-core の Core.coach）。
