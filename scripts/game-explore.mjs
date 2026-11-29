@@ -239,7 +239,15 @@ async function main() {
         await p.goto(url); await p.waitForTimeout(800);
         const how = await p.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.id || "dialog").join(","));
         const hid = await p.evaluate(() => !!document.querySelector("#core-coach[hidden]"));
+        // 吹き出しが、その画面で読む所（data-a11y-say＝問題・お題・覚えるメモ）に重なっていないか（2026-11-29 おつかいメモ。incidents/2026-11-29-first-coach-covers-memo.md）
+        await p.waitForTimeout(900); // 吹き出しは出たあと少しのあいだ測り直す
+        const cover = await p.evaluate(() => {
+          const box = document.querySelector("#core-coach:not([hidden])"); if (!box || !box.querySelector(".core-coach-go:not([hidden])")) return ""; // 練習の1問の吹き出しだけ（ホームのボタンに付ける1つだけの吹き出しは見ない）
+          const b = box.getBoundingClientRect();
+          return [...document.querySelectorAll("#app [data-a11y-say]")].filter((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && (el.innerText || "").trim() && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 8 && Math.min(b.right, r.right) - Math.max(b.left, r.left) > 8; }).map((el) => el.id || el.className || el.tagName).join(",");
+        });
         await ctx.close();
+        if (cover) { bad++; console.log(`✗ はじめての吹き出しが、読む所（${cover}）を隠す（first-play の sel を読む所にする。node scripts/sync-template.mjs で写し直す）`); }
         // 吹き出しを作ったのに、付ける所が無くて隠れたまま（練習が始まらずホームに戻った など。2026-11-22 地図記号よみ・お札のひみつ）
         if (hid) { bad++; console.log("✗ はじめての吹き出しが隠れたまま（付ける所が画面に無い。first-play の sel・練習の始め方を見る）"); }
         if (how) { bad++; console.log(`✗ はじめて開くと遊び方の窓（${how}）が出る（練習の1問と吹き出しにする。node scripts/sync-template.mjs で写すか、形がちがえば firstPlay を手で）`); }
