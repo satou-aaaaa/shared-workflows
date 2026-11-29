@@ -49,6 +49,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formProblems } from './check-issue-forms.mjs';
 import { readRepos, repoNames } from './repos.mjs';
+import { repoOf } from './game-wip.mjs';
 import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, coreCopies, heightRaw, todayOnly, calMonth, copyWordHits } from './game-patterns.mjs';
 import { bareUrls, linkFiles, checkedMd } from './link-text.mjs';
 
@@ -511,8 +512,18 @@ for (const x of results) { lines.push(...x.lines); skipped.push(...x.skipped); }
 if (!LOCAL_ROOT) {
   try {
     const known = new Set([...readRepos().map((x) => x.name), 'shared-workflows']);
+    // 作りかけの新作（開いている「題材:」Issue に repo: の行がある）は、公開の日に game-dev.md A 手順8 で足すので、まだ出さない。
+    // Create repo は作り始めに公開のリポジトリ（README だけ）を作るため、作りかけが毎朝「一覧に無い」と出て、本当の足し忘れに混ざっていた
+    // （2026-11-29 shike-yomi・shio-yomi。incidents/2026-11-29-common-check-rows-left-open.md）。Issue を閉じても残っていれば出す。
+    const wip = new Set();
+    let url = `repos/${OWNER}/shared-workflows/issues?state=open&per_page=100`;
+    for (let n = 0; url && n < 10; n++) {
+      const { body, headers } = await getApi(url, { full: true });
+      for (const i of body) if (!i.pull_request && /^題材[:：]/.test(i.title || '') && repoOf(i.body)) wip.add(repoOf(i.body));
+      url = nextLink(headers);
+    }
     for (const x of (await allOwnerRepos()).values()) {
-      if (x.fork || x.archived || x.private || known.has(x.name)) continue;
+      if (x.fork || x.archived || x.private || known.has(x.name) || wip.has(x.name)) continue;
       lines.push(`[${x.name}] repos.txt に無い公開リポジトリ（名前の順の位置に「${x.name} game」などを1行足す。見ないなら ignore と理由）`);
     }
   } catch (e) { skipped.push(`repos.txt との突き合わせ（${e.message}）`); }

@@ -13,6 +13,7 @@ atsusa-shisu game
 baibai-kimari game
 batsu-doko game
 bento-zume game
+bosai-handan ignore # 2026-11-07 公開済みの bousai-handan と同じ題材をローマ字ちがいで作りかけた空のリポジトリ（README だけ。incidents/2026-11-07-same-game-different-romaji.md）。消すかアーカイブするかは satou さんが決める
 bousai-handan game
 bunshi-tsukuri game
 bushu-tashizan game

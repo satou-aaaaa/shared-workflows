@@ -121,6 +121,10 @@ jobs:
           printf '%s\n' "$out"
           if [ "$rc" -ne 1 ] || ! grep -q '::error::' <<<"$out"; then echo "::error::ボタンを足した・はみ出した画面を基準違反として見分けられなかった（終了コード $rc）"; exit 1; fi
           echo "見分けられた" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 共通の「見やすさ」と、画面の「文字の大きさ」の二重（U2。今は知らせるだけ。incidents/2026-11-29-home-max-duplicate-font-size.md）
+          out=$(node scripts/ui-check.mjs scripts/fixtures/ui/config-dup.json 2>&1)
+          printf '%s\n' "$out"
+          grep -q '::warning::見やすさと文字の大きさの二重' <<<"$out" || { echo "::error::見やすさと文字の大きさの二重を見分けられなかった"; exit 1; }
       # ページの分け方（U10〜U12。routines/ui-rules.md）：画面を分けたページは測って落とす・前からあるペライチは知らせるだけ・"pages": "fail" なら落とす
       - name: 画面の検査がページの分け方（U10〜U12）を見分けられるか
         run: |

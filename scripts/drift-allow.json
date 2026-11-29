@@ -76,5 +76,75 @@
       "id": "back:route",
       "reason": "天秤の書は自前の # の画面分け（showBunya など・replaceState）で「戻る」がホームへ戻る。check.mjs がスマホと PC で見ている（tenbin #132）"
     }
+  ],
+  "akashi-lang": [
+    {
+      "id": "file:scripts/setup.sh",
+      "reason": "Node.js だけで動き npm の依存もブラウザも無い（AGENTS.md「準備」：入れるものは無いので scripts/setup.sh も置かない）。準備の確かめは CI の node-test（.nvmrc の版で npm test）が兼ねる（2026-11-29 #605）"
+    },
+    {
+      "id": "file:.claude/settings.json",
+      "reason": "Node.js だけで動き npm の依存もブラウザも無い（AGENTS.md「準備」：入れるものは無いので scripts/setup.sh も置かない）。準備の確かめは CI の node-test（.nvmrc の版で npm test）が兼ねる（2026-11-29 #605）"
+    },
+    {
+      "id": "call:setup-check",
+      "reason": "Node.js だけで動き npm の依存もブラウザも無い（AGENTS.md「準備」：入れるものは無いので scripts/setup.sh も置かない）。準備の確かめは CI の node-test（.nvmrc の版で npm test）が兼ねる（2026-11-29 #605）"
+    }
+  ],
+  "kawagoe-bousai": [
+    {
+      "id": "a11y:block",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "a11y:qa",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "transfer",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    }
+  ],
+  "kawagoe-sanpo": [
+    {
+      "id": "a11y:block",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "a11y:qa",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "transfer",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    }
+  ],
+  "tabeta-memo": [
+    {
+      "id": "a11y:block",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "a11y:qa",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "transfer",
+      "reason": "ゲームではなくアプリ（repos.txt の app）。見やすさ（a11y）と引き継ぎコードは学習ゲームの決まり（routines/game-dev.md「だれでも遊べるように」「引き継ぎコード」）で、game-core を前提にした部品。アプリの画面は ui-rules.md と ui-check で見る（2026-11-29 #605。入れると決めたらこの行を消す）"
+    }
+  ],
+  "last-tell": [
+    {
+      "id": "a11y:block",
+      "reason": "ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう（repos.txt の app）。見やすさの設定・記録の扱いは自前（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "a11y:qa",
+      "reason": "ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう（repos.txt の app）。見やすさの設定・記録の扱いは自前（2026-11-29 #605。入れると決めたらこの行を消す）"
+    },
+    {
+      "id": "transfer",
+      "reason": "ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう（repos.txt の app）。見やすさの設定・記録の扱いは自前（2026-11-29 #605。入れると決めたらこの行を消す）"
+    }
   ]
 }
