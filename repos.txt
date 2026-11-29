@@ -213,6 +213,7 @@ shukujitsu-yurai game
 shukushaku-yomi game
 sokuho-maniau game
 souzoku-kihon game
+suii-yomi game
 suiyoeki-ate game
 sunayama-doko game
 tabeta-memo app
