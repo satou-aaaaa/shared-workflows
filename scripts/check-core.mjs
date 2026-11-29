@@ -134,7 +134,8 @@ function fakeDom({ calm = false, now = Date.parse('2026-11-21T14:00:00Z') } = {}
 
 const { Core, made, vib } = fakeDom();
 ok('window.Core に版がある', Core && Core.v >= 1);
-ok('Core.kofi：もとの一文と同じ形（class="note kofi"・応援先・任意の説明）', Core.kofi("役に立ったら", "新しいゲームづくり") === '<p class="note kofi">役に立ったら、<a href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener">Ko-fi でコーヒー1杯の応援</a>をもらえると、新しいゲームづくりの励みになります（任意・遊ぶのはずっと無料）。</p>' && Core.KOFI === 'https://ko-fi.com/satouaaaaa');
+ok('Core.kofi：一文のあとに丸いカップのボタン（class="note kofi"・応援先・任意の説明。版10）', Core.kofi("役に立ったら", "新しいゲームづくり") === '<p class="note kofi">役に立ったら、応援をもらえると、新しいゲームづくりの励みになります（任意・遊ぶのはずっと無料）。<br><a class="core-kofi" href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener">Ko-fi でコーヒー1杯の応援</a></p>' && Core.KOFI === 'https://ko-fi.com/satouaaaaa');
+ok('Core.kofi のボタン：結果のボタンとフッターの Ko-fi に丸いカップと 44px の高さを付ける（版10）', /a\.core-kofi,footer a\[href="\$\{KOFI\}"\]\{[^}]*min-height:44px[^}]*border-radius:999px/.test(src) && /::before\{content:"☕"[^}]*border-radius:50%/.test(src));
 {
   // 画面の切り替えは、単体の部品 template/screens/screens.js と game-core の中身が同じ（ほかのプロジェクトでも同じ物を使う。2026-11-23）
   const part = (t) => { const m = t.match(/\/\/ screens:begin[^\n]*\n([\s\S]*?)\n\s*\/\/ screens:end/); return m ? m[1] : null; };
