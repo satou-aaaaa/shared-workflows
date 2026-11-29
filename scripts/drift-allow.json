@@ -54,5 +54,27 @@
       "id": "depth:sure",
       "reason": "式を作るパズルで、答えを選ばないので「自信あり？」は置かない（routines/game-dev.md「1問を深くする」：自信は答えを選ぶゲームだけ。代わりに挑戦条件「別の式でも」）"
     }
+  ],
+  "tenbin": [
+    {
+      "id": "a11y:block",
+      "reason": "天秤の書は自前の「文字の大きさ・画面の色」（深緑・紙。check.mjs が両方の色で字の濃さを見る）を持つ。共通の見やすさを重ねると設定が二重になり、他のゲームで選んだ「暗い」で六法全書風の色が裏返る（incidents/2026-11-29-tenbin-outside-game-parts.md）"
+    },
+    {
+      "id": "a11y:qa",
+      "reason": "天秤の書は自前の「文字の大きさ・画面の色」（深緑・紙。check.mjs が両方の色で字の濃さを見る）を持つ。共通の見やすさを重ねると設定が二重になり、他のゲームで選んだ「暗い」で六法全書風の色が裏返る（incidents/2026-11-29-tenbin-outside-game-parts.md）"
+    },
+    {
+      "id": "transfer",
+      "reason": "天秤の書は自前の「記録の引っ越し」（書き出し・読み込みと14日ごとの控えの案内）を持つ。記録（答案の文）が大きく、引き継ぎコードと二重にしない（incidents/2026-11-29-tenbin-outside-game-parts.md）"
+    },
+    {
+      "id": "kiroku:block",
+      "reason": "天秤の書は自前の「学習の記録」（16週間の記録・科目ごとの成績）と節目の Ko-fi のお願いを持つ（incidents/2026-11-29-tenbin-outside-game-parts.md）"
+    },
+    {
+      "id": "back:route",
+      "reason": "天秤の書は自前の # の画面分け（showBunya など・replaceState）で「戻る」がホームへ戻る。check.mjs がスマホと PC で見ている（tenbin #132）"
+    }
   ]
 }

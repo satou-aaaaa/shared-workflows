@@ -3,6 +3,8 @@
 //   1. repos.txt の行が「名前 種類」の形で、名前の ABC 順・重なりなし（並行の PR が同じ所に足さず、ぶつかりにくい）
 //   2. ワークフロー・スクリプト・README・手順書に、リポジトリの名前を並べた一覧（1行に6つ以上）が残っていない（一覧は repos.txt だけ）
 //   3. repos.txt の game が、routines/project-practices.md の「ゲーム」の表に1行ずつあり、その表が名前の順
+//   4. project-practices.md で分野が「ゲーム…」「学習…」なのに repos.txt で app のものは、「# ゲーム一覧に載せない：理由」が要る
+//      （2026-11-29 学習ゲームの天秤の書が app のまま、ゲーム一覧と共通部品の配布から外れていた。incidents/2026-11-29-tenbin-outside-game-parts.md）
 // きっかけ: 2026-11-05 CI time report の一覧だけ古かった（incidents/2026-11-05-ci-time-report-missing-repos.md）。
 // 2026-11-07 一覧が7か所に分かれていて、新作を足す PR どうしが毎回ぶつかった（incidents/2026-11-07-repo-list-conflicts.md）。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -49,6 +51,19 @@ else {
   const have = new Set(rows);
   for (const r of repos.filter((x) => x.kind === 'game')) if (!have.has(r.name)) errors.push(`routines/project-practices.md「ゲーム」の表に ${r.name} の行が無い`);
   for (const n of rows) if (!repos.some((x) => x.name === n && x.kind === 'game')) errors.push(`routines/project-practices.md「ゲーム」の表の ${n} が repos.txt に game として無い`);
+}
+
+// 4. ゲームなのに app になっていないか（app はゲーム一覧 games と、ゲームだけに配る共通部品・Template sync・Game explore から外れる）
+{
+  const lines = readFileSync(REPOS_FILE, 'utf8').split('\n');
+  const top = pp.split(/^### ゲーム\s*$/m)[0];
+  for (const m of top.matchAll(/^\| ([a-z0-9][a-z0-9-]*)(?:（[^）\n]*）)? \| ([^|\n]+?) \|/gm)) {
+    const [, name, field] = m;
+    if (!/^(ゲーム|学習)/.test(field)) continue;
+    const r = repos.find((x) => x.name === name);
+    if (!r || r.kind !== 'app') continue;
+    if (!/#\s*ゲーム一覧に載せない：\S/.test(lines[r.line - 1] || '')) errors.push(`repos.txt ${r.line}行目: ${name} は分野が「${field}」なのに app。ゲームなら game にして「### ゲーム」の表へ移す（ゲーム一覧と共通部品の配布に入る）。載せないなら「# ゲーム一覧に載せない：理由」を書く`);
+  }
 }
 
 if (errors.length) {
