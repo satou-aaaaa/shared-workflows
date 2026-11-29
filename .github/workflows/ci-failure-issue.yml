@@ -85,6 +85,29 @@ jobs:
             echo cancelled
           }
 
+          # 失敗した実行 $1 が GitHub 側の一時的な失敗（コードと関係ない）かを見る。そうなら理由を1行出す（違えば何も出さない）。
+          # 落ちたジョブが全部「実行機が付かないまま終わった（手順0・runner_name なし）」か、注記が GitHub の内部エラー・実行機との
+          # 接続切れのときだけそう見なす。ログも残らないので、Issue から直すスレッドを立てても調べようがない
+          # （2026-11-29 hataraku-kigen の Post-deploy check・magnitude-yomi の Auto merge。再実行で両方緑。
+          # incidents/2026-11-29-github-internal-error-as-ci-failure.md）
+          github_side() {
+            local jobs ids id ann reason=""
+            jobs=$(gh api "repos/${GH_REPO}/actions/runs/$1/jobs?per_page=100" 2>/dev/null) || return 0
+            ids=$(jq -r '.jobs[] | select(.conclusion == "failure") | .id' <<<"$jobs")
+            [ -n "$ids" ] || return 0
+            for id in $ids; do
+              if jq -e --argjson id "$id" '.jobs[] | select(.id == $id) | (.runner_name == null and ((.steps // []) | length) == 0)' <<<"$jobs" >/dev/null; then
+                reason="実行機が付かないまま終わった"; continue
+              fi
+              ann=$(gh api "repos/${GH_REPO}/check-runs/${id}/annotations?per_page=100" --jq '.[].message' 2>/dev/null) || return 0
+              if grep -qiE "encountered an internal error|lost communication with the server|was not acquired by Runner" <<<"$ann"; then
+                reason="GitHub Actions の内部エラー（注記: $(grep -iE 'internal error|lost communication|not acquired' <<<"$ann" | head -n1 | cut -c1-120)）"; continue
+              fi
+              return 0
+            done
+            echo "$reason"
+          }
+
           # 実行 $1 の成功を「本当の成功」と数えるか（0=数える 1=数えない 2=ジョブを読めない）
           real_success() {
             local jobs
@@ -183,8 +206,15 @@ jobs:
               dayline="
           実行を始めた日（日本時間）: ${day}。日付で問題が変わるゲームは、その日（0時をまたいだ実行は次の日も）の問題で回し直す（QA_DATE=${day} node qa/run.mjs。QA_DATE が無いゲームは足す。routines/game-dev.md の QA の行）。"
             fi
+            local infra="" why=""
+            if [ "$conclusion" = "failure" ] && [ -n "$rid" ]; then why=$(github_side "$rid"); fi
+            if [ -n "$why" ]; then
+              infra="
+
+          🛠 GitHub 側の一時的な失敗です（${why}）。コードは直さず、実行の「Re-run failed jobs」だけをして、緑になるか見る（ログは残らないことがある）。2回続けて同じなら githubstatus.com を見て、直ってから再実行する。"
+            fi
             local body="main で「${wf}」が ${conclusion} になりました（きっかけ: ${event}、コミット ${sha:0:7}）。
-          実行: ${url}${dayline}
+          実行: ${url}${dayline}${infra}
 
           同じワークフローが次に成功すると、この Issue は自動で閉じます。${stale}${waiting}"
             if [ -n "$num" ]; then

@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-11-29 | 公開・CI | [GitHub Actions の内部エラーで落ちた2件が ci-failure の Issue になり、直すスレッドが立った](2026-11-29-github-internal-error-as-ci-failure.md) | 対策済み |
 | 2026-11-29 | 手順の抜け | [学習ゲームの天秤の書が、ゲーム一覧と全ゲーム共通の部品（感想フォーム・共有）から外れていた](2026-11-29-tenbin-outside-game-parts.md) | 対策済み |
 | 2026-11-29 | 表示 | [おつかいメモのはじめての練習で、吹き出しが覚えるメモの品を隠していた](2026-11-29-first-coach-covers-memo.md) | 対策済み |
 | 2026-11-28 | 公開・CI | [さいぼうづくりの Site watch が、Pages の API の一時的な失敗を「Pages が有効になっていません」と出して赤になった](2026-11-28-site-watch-api-blip-as-pages-off.md) | 対策済み |
