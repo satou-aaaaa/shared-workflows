@@ -16,6 +16,7 @@ node scripts/check-incidents.mjs
 node scripts/check-capture.mjs
 node scripts/check-repo-lists.mjs
 node scripts/check-issue-forms.mjs
+node scripts/check-feedback-route.mjs
 node scripts/check-transfer.mjs
 node scripts/check-store.mjs
 node scripts/check-store-legacy.mjs
