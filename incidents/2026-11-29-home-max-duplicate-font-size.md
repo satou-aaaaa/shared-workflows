@@ -23,4 +23,5 @@
 - [x] 直す: 残りのホームの「文字 あ あ あ」（数え直すと180本）を、`scripts/sync-template.mjs` の dropFsRow（行・CSS・押したときの処理・印をそろえる処理）と dropFsRowQa（QA の押す所は fsSet を直に呼ぶ・印やフォーカスを見る所は外す・キーボードの枠は visibility:hidden の部品を数えない）でまとめて消す。全180本を手元で写して QA を回した。`scripts/check-kiroku.mjs` が形を見る（2026-11-30）
 - [x] 見つける: drift-check に `a11y:fsrow`（見やすさのあるゲームのホームに「文字 あ あ あ」が残る）を足した（2026-11-30）
 - [x] 防ぐ: `routines/game-dev-detail.md` に「共通部品へ移す写しは、古い入口を消す処理も同じ PR に入れる」を書いた（2026-11-30）
-- [ ] 見つける: Template sync の PR が全ゲームでマージされたら、ui-check の二重（fsDup）を ::warning:: から落とすに上げる（担当: 共通部品の配布のスレッド、期限: 2026-12-06）
+- [x] 見つける: Template sync の PR が全ゲームでマージされたのを確かめ（公開の180本を写して数え、残り0本）、`scripts/ui-check.mjs` の二重を ::warning:: から落とすに上げた。`.github/workflows/selftest.yml` は落ちることを見る（2026-11-30）
+- [x] 直す: 最後の1本 chizu-kigo は、前からあった QA の落ち（記号さがしの読み上げにほかの記号の名前。日付で選び肢の組が変わり 11/30 に初めて出た）で写す PR が止まっていた。説明を直し、全部の記号で見る検査を足した（chizu-kigo #23。incidents/2026-11-30-chizu-kigo-alt-names-other-symbol.md）
