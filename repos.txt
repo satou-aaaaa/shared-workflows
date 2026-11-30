@@ -200,6 +200,7 @@ shakuchi-shakuya game
 shigaisen-yomi game
 shindo-yomi game
 shingo-yomi game
+shio-yomi game
 shiritori-saitan game
 shitsugyo-teate game
 shogai-ikura game
