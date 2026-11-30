@@ -457,7 +457,9 @@ export function plan(dir) {
   if (has('qa/run.mjs') && has('sw.js') && !read('qa/run.mjs').includes('checkSwStall')) out.push({ path: 'qa/run.mjs', next: null, note: 'checkSwStall を呼んでいない（import { checkSwStall } from "./sw-check.mjs" と、sw.js の中身で check を1行足す）' });
   // はじめての練習（migrateFirstPlay）を足すゲームは、QA の「はじめて開くと遊び方が出る」前提の所も替える
   const firstOn = has('index.html') && A11Y.test(read('index.html')) && FIRST_PLAY.test(migrateFirstPlay(migrateStore(migrateCore(read('index.html')))));
-  if (has('qa/run.mjs')) want('qa/run.mjs', ownQa(shareQa(migrateFsQa((firstOn ? migrateFirstQa : (x) => x)(roundSizes(read('qa/run.mjs')))))), firstOn ? '押せる所の 44px を丸めてくらべる・はじめての練習の形・X の公式のリンク・写しの言葉を外して見る' : '押せる所の 44px を丸めてくらべる・X の公式のリンク・写しの言葉を外して見る');
+  // ホームの「文字 あ あ あ」を消すゲームは、QA の押す所も替える（dropFsRow と組）
+  const fsDrop = has('index.html') && A11Y.test(read('index.html')) && dropFsRow(read('index.html')) !== read('index.html');
+  if (has('qa/run.mjs')) want('qa/run.mjs', ownQa(shareQa((fsDrop ? dropFsRowQa : (x) => x)(migrateFsQa((firstOn ? migrateFirstQa : (x) => x)(roundSizes(read('qa/run.mjs'))))))), firstOn ? '押せる所の 44px を丸めてくらべる・はじめての練習の形・X の公式のリンク・写しの言葉を外して見る' : '押せる所の 44px を丸めてくらべる・X の公式のリンク・写しの言葉を外して見る');
   // sw.js を写せない（独自の働きがある）ゲームには、ひな形の sw.js を前にした sw の検査も写さない。写すと QA が「FLAGS が無い」などで落ちる
   // （2026-11-17 kokki-shuto。incidents/2026-11-17-sw-migration-drops-extras.md）
   const swStuck = has('sw.js') && makeSw(read('sw.js')) === null;
@@ -475,6 +477,7 @@ export function plan(dir) {
     if (CORE.test(next)) next = next.replace(CORE, () => coreBlock());
     if (A11Y.test(html)) next = migrateOgp(migrateShare(migrateBack(migrateFirstPlay(migrateStore(migrateCore(next))))), has); // 見やすさの設定のあるゲーム（ひな形からできたゲーム）だけ game-core・GameStore に切り替える
     if (A11Y.test(html)) next = migrateFs(next); // 文字の大きさを見やすさの設定（共通）へ（a11y v9）
+    if (A11Y.test(html)) next = dropFsRow(next); // ホームの「文字 あ あ あ」を消す（見やすさと二重。ui-rules.md U2）
     if (A11Y.test(html)) next = migrateKiroku(next); // 成績・お知らせ・長く遊んだら知らせる（kiroku）
     if (KIROKU.test(next)) next = next.replace(KIROKU, () => kirokuBlock());
     if (A11Y.test(html)) next = migrateParts(next, 'index'); // カレンダー・実績の画面（template/parts/index。1字も同じものだけ）
@@ -533,6 +536,45 @@ export function migrateFs(html) {
     .replace(/\nfunction fsGet\(\) \{[^\n]*\n/, () => `\nfunction fsGet() { return A11y.fs(); } // 文字の大きさは見やすさの設定（全ゲーム共通。sync-template の migrateFs）\n`)
     .replace(/\nfunction fsSet\(v\) \{[^\n]*\n/, () => '\nfunction fsSet(v) { A11y.set("fs", v); } // 共通の設定を変える（html の a11y-fs1〜3 も替わる）\n')
     .replace(/\n(?:document\.documentElement\.classList\.remove\("fs1", "fs2", "fs3"\); document\.documentElement\.classList\.add\("fs" \+ fsGet\(\)\);|fsApply\(fsGet\(\)\);)\n/, () => `\nA11y.fsFrom(FSKEY, ${def}); // 前にこのゲームで選んだ大きさを引き継ぐ\ndocument.addEventListener("a11ychange", (e) => { if (e.detail && e.detail.key === "fs") document.querySelectorAll(".fsrow button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.fs === e.detail.value))); }); // 見やすさの窓で変えても、ホームの「文字」の印をそろえる\n`);
+}
+
+// ホームの「文字 あ あ あ」（.fsrow）を消す（2026-11-29）。migrateFs で文字の大きさを見やすさの設定（共通）へ移したあとも、
+// ホームの3つのボタンが残り、フッターの「見やすさ」と同じ働きの入口が2つになっていた（routines/ui-rules.md U2。177本。
+// incidents/2026-11-29-home-max-duplicate-font-size.md）。行まるごとの <div class="fsrow">…</div>・.fsrow の CSS・押したときの処理・
+// 印をそろえる a11ychange を消し、home() で使わなくなった fs = fsGet() も消す。fsGet・fsSet・A11y.fsFrom（前の大きさの引き継ぎ）は残す。2回かけても同じ
+export const FSROW_LINE = /\n[ \t]*<div class="fsrow"[^\n]*<\/div>[ \t]*(?=\n)/g;
+export function dropFsRow(html) {
+  if (!new RegExp(FSROW_LINE.source).test(html)) return html;
+  let next = html
+    .replace(FSROW_LINE, '')
+    .replace(/\n\.fsrow\b[^\n]*(?=\n)/g, '')
+    .replace(/\n[ \t]*document\.querySelectorAll\("(?:\.fsrow button|\[data-fs\])"\)\.forEach\(\(b\) => \(b\.onclick = [^\n]*(?=\n)/g, '')
+    .replace(/\ndocument\.addEventListener\("a11ychange", \(e\) => \{ if \(e\.detail && e\.detail\.key === "fs"\) document\.querySelectorAll\("\.fsrow button"\)[^\n]*(?=\n)/g, '')
+    .replace(/document\.querySelectorAll\("\.fsrow button"\)\.forEach\(\(b\) => b\.setAttribute\("aria-pressed", String\(\+b\.dataset\.fs === e\.detail\.value\)\)\); /g, '');
+  const i = next.indexOf('\nfunction home() {');
+  const e = i < 0 ? -1 : next.indexOf('\n}\n', i);
+  if (e > 0) {
+    const body = next.slice(i, e);
+    if ((body.match(/\bfs\b/g) || []).length === 1) next = next.slice(0, i) + body.replace(/, fs = fsGet\(\)/, '') + next.slice(e);
+  }
+  return next;
+}
+// dropFsRow と組。QA がホームの「文字 あ あ あ」を押していた所は、ゲームの fsSet（見やすさの設定を変える）を直に呼ぶ。
+// ボタンの印（aria-pressed）を見ていた所は外す。ボタンが3つあると見ていた所は「無い」と見る。2回かけても同じ
+export function dropFsRowQa(qa) {
+  return qa
+    .replace(/(\w+)\.click\('(?:\.fsrow button)?\[data-fs="([123])"\]'\)/g, '$1.evaluate(() => fsSet($2))')
+    .replace(/(\w+)\.click\(`\[data-fs="\$\{(\w+)\}"\]`\)/g, '$1.evaluate((v) => fsSet(+v), $2)')
+    .replace(/ && await \w+\.locator\('\.fsrow button\[data-fs="[123]"\]\[aria-pressed="true"\]'\)\.count\(\) === 1/g, '')
+    .replace(/\(await \w+\.getAttribute\('\.fsrow button\[data-fs="[123]"\]', "aria-pressed"\)\) === "(?:true|false)" && /g, '')
+    .replace(/押した大きさが選ばれた印になる（画面の文字とそろう）/g, '画面の文字は大きくなる')
+    .replace(/(await \w+\.locator\("\[data-fs\]"\)\.count\(\) === )3/g, (m, a) => `${a}0`)
+    .replace(/文字の大きさ3段・/g, '')
+    // 押したボタンにフォーカスが残るかを見ていた所（ボタンが無くなるので見ない。nou-damasu）
+    .replace(/\n[ \t]*check\("[^"\n]*", await \w+\.evaluate\(\(\) => document\.activeElement && document\.activeElement\.dataset\.fs [^\n]*(?=\n)/g, '')
+    // キーボードの枠を見る所は visibility:hidden の部品を数えない（ホームが短くなると、game-core の「？ 遊び方」が題に重なって隠れ、
+    // 隠れたボタンは focus できないので「枠が出ない」と数えていた。otsukai-memo の core-help-off）
+    .replace(/\.filter\(\(b\) => b\.checkVisibility\(\)\)/g, '.filter((b) => b.checkVisibility({ visibilityProperty: true }))');
 }
 
 // 成績のまとめ・更新のお知らせ・長く遊んだら知らせる（共通部品 kiroku。2026-11-26）。

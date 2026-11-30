@@ -319,6 +319,7 @@ const results = await pool(REPOS, 4, async (r) => {
       if (!kiroku && /<!-- core:begin/.test(page)) flag('kiroku:block', 'index.html に成績・お知らせの共通部品が無い（node scripts/sync-template.mjs で写す。routines/game-dev.md「成績・お知らせ・長く遊んだら知らせる」）');
       else if (kiroku && kiroku !== kirokuBlock()) flag('kiroku:block', 'index.html の成績・お知らせの共通部品がひな形とちがう（node scripts/sync-template.mjs で写す。写しを直さない）');
       if (/\nfunction fsSet\(v\) \{ try \{ localStorage\.setItem\(FSKEY/.test(page)) flag('a11y:fs', '文字の大きさをゲームだけで持っている（見やすさの設定の共通の文字の大きさへ。node scripts/sync-template.mjs の migrateFs）');
+      if (/<!-- a11y:begin/.test(page) && /<div class="fsrow"/.test(page)) flag('a11y:fsrow', 'ホームに文字の大きさの2つ目の入口（「文字 あ あ あ」）がある。文字の大きさはフッターの「見やすさ」だけで選ぶ（node scripts/sync-template.mjs の dropFsRow で消える。routines/ui-rules.md U2。incidents/2026-11-29-home-max-duplicate-font-size.md）');
       if (paths.has('store/store.js')) flag('store:file', 'store/store.js をファイルで置いている（部品は index.html の store:begin〜end にだけ写す。ファイルは消す。incidents/2026-11-17-new-game-store-file.md）');
     }
 
