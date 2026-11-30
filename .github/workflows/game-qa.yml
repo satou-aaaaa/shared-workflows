@@ -56,9 +56,35 @@ jobs:
             scripts/game-ja.mjs
             scripts/game-explore.mjs
             template
+      # main（マージ後の push・Auto merge が起こす workflow_dispatch）で、いまの中身（tree）が、QA の通った PR の head と同じなら重い段を飛ばす。
+      # squash マージは PR が main に追いついていれば head と同じ tree になる。同じ中身を2回ブラウザで遊ばせていた（約3分＋空き待ち）。
+      # 一斉配布の夜に同時実行の枠（無料は20ジョブ。GitHub Docs「Actions limits」）が朝まで埋まった（incidents/2026-12-01-ci-queue-template-sync.md）。
+      # 読めない・見つからない・中身がちがうときは、ふつうに全部回す（止める側に倒す）
+      - name: 同じ中身が PR で通っていれば main では回し直さない
+        id: same
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.repository.default_branch }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          heads=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq ".[] | select(.merged_at != null and .base.ref == \"$BASE_REF\") | .head.sha" 2>/dev/null) || heads=''
+          for h in $heads; do
+            t=$(gh api "repos/$REPO/git/commits/$h" --jq .tree.sha 2>/dev/null) || continue
+            if [ "$t" != "$tree" ]; then echo "PR の head ${h:0:7} とは中身がちがう（main が先に進んでいた）"; continue; fi
+            ok=$(gh api "repos/$REPO/commits/$h/check-runs?per_page=100" --jq '[.check_runs[] | select((.name | test("(^|/ )qa$")) and .conclusion == "success")] | length' 2>/dev/null) || ok=0
+            if [ "${ok:-0}" -gt 0 ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::同じ中身（tree ${tree:0:7}）の QA が PR の head ${h:0:7} で ✅ なので、ブラウザの検査は回し直さない"
+              exit 0
+            fi
+          done
+          echo "同じ中身で QA の通った PR が見つからないので、ふつうに全部回す"
       # sw.js の SHELL に書いたファイルが全部あるか。1つでも無いと、入れるとき（install）に失敗して電波の無いときに開けない
       # （2026-11-22 Template sync の PR が transfer-qr.js を入れずに SHELL だけ足した。incidents/2026-11-22-template-sync-new-files-left-out.md）
       - name: sw.js の SHELL のファイル
+        if: steps.same.outputs.skip != 'true'
         run: |
           node -e '
             const fs = require("fs");
@@ -123,16 +149,19 @@ jobs:
           rm -rf .shared-workflows
           if [ "$status" != 0 ]; then echo "::error::写しがひな形とちがう。shared-workflows のルートで node scripts/sync-template.mjs ../<ゲーム> を回して写す（ゲームの写しは直さない）"; exit 1; fi
       - run: npm ci --no-audit --no-fund
+        if: steps.same.outputs.skip != 'true'
         working-directory: ${{ inputs.npm_dir }}
       # Playwright が apt で入れる字など（約22MB の .deb）を取っておき、次からはそれを使う。
       # 2026-11-11 に Ubuntu の置き場（archive.ubuntu.com など）の名前が引けず、入れる段階で QA が全部落ちた（incidents/2026-11-11-qa-apt-dns-outage.md）
       - name: apt の取り置きの名前
+        if: steps.same.outputs.skip != 'true'
         id: apt-key
         # Playwright の版が変わると要る部品も変わりうるので、package-lock.json も鍵に入れる
         env:
           LOCK_HASH: ${{ hashFiles(format('{0}/package-lock.json', inputs.npm_dir)) }}
         run: echo "key=qa-apt-$ImageOS-$ImageVersion-$LOCK_HASH" >> "$GITHUB_OUTPUT"
       - name: apt の取り置きを戻す
+        if: steps.same.outputs.skip != 'true'
         id: apt-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -140,6 +169,7 @@ jobs:
           key: ${{ steps.apt-key.outputs.key }}
           restore-keys: qa-apt-
       - name: Playwright を入れる
+        if: steps.same.outputs.skip != 'true'
         working-directory: ${{ inputs.npm_dir }}
         env:
           APT_KEEP: ${{ runner.temp }}/qa-apt
@@ -174,12 +204,13 @@ jobs:
           done
           echo "apt の取り置き: $(find "$APT_KEEP" -name '*.deb' | wc -l) 個"
       - name: apt の取り置きをしまう
-        if: steps.apt-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        if: steps.apt-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && steps.same.outputs.skip != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/qa-apt
           key: ${{ steps.apt-key.outputs.key }}
       - name: 検査
+        if: steps.same.outputs.skip != 'true'
         env:
           QA_COMMAND: ${{ inputs.command }}
         # 空白で区切って1つのコマンドとして動かす（シェルの式は通さない）
@@ -190,7 +221,7 @@ jobs:
         # game-explore.mjs が見つけて直した不具合の手順をもう一度動かす。まだ壊れていれば落ちる（無ければ飛ばす）
         if: github.event_name == 'pull_request' && hashFiles('qa/repro/*.json') != ''
         run: node .shared-workflows/scripts/game-explore.mjs . --replay qa/repro
-      - if: always()
+      - if: always() && steps.same.outputs.skip != 'true'
         # 中身は見返す用の控え。GitHub の置き場が時間切れ（ETIMEDOUT）でも、通った QA を赤にしない（2026-11-22 医療費いくら。incidents/2026-11-22-qa-flaky-coach-and-upload.md）
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -41,6 +41,7 @@ bash scripts/check-link-check-judge.sh
 bash scripts/check-post-deploy-judge.sh
 bash scripts/check-site-watch-pages.sh
 node scripts/check-budgets.mjs
+node scripts/check-ci-load.mjs
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
