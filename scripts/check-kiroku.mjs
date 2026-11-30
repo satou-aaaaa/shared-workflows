@@ -44,6 +44,30 @@ const S = await import('./sync-template.mjs');
   ok('migrateFs：文字の大きさを持たないゲームは変えない', S.migrateFs('<script>x</script>') === '<script>x</script>');
 }
 {
+  // ホームの「文字 あ あ あ」を消す（見やすさと二重。ui-rules.md U2。incidents/2026-11-29-home-max-duplicate-font-size.md）
+  const g = ['<style>', '.lead{x}', '.fsrow{display:flex}', '.fsrow button{all:unset}', '.fsrow button[aria-pressed="true"]{color:#fff}', '.tip{y}', '</style><script>',
+    'function fsSet(v) { A11y.set("fs", v); }',
+    'document.addEventListener("a11ychange", (e) => { if (e.detail && e.detail.key === "fs") document.querySelectorAll(".fsrow button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.fs === e.detail.value))); }); // 印をそろえる',
+    'document.addEventListener("a11ychange", (e) => { if (e.detail && e.detail.key === "fs") { document.querySelectorAll(".fsrow button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.fs === e.detail.value))); try { localStorage.setItem(FSKEY, e.detail.value); } catch (x) {} } });',
+    'function home() {', '  const late = 1, ag = 2, fs = fsGet(), tip = 3;', '  app.innerHTML = `',
+    '    <div class="fsrow" role="group" aria-label="文字の大きさ">文字<button data-fs="1" aria-pressed="${fs === 1}">あ</button></div>',
+    '    <div class="tip">${tip}</div>`;', '  document.querySelectorAll(".fsrow button").forEach((b) => (b.onclick = () => { fsSet(+b.dataset.fs); home(); }));', '}', '</script>'].join('\n');
+  const m = S.dropFsRow(g);
+  ok('dropFsRow：ホームの「文字 あ あ あ」・CSS・押したときの処理・印をそろえる処理を消す', !m.includes('fsrow') && !m.includes('data-fs'));
+  ok('dropFsRow：fsSet と、ほかの働きのある a11ychange（引き継ぎのキーに残す）は残す', m.includes('function fsSet(v)') && m.includes('try { localStorage.setItem(FSKEY, e.detail.value)') && m.includes('.lead{x}\n.tip{y}'));
+  ok('dropFsRow：home() で使わなくなった fs = fsGet() を消す', m.includes('const late = 1, ag = 2, tip = 3;'));
+  ok('dropFsRow：2回かけても同じ・持たないゲームは変えない', S.dropFsRow(m) === m && S.dropFsRow('<p>x</p>') === '<p>x</p>');
+  const q = ["await p.click('.fsrow button[data-fs=\"3\"]');", "check(\"a\", x === \"23px\" && await p.locator('.fsrow button[data-fs=\"3\"][aria-pressed=\"true\"]').count() === 1);",
+    "await pg.click('[data-fs=\"1\"]');", 'for (const fs of ["3"]) { await w.click(`[data-fs="${fs}"]`); }',
+    'check("ホーム：題・文字の大きさ3段・見やすさ", await p.locator("[data-fs]").count() === 3);',
+    'check("押したボタンにフォーカスが残る", await p.evaluate(() => document.activeElement && document.activeElement.dataset.fs === "3"));',
+    "check(\"b\", (await q.getAttribute('.fsrow button[data-fs=\"3\"]', \"aria-pressed\")) === \"true\" && y);", 'x.filter((b) => b.checkVisibility()).length;'].join('\n');
+  const mq = S.dropFsRowQa(q);
+  ok('dropFsRowQa：押す所は fsSet を直に呼び、ボタンの印・数・フォーカスを見る所を外す', !/fsrow|\[data-fs="/.test(mq) && mq.includes('await p.evaluate(() => fsSet(3));') && mq.includes('w.evaluate((v) => fsSet(+v), fs)') && mq.includes('check("ホーム：題・見やすさ", await p.locator("[data-fs]").count() === 0);') && !mq.includes('activeElement'));
+  ok('dropFsRowQa：キーボードの枠は visibility:hidden の部品を数えない', mq.includes('checkVisibility({ visibilityProperty: true })'));
+  ok('dropFsRowQa：2回かけても同じ', S.dropFsRowQa(mq) === mq);
+}
+{
   // 部品をブラウザの代わりの小さな環境で動かす
   const run = (store, opt = {}) => {
     const shown = [];

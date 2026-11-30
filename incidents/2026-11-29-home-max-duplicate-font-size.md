@@ -20,4 +20,7 @@
 - [x] 直す: rekishi-narabe のホームの「文字 あ あ あ」を消した（19→16）。QA に「ホームに文字の大きさの2つ目の入口が無い」を足した（rekishi-narabe #29）
 - [x] 見つける: `scripts/ui-check.mjs` が、フッターの「見やすさ」があるのに画面にも文字の大きさを選ぶ所があると ::warning:: を出す。見分けられるかを Selftest（`scripts/fixtures/ui/config-dup.json`）で見る（この PR）
 - [x] 防ぐ: `routines/ui-rules.md` U2 に「文字の大きさは見やすさの中で選ぶ」を書いた（この PR）
-- [ ] 直す: 残りの176本のホームの「文字 あ あ あ」を、sync-template の移し替えでまとめて消し、ui-check の二重を ::warning:: から落とすに上げる（担当: 共通部品の配布のスレッド、期限: 2026-12-06）
+- [x] 直す: 残りのホームの「文字 あ あ あ」（数え直すと180本）を、`scripts/sync-template.mjs` の dropFsRow（行・CSS・押したときの処理・印をそろえる処理）と dropFsRowQa（QA の押す所は fsSet を直に呼ぶ・印やフォーカスを見る所は外す・キーボードの枠は visibility:hidden の部品を数えない）でまとめて消す。全180本を手元で写して QA を回した。`scripts/check-kiroku.mjs` が形を見る（2026-11-30）
+- [x] 見つける: drift-check に `a11y:fsrow`（見やすさのあるゲームのホームに「文字 あ あ あ」が残る）を足した（2026-11-30）
+- [x] 防ぐ: `routines/game-dev-detail.md` に「共通部品へ移す写しは、古い入口を消す処理も同じ PR に入れる」を書いた（2026-11-30）
+- [ ] 見つける: Template sync の PR が全ゲームでマージされたら、ui-check の二重（fsDup）を ::warning:: から落とすに上げる（担当: 共通部品の配布のスレッド、期限: 2026-12-06）
