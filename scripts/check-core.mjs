@@ -34,6 +34,25 @@ ok(`${SRC} が外へ通信しない`, !/\bfetch\(|XMLHttpRequest|WebSocket|sendB
   const keys = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /(?:\bKEY = |data-keys=)"[a-z0-9-]+-v\d+"/.test(l) && !/gitleaks:allow/.test(l) && !f.includes('a11y')).map(([f, i]) => `${f}:${i}`));
   ok(`写す部品の記録の名前の行に gitleaks:allow がある（ゲームの QA と Secret scan が鍵とまちがえない）${keys.length ? '：' + keys.join(', ') : ''}`, keys.length === 0);
 }
+{
+  // 写す部品に、ゲームの名前・ゲームの URL を書かない（コメントも）。ゲームの QA の「写し元のゲームが残らない」が index.html 全体で
+  // しりとり・kotoba・github.io/<ほかのゲーム>/ などを探す。2026-11-30 core のコメントの「しりとり最短」で 4 本の写しの QA が落ちた
+  // （incidents/2026-11-30-template-sync-red.md）。きっかけのゲームの名前は incidents/ に書き、部品には書かない
+  const { readdirSync, statSync } = await import('node:fs');
+  const walk = (d) => readdirSync(d).flatMap((n) => { const f = `${d}/${n}`; return statSync(f).isDirectory() ? walk(f) : [f]; });
+  const files = ['template/core', 'template/kiroku', 'template/store', 'template/screens', 'template/a11y', 'template/parts'].flatMap(walk).filter((f) => /\.(js|html)$/.test(f));
+  const NAME = /しりとり|shiritori|ことばならべ|kotoba|words\.js|言葉帳|github\.io\//;
+  const hits = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => NAME.test(l)).map(([f, i, l]) => `${f}:${i}（${l.match(NAME)[0]}）`));
+  ok(`写す部品に、ゲームの名前・URL が無い（写したゲームの QA が「写し元のゲームが残っている」と見て落とす）${hits.length ? '：' + hits.join(', ') : ''}`, hits.length === 0);
+}
+{
+  // Ko-fi のボタンの形（KOFI_CSS）は、字のある要素の後ろに色を敷かない（::before のカップだけ）。字の色はゲームのリンクの色のままなので、
+  // 後ろに色を敷くとゲームごとの地で測ったコントラストが変わる。2026-11-30 薄いクリーム色で 4 本が 4.5:1 を割った（incidents/2026-11-30-template-sync-red.md）
+  const css = ((src.match(/const KOFI_CSS = ([\s\S]*?);\n/) || [])[1] || '').replace(/\$\{KOFI\}/g, 'KOFI');
+  const rules = [...css.matchAll(/([^`{}]+)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+  const tinted = rules.filter(([sel, body]) => !/::(?:before|after)/.test(sel) && /background(?:-color)?:(?!\s*(?:none|transparent)\s*(?:;|$))/.test(body)).map(([sel]) => sel);
+  ok(`KOFI_CSS が見つかり、字のある要素の後ろに色を敷かない${tinted.length ? '：' + tinted.join(' / ') : ''}`, rules.length > 0 && tinted.length === 0);
+}
 ok(`${SRC} に「小江戸ゲーム部」が無い（ゲームにサークル名を出さない。satou さん 2026-11-24。共有のハッシュタグにも入れない）`, !src.includes('小江戸ゲーム部'));
 ok(`${SRC} に Math.random が無い（ゲームの QA が「乱数は練習・とことんだけ」を index.html の中の数で見ている）`, !/Math\.random/.test(code));
 ok(`${SRC} に </script> が無い（index.html に写すと途中で切れる）`, !/<\/script/i.test(src));

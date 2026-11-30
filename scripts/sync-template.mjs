@@ -322,13 +322,24 @@ export function withQrShell(sw) {
   return sw.replace(/^(const SHELL\s*=\s*\[[^\]]*?)(["'])\.\/transfer\.js\2/m, (m, head, q) => (/transfer-qr\.js/.test(sw) ? m : `${head}${q}./transfer.js${q}, ${q}./transfer-qr.js${q}`));
 }
 
-// ひな形の setup.sh に、ゲームの npm_dir= と next= を入れたもの
-export function makeSetup(old) {
+// ひな形の setup.sh に、ゲームの npm_dir= と next= を入れたもの。has(p) はゲームにそのファイルがあるか。
+// 古い写し（版4まで）には npm_dir= の行が無い。そのときは package.json のある所（qa か .）から決める。
+// 決めた npm_dir に package.json が無ければ写さない（null）。ひな形の既定の qa のまま写して、
+// package.json がルートにある tenbin の Setup check が「qa/package.json が無い」で落ちた（2026-11-30 tenbin #143。incidents/2026-11-30-template-sync-red.md）
+export function makeSetup(old, has = () => true) {
   let out = tpl('scripts/setup.sh');
   for (const key of ['npm_dir', 'next']) {
     const line = old.match(new RegExp(`^${key}=.*$`, 'm'));
     if (line) out = out.replace(new RegExp(`^${key}=.*$`, 'm'), () => line[0]);
+    else if (key === 'npm_dir') {
+      const cd = old.match(/\(cd ([\w./-]+) && npm ci\b/);
+      const dir = cd ? cd[1].replace(/\/$/, '') : has('qa/package.json') ? 'qa' : has('package.json') ? '.' : null;
+      if (dir === null) return null;
+      out = out.replace(/^npm_dir=\S+/m, () => `npm_dir=${dir}`);
+    }
   }
+  const dir = (out.match(/^npm_dir=(\S+)/m) || [])[1];
+  if (!dir || !has(dir === '.' ? 'package.json' : `${dir}/package.json`)) return null;
   return out;
 }
 
@@ -496,7 +507,11 @@ export function plan(dir) {
     else want('sw.js', next);
   }
   if (has('data.js')) want('data.js', migrateParts(read('data.js'), 'data'), '決まった乱数（template/parts/data。1字も同じものだけ）');
-  if (has('scripts/setup.sh')) want('scripts/setup.sh', makeSetup(read('scripts/setup.sh')));
+  if (has('scripts/setup.sh')) {
+    const setup = makeSetup(read('scripts/setup.sh'), has);
+    if (setup === null) out.push({ path: 'scripts/setup.sh', next: null, note: 'npm_dir に package.json が無い（npm_dir= を package.json のあるフォルダにしてから写す）' });
+    else want('scripts/setup.sh', setup);
+  }
   for (const p of CALLERS) {
     if (!has(p)) continue;
     const t = tpl(p);
