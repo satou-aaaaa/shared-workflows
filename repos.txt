@@ -134,6 +134,7 @@ kotoba-honrai game
 kotoba-narabe game
 kotowaza-awase game
 kotowaza-bamen game
+kuji-kaigi game
 kumo-namae game
 kuruma-kigen game
 kusuri-yomi game
