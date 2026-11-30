@@ -242,5 +242,24 @@ cat "$tmp/four1" "$tmp/four2" "$tmp/four3" "$tmp/four4" > "$tmp/out"
 if [ $rc = 0 ] && [ ! -f "$tmp/npm-ci-overlap" ] && [ ! -d "$repo/app/.setup-lock" ] && [ -z "$(find "$repo/app" -maxdepth 1 -name '.setup-lock.reclaim*' 2>/dev/null)" ]; then ok "古いロックへ4つ同時に動いても、npm ci は重ならず全部通る"
 else cat "$tmp/npm-ci-overlap" >> "$tmp/out" 2>/dev/null || true; ng "20c. 古いロックを外すときに npm ci が重なった・落ちた・ロックが残った"; fi
 
+# 21. 写す（sync-template の makeSetup）とき、npm_dir= の無い古い写しは package.json のある所から決め、npm_dir に package.json が無ければ写さない
+#     （2026-11-30 tenbin #143：版4の写しに npm_dir= が無く、ひな形の既定 qa のまま写して Setup check が落ちた。incidents/2026-11-30-template-sync-red.md）
+: > "$tmp/out"
+if (cd "$root" && node --input-type=module -e '
+  const { makeSetup } = await import("./scripts/sync-template.mjs");
+  const dirOf = (t) => (t && t.match(/^npm_dir=(\S+)/m) || [])[1];
+  const old4 = "#!/usr/bin/env bash\n(cd . && npm ci --no-audit --no-fund)\nnext=\"node tools/check.mjs\"\n";
+  const cases = [
+    ["古い写し・package.json はルート", dirOf(makeSetup(old4, (p) => p === "package.json")), "."],
+    ["npm ci の行も無い・qa にある", dirOf(makeSetup("#!/usr/bin/env bash\n", (p) => p === "qa/package.json")), "qa"],
+    ["npm_dir=qa の写しなのに qa/package.json が無い", makeSetup("npm_dir=qa\n", () => false), undefined],
+    ["npm_dir=app の写しはそのまま", dirOf(makeSetup("npm_dir=app   # x\n", (p) => p === "app/package.json")), "app"],
+  ];
+  let bad = 0;
+  for (const [name, got, want] of cases) if ((want === undefined ? got !== null : got !== want)) { console.error(name + ": " + got); bad++; }
+  process.exit(bad);
+' >"$tmp/out" 2>&1); then ok "写すときの npm_dir：古い写しは package.json の所から決め、無ければ写さない"
+else ng "21. sync-template の makeSetup が npm_dir を取りちがえた"; fi
+
 [ "$bad" = 0 ] || { echo "✗ ひな形 template/scripts/setup.sh の検査が落ちた" >&2; exit 1; }
 echo "✓ ひな形の準備スクリプトの検査が通った"
