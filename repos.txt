@@ -71,6 +71,7 @@ hotei-sokudo game
 hozon-kikan game
 hyakunin-awase game
 hyoshiki-yomi game
+iken-map game
 ikukyu-shikumi game
 inshi-ikura game
 irai-kimari game
