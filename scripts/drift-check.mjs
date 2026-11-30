@@ -20,6 +20,7 @@
 //   - scripts/setup.sh の「ひな形の版」が template/scripts/setup.sh より古い（ひな形を直しても写しに届かない。incidents/2026-11-03-setup-false-ready.md）
 //   - scripts/setup.sh が渡す CHROMIUM_PATH を、検査のスクリプト（qa/・tools/ など）が読んでいない
 //   - 依存の置き場（package.json・requirements.txt・pyproject.toml）を Dependabot が見ていない
+//   - 自動マージ（automerge.yml）の dispatch に書いたワークフローが無い・workflow_dispatch を持たない（incidents/2026-12-01-automerge-dispatch-target.md）
 //   - 公開リポジトリの既定のブランチに、削除と force push を止めるルールが無い（API で読むときだけ。incidents/2026-11-04-new-repos-no-ruleset.md）・ゲームの必須チェックに QA と Secret scan が無い
 //   - 感想の Issue フォーム（.github/ISSUE_TEMPLATE/feedback.yml）の name がひな形とちがう・形が GitHub の決まりに合わない（incidents/2026-11-05-feedback-form-not-shown.md）
 //   - 公開の見張り（post-deploy・site-watch）があるのに GitHub Pages が有効でない（API で読むときだけ。incidents/2026-11-04-pages-never-enabled.md）
@@ -255,6 +256,14 @@ const results = await pool(REPOS, 4, async (r) => {
       // （2026-11-17 hatsuden-kurabe #1 の CodeRabbit。incidents/2026-11-17-template-review-gaps-again.md）
       const disp = (am.match(/^\s*dispatch:\s*(.*)$/m) || [, ''])[1];
       if (on.includes('Secret scan') && paths.has('.github/workflows/secret-scan.yml') && /recheck_main:\s*false/.test(am) && !/\bsecret-scan\.yml\b/.test(disp)) flag('automerge:scan-dispatch', '.github/workflows/automerge.yml の dispatch に secret-scan.yml が無い（自動マージのあと main で Secret scan が動かず、失敗の Issue が閉じない。template/.github/workflows/automerge.yml を写す）');
+      // dispatch に書いたワークフローが無い・workflow_dispatch を持たないと、マージのあとで起こせず Auto merge が赤になる
+      // （2026-12-01 rekishi-narabe #31。ひな形の secret-scan.yml に足した workflow_dispatch が古い写しに無かった。
+      // incidents/2026-12-01-automerge-dispatch-target.md）
+      for (const wf of disp.replace(/#.*/, '').replace(/["']/g, '').split(/\s+/).filter((x) => /\.ya?ml$/.test(x))) {
+        const q = `.github/workflows/${wf}`;
+        if (!paths.has(q)) flag(`automerge:dispatch-missing:${wf}`, `.github/workflows/automerge.yml の dispatch に ${wf} があるのに、そのワークフローが無い（マージのあと起こせず Auto merge が赤になる。dispatch から ${wf} を消す）`);
+        else if (!/^\s*workflow_dispatch:/m.test(await src.read(q))) flag(`automerge:dispatch-trigger:${wf}`, `${q} に workflow_dispatch が無いのに、automerge.yml の dispatch で起こしている（マージのあと Auto merge が赤になる。template/.github/workflows/${wf} を見て on: に workflow_dispatch: を足す）`);
+      }
       // Secret scan を入れたのに require_checks に scan / scan が無いと、QA だけ ✅ で scan の前にマージされる。
       // ゲームの問題の表（data.js）を変える PR は CodeRabbit を読んでから手でマージする（hold_paths）。ひな形から始めた新作で両方抜けた
       // （2026-11-17 gairai-miwake #1 の CodeRabbit。incidents/2026-11-17-new-game-automerge-gaps.md）
