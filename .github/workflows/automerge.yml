@@ -62,7 +62,10 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !(github.event.workflow_run.head_branch == 'template-sync' && vars.NATIVE_AUTOMERGE == 'true')
+    # 試し（2026-12-01）：リポジトリ変数 NATIVE_AUTOMERGE=true のゲームの写しの PR は、Template sync が GitHub の自動マージを予約するので、ここは動かない
+    # （実行機を使わない。PR 1本で2〜3回動いていた。incidents/2026-12-01-ci-queue-template-sync.md）
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 10   # gh api のやり直し（最長で約4分）が入っても切れないように
     # 枝ごとに分ける。全 PR で1つの枠だと、待機中の実行は1件しか残らず、別 PR のイベントで Secret scan 後の再評価が置き換わる

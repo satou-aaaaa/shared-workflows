@@ -1,0 +1,8 @@
+# GitHub の自動マージ（ネイティブ）を試すゲーム（2026-12-01 satou さん「まず5本で試す」。1週間見て全部に広げるか決める）。
+# ここに書いたゲームの写しの PR は、Template sync が鍵の持ち主で自動マージを予約する。
+# 同じゲームのリポジトリ変数 NATIVE_AUTOMERGE=true で、ゲームの Auto merge が写しの PR では動かない（両方そろえる）。
+kotowaza-awase
+kumo-namae
+youto-chiiki
+zeimu-kigen
+zoyozei-ikura

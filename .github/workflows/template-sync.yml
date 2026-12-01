@@ -111,6 +111,7 @@ jobs:
             if [ -z "$(git -C "$dir" status --porcelain)" ]; then echo "✓ $r: ひな形どおり"; rm -rf "$dir"; continue; fi
             # 新しく足したファイル（transfer-qr.js など）も入れる。-a だけだと入らず、sw.js の SHELL が無いファイルを指した（2026-11-22 incidents/2026-11-22-template-sync-new-files-left-out.md）
             git -C "$dir" add -A
+            changed=$(git -C "$dir" diff --cached --name-only)
             git -C "$dir" -c user.name="template-sync" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
               commit -qm "ひな形の共通部品を写す（shared-workflows ${SHA:0:7}）"
             # 1本で書けなくても残りは配る（鍵にそのリポジトリへの書き込みが無いときなど。2026-11-17 kokki-shuto で全体が止まった）
@@ -118,6 +119,18 @@ jobs:
             if [ -z "$(gh pr list -R "$OWNER/$r" --head template-sync --state open --json number --jq '.[].number')" ]; then
               body="shared-workflows の template/ を scripts/sync-template.mjs で写した（Template sync が自動で開いた PR）。中身は shared-workflows ${SHA:0:7} のひな形と同じ。QA が ✅ なら自動でマージされる。落ちたら shared-workflows のひな形を直す（ここの写しは直さない）。"
               gh pr create -R "$OWNER/$r" --head template-sync --base main --title "ひな形の共通部品を写す" --body "$body" >/dev/null && opened=$((opened+1)) || failed=1
+            fi
+            # 試し（2026-12-01 satou さん「まず5本で試す」）：scripts/native-automerge.txt のゲームは、GitHub の自動マージを鍵の持ち主で予約する。
+            # 必須チェック（ルールセットの qa / qa・scan / scan）が通れば GitHub がマージし、ゲームの Auto merge のジョブ（PR 1本で2〜3回）は動かない
+            # （ゲームのリポジトリ変数 NATIVE_AUTOMERGE=true で automerge.yml が飛ばす）。人の鍵のマージなので main の検査・公開もふつうに動く。
+            # 手で見る決まりのファイル（.github/・sw.js・manifest・data.js）を変える回は予約せず、下の merge に任せる。
+            # 出典 https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request
+            if grep -qx "$r" scripts/native-automerge.txt 2>/dev/null; then
+              if grep -qE '^(\.github/|sw\.js$|manifest\.webmanifest$|data\.js$)' <<<"$changed"; then
+                echo "… $r: 手で見るファイルを変えるので自動マージを予約しない"
+              else
+                gh pr merge template-sync -R "$OWNER/$r" --auto --squash || echo "::warning::$r: GitHub の自動マージを予約できなかった（3時間ごとの merge が拾う）"
+              fi
             fi
             echo "→ $r: 配った"
             rm -rf "$dir"
