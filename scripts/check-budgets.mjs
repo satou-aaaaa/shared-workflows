@@ -9,9 +9,36 @@
 //   4. （全部のワークフロー）ファイルから Issue を作る（gh issue create --body-file "$x"）ときは、先に node scripts/fit-body.mjs "$x" で
 //      65,536 字に収め、前の Issue を閉じるのは作ったあと（2026-11-12 CI time report の本文が長すぎて作れず、先に閉じた前の週の
 //      Issue だけが消えた。incidents/2026-11-12-ci-time-report-body-too-long.md）
+//   5. drift-check.mjs を DRIFT_ONLY でしぼって呼ぶワークフローでは、しぼって出さない行の API（ルールセット・Pages・ラベル。1本3回ほど）を読まない。
+//      drift-check.mjs の API_LINES の行が DRIFT_ONLY に当たらないこと・API_LINES の言い方が flag の文と合っていること
+//      （2026-12-01 Common check が出さない行のために 258本で754回＝予算800回の94%を使っていた。incidents/2026-12-01-common-check-api-budget.md）
 // 使い方: node scripts/check-budgets.mjs [ファイル…]   （引数なしで .github/workflows の全部）
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+
+// 5. DRIFT_ONLY でしぼった drift-check が、出さない行のために API を読まないか
+export function driftApiProblems(drift = readFileSync('scripts/drift-check.mjs', 'utf8'), wfDir = '.github/workflows') {
+  const out = [];
+  const m = drift.match(/const API_LINES = \{([\s\S]*?)\n\};/);
+  if (!m) return ['scripts/drift-check.mjs に API_LINES が無い（API で読む見回りの行を、DRIFT_ONLY で出さないなら読まないため）'];
+  const lines = [...m[1].matchAll(/(\w+): '([^']+)'/g)].map((x) => [x[1], x[2]]);
+  // 言い方がずれると、出す行なのに API を読まずに見逃す。決まった言い回しが flag の文にあるかを見る
+  const keys = { ruleset: 'のルールセットに', checks: 'の必須チェックに', pages: 'GitHub Pages が有効になっていない（公開の見張りはあるのにページが 404', label: 'がリポジトリに無い（Actions の Labels を Run workflow で動かす）' };
+  for (const [k, phrase] of Object.entries(keys)) {
+    const line = (lines.find(([n]) => n === k) || [])[1];
+    if (!line) out.push(`drift-check.mjs の API_LINES に ${k} が無い`);
+    else if (!line.includes(phrase) || !drift.replace(m[0], '').includes(phrase)) out.push(`drift-check.mjs の API_LINES.${k} と flag の文の言い方がずれている（「${phrase}」）`);
+  }
+  for (const f of readdirSync(wfDir).filter((x) => /\.ya?ml$/.test(x))) {
+    const text = readFileSync(join(wfDir, f), 'utf8');
+    const only = (text.match(/DRIFT_ONLY='([^']+)'/) || [])[1];
+    if (!only) continue;
+    const re = new RegExp(only);
+    const hit = lines.filter(([, l]) => re.test(l)).map(([n]) => n);
+    if (hit.length) out.push(`${f}: DRIFT_ONLY が API で読む見回り（${hit.join('・')}）の行も出す。リポジトリごとに API を読むので予算（API_MAX）を超えやすい。出すなら API_MAX を本数×回数に合わせる`);
+  }
+  return out;
+}
 
 export function problems(file, text, scriptExists = (p) => existsSync(p), scriptText = (p) => readFileSync(p, 'utf8')) {
   const out = [];
@@ -114,6 +141,7 @@ if (isMain) {
     if (/node scripts\/repos\.mjs/.test(text)) for (const m of text.matchAll(/cron:\s*["']([^"']+)["']/g)) crons.push({ file: f, cron: m[1] });
   }
   errs.push(...crowded(crons));
+  errs.push(...driftApiProblems());
   for (const e of errs) console.error(`✗ ${e}`);
   if (errs.length) process.exit(1);
   console.log('✓ 全リポジトリを読む定期のワークフローは、予算で止まる形。Issue の本文は長さを収めてから作る');

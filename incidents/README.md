@@ -84,6 +84,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-01 | 検査の見逃し | [12/1 になって、4本のゲームの QA が月の変わり目と今日の問題だけで落ちた](2026-12-01-qa-month-start.md) | 対策済み |
 | 2026-12-01 | 手順の抜け | [取り消した検査を流し直したのに、緑の写しの PR 28本が Auto merge されずに残った](2026-12-01-automerge-not-rerun.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [ひな形の一斉配布で Actions の同時実行の枠が朝まで埋まり、ほかの PR の CI が30〜40分待った](2026-12-01-ci-queue-template-sync.md) | 対策中 |
+| 2026-12-01 | 公開・CI | [毎日の Common check が、出さない行のために GitHub API の予算の94%を使っていた](2026-12-01-common-check-api-budget.md) | 対策中 |
 | 2026-12-01 | 公開・CI | [Create repo が、表の注意の列の「うるう年よみと重ねない」で、まだ無いうるう年のゲームを止めた](2026-12-01-create-repo-topic-in-note-column.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [自動マージのあと起こすワークフローに手動起動の口が無く Auto merge が赤・自動の PR の検査待ちが枠詰まりで時間切れ](2026-12-01-automerge-dispatch-target.md) | 対策済み |
 | 2026-11-30 | 手順の抜け | [新作の PR #1 が、手元の QA のあと Game QA の日本語の検査で落ちた](2026-11-30-new-game-ja-check-only-in-ci.md) | 対策済み |
