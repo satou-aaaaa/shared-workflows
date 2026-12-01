@@ -36,12 +36,14 @@ jobs:
     # 成功の知らせは1週間に約3,600回あり、ほとんど閉じる Issue が無いのに実行機を1つずつ取り、無料枠の同時実行（20）を埋めて
     # QA などの待ちを10〜25分にしていた（2026-11-19 CI時間 #530）。ジョブの if が偽なら実行機は使わない。
     # 呼び出し元に見回りがあることは drift-check（週次まとめ）が見る。shared-workflows 自身は watch-failures.yml の schedule。
+    # 取り消し（cancelled）の知らせでもジョブを起こさない。時間切れかどうか（timeout_or_cancelled）は見回りが調べる（最大6時間遅れる）。
+    # 一斉配布の取り消し242本で、時間切れかを調べるだけのジョブが69本起き、枠をさらに埋めた（incidents/2026-12-01-ci-queue-template-sync.md）
     if: >-
       github.event_name != 'workflow_run' || (
       github.event.workflow_run.head_branch == github.event.repository.default_branch &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       !startsWith(github.event.workflow_run.event, 'pull_request') &&
-      contains(fromJSON('["failure","timed_out","cancelled"]'), github.event.workflow_run.conclusion))
+      contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion))
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 5
     concurrency:

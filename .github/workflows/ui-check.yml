@@ -21,6 +21,10 @@ jobs:
   measure:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    # PR に新しいコミットが積まれたら古いコミットの測りは止める（Template sync は同じ枝に何度も写し直す。Secret scan #619 と同じ）
+    concurrency:
+      group: ui-check-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

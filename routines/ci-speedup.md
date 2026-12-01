@@ -31,6 +31,7 @@
    Issue の中央値は実行の開始から終了までで、実行機の空き待ちも入る。ジョブの `created_at`→`started_at`（待ち）と `started_at`→`completed_at`（中身）を分けて見る。
    多くのワークフローの中央値が一度に伸びたときは待ちを疑う（無料枠の同時実行は20ジョブ。2026-11-19 は待ち10〜25分・中身は数秒〜3分だった）。待ちが原因なら、小さなジョブの数を減らす（ジョブの `if` が偽なら実行機を使わない）。
 4. 次の順に当てはまるものを探す（安く効く順）:
+   - a0. 同時実行の枠: 一斉配布（Template sync）は毎晩1回（2:40）まとめて、PR を90秒おきに開く（main への push では配らない。急ぐときは手で起こす）。PR に動くひな形の検査には PR の古い実行を止める concurrency を入れる（`scripts/check-ci-load.mjs` が Lint で見る。incidents/2026-12-01-ci-queue-template-sync.md）。
    - a. 無駄な実行: `concurrency` と PR の `cancel-in-progress` が無い／関係ないファイルだけの変更でも重い検査が回る（ジョブの中で判定して飛ばす）／同じ検査が push と pull_request で二重に回る。
    - b. 準備の時間: `setup-node` / `setup-python` の `cache:`、Playwright のブラウザ、pip・npm の入れ直し、`fetch-depth: 0` の要らない全履歴の取得。
    - c. 並べ方: 長い組を細かく分ける・短い組をまとめる（1組ごとの準備時間と見比べる）。無料枠の同時実行数（20）を超えない。

@@ -28,6 +28,11 @@ jobs:
       contents: read
       actions: read
       security-events: write
+    # PR に新しいコミットが積まれたら（Template sync は同じ枝に何度も写し直す）、古いコミットの解析は止める。main は止めない（Secret scan と同じ。#619）。
+    # 同じワークフローで言語を分けて2回呼んでも互いに止めないよう、言語も名前に入れる（GitHub Docs「Control the concurrency of workflows and jobs」）
+    concurrency:
+      group: codeql-${{ github.workflow }}-${{ inputs.languages }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

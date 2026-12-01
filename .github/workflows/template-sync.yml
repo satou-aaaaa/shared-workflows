@@ -12,14 +12,12 @@ run-name: "Template sync"
 # GITHUB_TOKEN では他のリポジトリへ書けず、GITHUB_TOKEN で開いた PR では QA も動かないため（GitHub Docs「Triggering a workflow from a workflow」）。
 # 環境は main からしか使えないようにする（PR の枝のワークフローから鍵を読めない）。鍵が無いあいだは何もせずに知らせるだけ。
 on:
-  push:
-    branches: [main]
-    paths:
-      - "template/**"
-      - "!template/.github/**"
-      - "scripts/sync-template.mjs"
+  # ひな形を直すたびに配ると、同じゲームへ1日に何本も写しの PR が行き、1本ごとに約10ジョブが動く
+  # （kumo-namae に2日で4本。2026-12-01 は62本を16分で開いて同時実行の枠が朝まで埋まった。incidents/2026-12-01-ci-queue-template-sync.md）。
+  # main への push では配らず、毎晩1回まとめて配る（その日の直しは1本の PR に入る）。急ぐときは workflow_dispatch で起こす。
+  # Renovate も PR を出す時間帯（schedule）と数の上限で一斉に出さない（https://docs.renovatebot.com/configuration-options/#schedule）
   schedule:
-    - cron: "40 22 * * 0" # 週1（日本時間の月曜 7:40）。配りそびれ・新作の拾い直し
+    - cron: "40 17 * * *" # 毎晩（日本時間 2:40）。その日のひな形の直しをまとめて配る・新作の拾い直し
     - cron: "17 */3 * * *" # 3時間ごと。検査の通った写す PR と「点検済み」の PR をマージするだけ（merge）
   workflow_dispatch:
     inputs:
@@ -42,7 +40,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '40 22 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.merge_only)
+    if: (github.event_name == 'schedule' && github.event.schedule == '40 17 * * *') || (github.event_name == 'workflow_dispatch' && !inputs.merge_only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: template-sync
@@ -91,12 +89,7 @@ jobs:
             if [ $((SECONDS - start)) -gt 2700 ]; then
               rest="${games[*]:$i}"
               echo "::warning::45分たったので $r から先（${#games[@]} 本中 $(( ${#games[@]} - i )) 本）は、起こし直した次の回で配る"
-              # 待っている push の回（全部を配る）があれば、それが残りも配る。起こすと待っている回が取り消される（concurrency）ので起こさない
-              if [ "$(GH_TOKEN="$DISPATCH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/template-sync.yml/runs?status=queued&event=push" --jq '.total_count')" != 0 ]; then
-                echo "::notice::待っている push の回が残りも配る"
-              else
-                GH_TOKEN="$DISPATCH_TOKEN" gh workflow run template-sync.yml -R "$GITHUB_REPOSITORY" --ref main -f only="$rest" || { echo "::error::残りを起こし直せなかった: $rest"; failed=1; }
-              fi
+              GH_TOKEN="$DISPATCH_TOKEN" gh workflow run template-sync.yml -R "$GITHUB_REPOSITORY" --ref main -f only="$rest" || { echo "::error::残りを起こし直せなかった: $rest"; failed=1; }
               break
             fi
             if ! [[ "$r" =~ ^[a-z0-9-]+$ ]]; then echo "::error::名前の形でない: $r"; failed=1; continue; fi
@@ -128,7 +121,10 @@ jobs:
             fi
             echo "→ $r: 配った"
             rm -rf "$dir"
-            sleep 10 # 同時に多くの QA を走らせない
+            # 1本の写しで PR に4〜5、マージ後の main に4〜5のジョブが動く。10秒おきでは 0:27〜0:43 に62本開き、
+            # 同時実行の枠（無料は20ジョブ）が朝4時ごろまで埋まって、ほかの PR も待った（incidents/2026-12-01-ci-queue-template-sync.md）。
+            # 90秒おきなら1本ぶん（約10ジョブ分・中身は合わせて約10分）が枠の半分ほどに収まる。45分で切り上げた残りは上の起こし直しが続ける
+            sleep "${SYNC_GAP_SEC:-90}"
           done
           echo "新しく開いた PR: $opened"
           exit $failed
