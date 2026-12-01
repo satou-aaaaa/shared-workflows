@@ -503,7 +503,7 @@ export function plan(dir) {
   // sw.js があるのに sw の検査が無いゲームには足す（qa/run.mjs から呼ぶのは手で。下で知らせる）
   if (has('sw.js') && !swStuck && has('qa') && !has('qa/sw-check.mjs')) out.push({ path: 'qa/sw-check.mjs', next: tpl('qa/sw-check.mjs'), note: '足した。qa/run.mjs から checkSwStall を呼ぶ' });
   // 共通部品の置き場 satou-aaaaa/game-core（core.js と GAME-CORE.md がある所）：core.js をひな形そのままに写す
-  if (has('GAME-CORE.md') && has('core.js')) want('core.js', tpl('core/core.js'), '共通部品 game-core（1か所から読むゲームが読む）');
+  if (has('GAME-CORE.md') && has('core.js')) { want('core.js', tpl('core/core.js'), '共通部品 game-core（1か所から読むゲームが読む）'); return out; } // ゲームではないので、ほかは写さない
   if (has('index.html')) {
     const html = read('index.html');
     const block = tpl('a11y/a11y.html').match(A11Y)[0];
