@@ -4,7 +4,7 @@ name: QA dates
 # 時計は libfaketime でずらす（Node と Chromium の両方の時計が、その日のその時刻から進む。https://github.com/wolfcw/libfaketime）。
 # 2026-12-01 に、4本のゲームの QA が月の変わり目だけで落ちた（カレンダーに前の月の日が無い・今日の問題と検査の見本が重なる）。
 # Game explore が週15本を1〜30日後の日で回していたが、月の1日はたまにしか当たらず、その日が来るまで見えなかった
-# （incidents/2026-12-01-qa-month-start.md）。ここでは毎晩、全ゲームの7分の1を「次の月の1日 0:30」と「次の1月1日 0:30」（日本時間）で回し、
+# （incidents/2026-12-01-qa-month-start.md）。ここでは毎晩、全ゲームの7分の1を「次の月の1日」と「次の1月1日」の前の晩 23:59:30（日本時間）から回し、
 # 1週間で全部を1周する。月の終わりの1週間より前に落ちる検査が見つかる。落ちたら Game explore と同じ Issue「探索で見つけた不具合」に書く
 # （ゲームを磨く回が先に直す。routines/game-dev.md B 手順3 → routines/game-explore.md）。
 on:
@@ -57,10 +57,12 @@ jobs:
             for i in "${!all[@]}"; do [ $(( i % 7 )) -eq $(( day % 7 )) ] && games+=("${all[$i]}"); done
           fi
           CHROME=$(cd "$PW_DIR" && node -e 'console.log(require("playwright").chromium.executablePath())')
-          # 次の月の1日と、次の1月1日（日本時間 0:30。日付が替わった直後）
+          # 次の月の1日と、次の1月1日。前の日の 23:59:30（日本時間）に始め、QA の途中で0時をまたがせる
+          # （QA の始めに覚えた「今日」とページの「今日」がずれる検査も拾う。incidents/2026-12-01-qa-midnight-crossing.md）
           m1=$(TZ=Asia/Tokyo date -d "$(TZ=Asia/Tokyo date +%Y-%m-01) +1 month" +%F)
           y1="$(( $(TZ=Asia/Tokyo date +%Y) + 1 ))-01-01"
-          dates=("$m1 00:30:00"); [ "$m1" = "$y1" ] || dates+=("$y1 00:30:00")
+          eve() { TZ=Asia/Tokyo date -d "$1 -1 day" "+%F 23:59:30"; }
+          dates=("$(eve "$m1")"); [ "$m1" = "$y1" ] || dates+=("$(eve "$y1")")
           out="$RUNNER_TEMP/qa-dates"; mkdir -p "$out"
           body="$RUNNER_TEMP/body.md"; found=0
           { echo "月の初め・年の初めの日付で、main の QA が落ちたゲームです（自動。毎晩7分の1ずつ）。"
