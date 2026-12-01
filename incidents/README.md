@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-01 | 公開・CI | [Create repo が、表の注意の列の「うるう年よみと重ねない」で、まだ無いうるう年のゲームを止めた](2026-12-01-create-repo-topic-in-note-column.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [自動マージのあと起こすワークフローに手動起動の口が無く Auto merge が赤・自動の PR の検査待ちが枠詰まりで時間切れ](2026-12-01-automerge-dispatch-target.md) | 対策済み |
 | 2026-11-30 | 手順の抜け | [新作の PR #1 が、手元の QA のあと Game QA の日本語の検査で落ちた](2026-11-30-new-game-ja-check-only-in-ci.md) | 対策済み |
 | 2026-11-30 | 公開・CI | [ひな形の写し（game-core 版10・setup.sh）で7本の写しの PR が CI で止まった](2026-11-30-template-sync-red.md) | 対策済み |
