@@ -105,6 +105,18 @@ const allowed = (repo, id) => (allow[repo] || []).some((a) => a.id === id);
 // 読み方は gh-api.mjs にそろえる（1回の時間の上限・同時に読む数・予算。incidents/2026-11-09-weekly-jobs-timeout.md）
 const getApi = makeApi(token);
 const api = (path, raw = false) => getApi(path, { raw, nullOn404: true });
+// DRIFT_ONLY: 出す行をしぼる正規表現（毎日の Common check が「共通部品の抜け」だけを Issue にするため）。
+// しぼって出さない行のために API を読まない（wants）。Common check で、出さないルールセット・Pages・ラベルの見回りに
+// 1本3回ほど・258本で754回（予算800回の94%）使っていた（incidents/2026-12-01-common-check-api-budget.md）
+const only = process.env.DRIFT_ONLY ? new RegExp(process.env.DRIFT_ONLY) : null;
+const wants = (text, re = only) => !re || re.test(text);
+// API で読む見回りが出す行の決まった所（wants で、出さないならその API を読まない）。言い方を変えたらここも合わせる
+const API_LINES = {
+  ruleset: 'main のルールセットに deletion が無い（routines/onboarding.md 手順5の2',
+  checks: 'main の必須チェックに qa / qa が無い（shared-workflows の Actions「Add ruleset」',
+  pages: 'GitHub Pages が有効になっていない（公開の見張りはあるのにページが 404',
+  label: '.github/ISSUE_TEMPLATE/feedback.yml が付けるラベル「感想」がリポジトリに無い（Actions の Labels を Run workflow で動かす）',
+};
 
 // ワークフローの jobs: の下を、ジョブ（2字下げの名前）ごとに切り分ける
 function qaJobs(text) {
@@ -273,7 +285,7 @@ const results = await pool(REPOS, 4, async (r) => {
 
     // main の守り（削除と force push の禁止）。設定画面でしか入れられず、Chrome が無い日の受け入れで抜けたまま気づかれなかった
     // （2026-11-04 公開ゲーム14本で0件。incidents/2026-11-04-new-repos-no-ruleset.md）。無料プランの非公開リポジトリは入れられないので見ない
-    if (src.repo && !src.repo.private) {
+    if (src.repo && !src.repo.private && (wants(API_LINES.ruleset) || wants(API_LINES.checks))) {
       const rules = await api(`repos/${OWNER}/${r}/rules/branches/${encodeURIComponent(src.repo.default_branch)}`);
       const types = new Set((Array.isArray(rules) ? rules : []).map((x) => x.type));
       const miss = ['deletion', 'non_fast_forward'].filter((t) => !types.has(t));
@@ -289,7 +301,7 @@ const results = await pool(REPOS, 4, async (r) => {
 
     // 公開の見張り（post-deploy・site-watch）を入れているのに Pages が切れている。site-watch は前は「切れているので何もしない」で緑だった
     // （2026-11-04 mannaka-kanji・kippu-10・bento-zume が 404 のまま X で紹介された。incidents/2026-11-04-pages-never-enabled.md）
-    if (src.repo && (paths.has('.github/workflows/post-deploy.yml') || paths.has('.github/workflows/site-watch.yml'))) {
+    if (src.repo && wants(API_LINES.pages) && (paths.has('.github/workflows/post-deploy.yml') || paths.has('.github/workflows/site-watch.yml'))) {
       const pages = await api(`repos/${OWNER}/${r}/pages`);
       if (!pages) flag('pages', 'GitHub Pages が有効になっていない（公開の見張りはあるのにページが 404。routines/onboarding.md 手順5の1：…/settings/pages → Deploy from a branch → main / (root)）');
     }
@@ -301,7 +313,7 @@ const results = await pool(REPOS, 4, async (r) => {
       for (const pr of problems) flag(`form:${p}`, `${p}: ${pr}`);
       // フォームの labels にあるラベルがリポジトリに無いと、付かないまま Issue になる（週1の読み手がラベルで探せない）。
       // 2026-11-05 kabu-news・wagamama-burger は labels.yml が「感想」を足す前に動いたきりで、月1の見回りまで無かった
-      if (src.repo) {
+      if (src.repo && wants(API_LINES.label)) {
         const want = ((text.match(/^labels:\s*\[(.*)\]/m) || [])[1] || '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
         for (const l of want) if (!(await api(`repos/${OWNER}/${r}/labels/${encodeURIComponent(l)}`))) flag(`label:${l}`, `${p} が付けるラベル「${l}」がリポジトリに無い（Actions の Labels を Run workflow で動かす）`);
       }
@@ -539,8 +551,6 @@ if (!LOCAL_ROOT) {
   } catch (e) { skipped.push(`repos.txt との突き合わせ（${e.message}）`); }
 }
 
-// DRIFT_ONLY: 出す行をしぼる正規表現（毎日の Common check が「共通部品の抜け」だけを Issue にするため）
-const only = process.env.DRIFT_ONLY ? new RegExp(process.env.DRIFT_ONLY) : null;
 if (only) lines.splice(0, lines.length, ...lines.filter((l) => only.test(l)));
 if (lines.length) console.log(lines.join('\n'));
 // 1本も見られなかったのに「無い」と言わない（2026-11-23 鍵が効かず全部 401 なのに「見つかりませんでした」と出ていた）

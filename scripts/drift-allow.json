@@ -146,5 +146,31 @@
       "id": "transfer",
       "reason": "ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう（repos.txt の app）。見やすさの設定・記録の扱いは自前（2026-11-29 #605。入れると決めたらこの行を消す）"
     }
+  ],
+  "game-core": [
+    {
+      "id": "file:scripts/setup.sh",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    },
+    {
+      "id": "file:.claude/settings.json",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    },
+    {
+      "id": "file:.coderabbit.yaml",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    },
+    {
+      "id": "call:branch-cleanup",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    },
+    {
+      "id": "call:labels",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    },
+    {
+      "id": "call:setup-check",
+      "reason": "共通部品の置き場（core.js だけ）でゲームではない。手で直すもの・入れるものが無く、検査は qa（core-canary）・Secret scan・CI failure issue だけ（game-core の GAME-CORE.md。2026-12-01 #735）"
+    }
   ]
 }
