@@ -68,6 +68,10 @@ satou-aaaaa の各リポジトリで、PR を作る・CI を通す・コンフ�
     ```
     graphql が何か出したら、マージしない（未解決の指摘がある）。
   - head が控えた SHA と違うとき（マージが SHA の不一致で断られたとき）：止めて、この 5. の確認を最初からやり直す。レビューのスレッドは PR 全体のもので SHA に結びつかないので、新しい head へのレビューが届くのを待ってから読む。
+- **GitHub の auto-merge を予約する**（carcassonne-research・gem-merchant-research・isle-routes-research。2026-12-01 satou さん「自動マージの機能も有効にしておいた方がいい」）: PR を出して下書きを解除したら、CI を待たずにその場で squash の auto-merge を予約する。必須チェックが全部緑になると GitHub がマージするので、CI 待ちで PR が止まらない。
+  - 予約（Claude）: `gh api -X PUT repos/<owner>/<repo>/pulls/<番号>/ccr/auto_merge -f merge_method=squash`。それ以外: `gh pr merge <番号> --squash --auto`。
+  - 予約できるのは、リポジトリ設定 Allow auto-merge が ON で、main の Ruleset に必須チェックがあるときだけ。必須チェックが無いと待たずに即マージになるので、必須チェックの無いリポジトリでは予約しない。断られたら（設定が OFF・すでにマージできる状態など）今までどおり CI の緑を確かめて手でマージする。
+  - 予約しても見張り（subscribe_pr_activity）は続ける。レビューの指摘が来たら直して push する（予約は残る）。マージを止めたいときは `-X DELETE` で予約を外す。
 - 自動マージ（共通部品 `automerge.yml`）が入っているリポジトリ（last-tell・naitei-no-michi・dungeon-boardgame・local-kanban）は、QA が ✅ になると自動でマージされる。
   `.github/` を変える PR、ラベル「自動マージしない」の PR、QA が回らない PR は自動マージされないので、CI が緑なのを確かめてから手でマージする（2026-10-16 satou さん）。
   ゲームの PR（枝 claude/…）で手でマージできないとき（安全の確認で止められたなど）は、今の head へのレビューを読み終えてからラベル「点検済み」を付ける。shared-workflows の Template sync の merge が3時間ごとに、ぶつかりが無く・.github/ を変えず・検査が全部終わって失敗が無く・QA が ✅ のものを squash でマージする（2026-11-23 satou さん「自動マージの仕組みを入れても良い」）。急ぐときは Template sync を merge_only で手で起こす。
