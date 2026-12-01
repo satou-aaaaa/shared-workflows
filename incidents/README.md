@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-01 | 手順の抜け | [取り消した検査を流し直したのに、緑の写しの PR 28本が Auto merge されずに残った](2026-12-01-automerge-not-rerun.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [ひな形の一斉配布で Actions の同時実行の枠が朝まで埋まり、ほかの PR の CI が30〜40分待った](2026-12-01-ci-queue-template-sync.md) | 対策中 |
 | 2026-12-01 | 公開・CI | [Create repo が、表の注意の列の「うるう年よみと重ねない」で、まだ無いうるう年のゲームを止めた](2026-12-01-create-repo-topic-in-note-column.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [自動マージのあと起こすワークフローに手動起動の口が無く Auto merge が赤・自動の PR の検査待ちが枠詰まりで時間切れ](2026-12-01-automerge-dispatch-target.md) | 対策済み |

@@ -42,6 +42,15 @@
 6. CI が緑ならマージする（`.github/` を変える PR も同じ。autonomy.md）。last-tell は Auto merge に任せてよい。遅くなった・不安定になったら戻す。
 7. チームメモリ `ci-speedup` に「日付・リポジトリ・ワークフロー・何をした・前の中央値・PR」を1行足す（次の回の手順2で効果を見るため）。
 
+## 枠が詰まったとき（止める・戻す）
+
+satou さんに「詰まっている」と言われたときや、待ちが30分を超えたときの手順。
+
+1. 数える: `bash scripts/actions-pause.sh list <リポジトリの一覧> <始まりの時刻>`。セッションから見えないリポジトリは、先に1つずつつなぐ（cloud では `add_repo`）。一覧は shared-workflows の `repos.txt` から作る。
+2. 止める: 配布が原因なら Template sync を `gh api -X PUT repos/satou-aaaaa/shared-workflows/actions/workflows/<id>/disable` で止める。次に `bash scripts/actions-pause.sh cancel <一覧> <時刻>` を回す。公開（pages build and deployment）と Post-deploy check は取り消さない。取り消すと Auto merge・CI failure issue が起き直すので、2〜3分あけてもう一度 cancel を回す。
+3. 戻す: 決めた時刻に Template sync を `enable` で戻し、`bash scripts/actions-pause.sh resume <一覧> <時刻> 10` を回す。10リポジトリずつ、前の組が終わってから次を流す。Auto merge は main のコミットで動くので、PR の head のコミットだけ探すと流し直しが漏れる（resume は両方を見る。incidents/2026-12-01-automerge-not-rerun.md）。
+4. 確かめる: 写しの PR がマージされたか数える。緑なのに開いたままのものは、その PR の Auto merge の run を見る。
+
 ## 報告
 
 - マージした改善があるときだけ、このスレッドに reply で1〜3行（何を・どれだけ速くなる見込み・PR のリンク）。
