@@ -22,6 +22,8 @@
 
 ## 対策
 - [x] 直す: Template sync の PR を開くあいだを90秒にした（`SYNC_GAP_SEC`、この PR）
+- [x] 直す: Template sync を main への push で配らず、毎晩1回（2:40）まとめて配る（`.github/workflows/template-sync.yml`、この PR）
+- [x] 直す: CI failure issue が、取り消し（cancelled）の知らせでジョブを起こさない。時間切れかどうかは6時間ごとの見回りが調べる（`.github/workflows/ci-failure-issue.yml`、この PR）
 - [x] 直す: CodeQL・UI check の共通部品のジョブに、PR の古い実行を止める concurrency を入れた（この PR）
 - [x] 直す: ゲームの QA の共通部品が、main で中身（tree）が QA の通った PR の head と同じなら重い段を飛ばす（`.github/workflows/game-qa.yml` の id: same、この PR）
 - [x] 防ぐ: `scripts/check-ci-load.mjs` が Lint で、PR に動くひな形の検査の concurrency・配布の間（60秒以上）・main の回し直しの段を見る（この PR）

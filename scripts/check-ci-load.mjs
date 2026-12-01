@@ -4,6 +4,8 @@
 //   1. ひな形（template/.github/workflows）で pull_request に動く呼び出しは、呼び出し側か共通部品のジョブに concurrency があり、
 //      PR の古い実行を止める（cancel-in-progress に pull_request）。paths で絞ったものと、下の ALLOW は除く
 //   2. Template sync が PR を開くあいだの間（sleep "${SYNC_GAP_SEC:-N}"）が60秒以上
+//   2b. Template sync を main への push で起こさない（直すたびに全ゲームへ写しの PR が行く。毎晩1回にまとめる）
+//   2c. CI failure issue は取り消し（cancelled）の知らせでジョブを起こさない（取り消しの数だけジョブが起きる）
 //   3. ゲームの QA の共通部品が、main で同じ中身（tree）の PR の QA が通っていれば重い段を飛ばす段（id: same）を持つ
 // 使い方: node scripts/check-ci-load.mjs   （引数なし）
 import { readFileSync, readdirSync } from 'node:fs';
@@ -34,7 +36,14 @@ export function syncGapProblems(text) {
   const m = text.match(/sleep "\$\{SYNC_GAP_SEC:-(\d+)\}"/);
   if (!m) return ['template-sync.yml: PR を開くあいだの間（sleep "${SYNC_GAP_SEC:-90}"）が無い'];
   if (Number(m[1]) < 60) return [`template-sync.yml: PR を開くあいだの間が ${m[1]} 秒。60秒以上にする`];
+  if (/^on:\n(?: .*\n)*? {2}push:/m.test(text)) return ['template-sync.yml: main への push で配らない（毎晩1回まとめて配る）'];
   return [];
+}
+
+export function cancelledProblems(text) {
+  const m = text.match(/contains\(fromJSON\('(\[[^\]]*\])'\), github\.event\.workflow_run\.conclusion\)/);
+  return m && JSON.parse(m[1]).includes('cancelled')
+    ? ['ci-failure-issue.yml: 取り消し（cancelled）の知らせでジョブを起こさない（時間切れは見回りが調べる）'] : [];
 }
 
 export function sameTreeProblems(text) {
@@ -53,6 +62,9 @@ function selfTest() {
     [syncGapProblems('sleep 10').length === 1, 'sleep 10 は落とす'],
     [syncGapProblems('sleep "${SYNC_GAP_SEC:-30}"').length === 1, '30秒は落とす'],
     [syncGapProblems('sleep "${SYNC_GAP_SEC:-90}"').length === 0, '90秒は通す'],
+    [syncGapProblems('on:\n  push:\n    branches: [main]\nx\nsleep "${SYNC_GAP_SEC:-90}"').length === 1, 'push で配るのは落とす'],
+    [cancelledProblems(`contains(fromJSON('["failure","timed_out","cancelled"]'), github.event.workflow_run.conclusion)`).length === 1, 'cancelled で起こすのは落とす'],
+    [cancelledProblems(`contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion)`).length === 0, 'failure・timed_out だけは通す'],
   ];
   const ng = t.filter(([ok]) => !ok);
   for (const [, m] of ng) console.error(`✗ self-test: ${m}`);
@@ -71,6 +83,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     probs.push(...callerProblems(f, caller, reusable));
   }
   probs.push(...syncGapProblems(readFileSync('.github/workflows/template-sync.yml', 'utf8')));
+  probs.push(...cancelledProblems(readFileSync('.github/workflows/ci-failure-issue.yml', 'utf8')));
   probs.push(...sameTreeProblems(readFileSync('.github/workflows/game-qa.yml', 'utf8')));
   for (const p of probs) console.error(`✗ ${p}`);
   if (probs.length) { console.error('（incidents/2026-12-01-ci-queue-template-sync.md）'); process.exit(1); }
