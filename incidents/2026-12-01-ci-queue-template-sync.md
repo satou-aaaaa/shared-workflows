@@ -27,4 +27,5 @@
 - [x] 直す: CodeQL・UI check の共通部品のジョブに、PR の古い実行を止める concurrency を入れた（この PR）
 - [x] 直す: ゲームの QA の共通部品が、main で中身（tree）が QA の通った PR の head と同じなら重い段を飛ばす（`.github/workflows/game-qa.yml` の id: same、この PR）
 - [x] 防ぐ: `scripts/check-ci-load.mjs` が Lint で、PR に動くひな形の検査の concurrency・配布の間（60秒以上）・main の回し直しの段を見る（この PR）
+- [x] 見つける: CI time report に「待ちと中身」の節を足し、待ちの中央値が15分以上なら ⚠ を出す（`scripts/ci-time.mjs`）
 - [ ] 見つける: 次の CI time report で QA（main）と Auto merge の中央値・待ちが下がったかを見る（担当: CI時間短縮、期限: 2026-12-03）

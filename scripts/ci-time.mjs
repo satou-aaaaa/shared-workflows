@@ -2,7 +2,9 @@
 // 使い方: GH_TOKEN=... OWNER=satou-aaaaa REPOS="a b c" node scripts/ci-time.mjs
 // 直近7日とその前の7日を比べ、ワークフローごとの回数・中央値・p90・合計分を出す。
 // 合計時間が長い上位のワークフローは、中央値以上かかった最新の成功した実行の「遅いステップ」も出す。
-// 時間は実行の開始から終了まで（待ち行列の時間を除く壁時計の時間）。
+// 時間は実行の開始から終了まで（実行機の空き待ちも入る）。
+// 「待ちと中身」の節は、回数の多いワークフローの最近の実行のジョブを読み、空き待ち（作られてから始まるまで）と中身を分けて出す。
+// 中央値が伸びても、待ちか中身かが分からず、配布の夜に枠が朝まで埋まったのを次の週まで見落とした（incidents/2026-12-01-ci-queue-template-sync.md）
 
 import { makeApi, pool, reportUsage, OverBudget } from "./gh-api.mjs";
 
@@ -72,7 +74,8 @@ const perRepo = await pool(repos, 4, async (repo) => {
     const st = stats(cur);
     const oks = cur.filter((r) => r.conclusion === "success").sort((a, b) => b.start - a.start);
     const lastOk = oks.find((r) => r.sec >= st.p50) || oks[0];
-    rows.push({ repo, name: list[0].name, path, events, cur: st, prev: stats(prev), lastOk });
+    const recent = cur.filter((r) => r.conclusion === "success" || r.conclusion === "failure").sort((a, b) => b.start - a.start).slice(0, 3).map((r) => r.id);
+    rows.push({ repo, name: list[0].name, path, events, cur: st, prev: stats(prev), lastOk, recent });
   }
   return rows;
 });
@@ -85,7 +88,7 @@ const sumPrev = rows.filter((r) => !r.error).reduce((a, r) => a + r.prev.total, 
 
 const lines = [];
 lines.push(`${day} 時点（自動）。直近7日の CI の実行時間です。合計 **${min(sumCur)} 分**（前の7日 ${min(sumPrev)} 分）。`);
-lines.push("時間は実行の開始から終了まで。取り消し・スキップは除く。改善の手順は routines/ci-speedup.md。");
+lines.push("時間は実行の開始から終了まで（空き待ちも入る。待ちと中身を分けたものは下の節）。取り消し・スキップは除く。改善の手順は routines/ci-speedup.md。");
 lines.push("");
 // 合計時間の上位5本: 最新の成功した実行の遅いステップ
 lines.push("### 遅いステップ（合計時間の上位5本、中央値以上かかった最新の成功した実行）", "");
@@ -107,6 +110,39 @@ for (const r of ok.slice(0, 5)) {
     lines.push(`- **${r.repo} ${r.name}**: 読めませんでした（${e.message}）`);
   }
 }
+// 待ちと中身：回数の多いワークフロー（名前ごと、全リポジトリ合わせて）の上位8つについて、最近の実行を最大12件読む
+lines.push("", "### 待ちと中身（回数の多いワークフロー、最近の実行のジョブ）", "");
+const byName = new Map();
+for (const r of ok) {
+  if (!byName.has(r.name)) byName.set(r.name, { n: 0, ids: [] });
+  const b = byName.get(r.name);
+  b.n += r.cur.n;
+  b.ids.push(...r.recent.map((id) => ({ repo: r.repo, id })));
+}
+const WAIT_ALERT = 15 * 60;
+const waitRows = [];
+for (const [name, b] of [...byName].sort((a, c) => c[1].n - a[1].n).slice(0, 8)) {
+  const waits = [], runsSec = [];
+  try {
+    const got = await pool(b.ids.slice(0, 12), 4, (x) => api(`repos/${owner}/${x.repo}/actions/runs/${x.id}/jobs?per_page=50`));
+    for (const j of got) for (const job of j.jobs || []) {
+      if (!job.created_at || !job.started_at || !job.completed_at || job.conclusion === "skipped") continue;
+      waits.push(Math.max(0, (Date.parse(job.started_at) - Date.parse(job.created_at)) / 1000));
+      runsSec.push(Math.max(0, (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000));
+    }
+  } catch (e) {
+    waitRows.push(`| ${name} | ${b.n} | 読めませんでした（${e instanceof OverBudget ? "予算" : e.message}） | | |`);
+    continue;
+  }
+  if (!waits.length) continue;
+  const w = q(waits, 0.5);
+  waitRows.push(`| ${name} | ${b.n} | ${fmt(w)}${w >= WAIT_ALERT ? " ⚠" : ""} | ${fmt(q(waits, 0.9))} | ${fmt(q(runsSec, 0.5))} |`);
+}
+if (waitRows.length) {
+  lines.push("| ワークフロー | 回数(7日) | 待ちの中央値 | 待ちの p90 | 中身の中央値 |", "| --- | ---: | ---: | ---: | ---: |", ...waitRows);
+  if (waitRows.some((l) => l.includes("⚠"))) lines.push("", "⚠ 待ちの中央値が15分以上：同時実行の枠（無料は20ジョブ）が詰まっている。一斉配布の時間・PR ごとのジョブ数を見る（routines/ci-speedup.md 手順3）");
+}
+
 const bad = rows.filter((r) => r.error);
 if (bad.length) lines.push("", "### 読めなかったリポジトリ", "", ...bad.map((r) => `- ${r.repo}: ${r.error}`));
 const u = reportUsage("CI時間");
