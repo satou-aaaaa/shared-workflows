@@ -87,6 +87,7 @@ jitensha-rule game
 jobun-tobatsu game
 jogen-noru game
 jotai-henka game
+jusho-kakuzuke game
 kabu-news game
 kaden-anzen game
 kaden-sutekata game
