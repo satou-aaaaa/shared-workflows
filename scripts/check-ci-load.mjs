@@ -46,6 +46,14 @@ export function cancelledProblems(text) {
     ? ['ci-failure-issue.yml: 取り消し（cancelled）の知らせでジョブを起こさない（時間切れは見回りが調べる）'] : [];
 }
 
+export function nativeListProblems(automerge, listText) {
+  const want = listText.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((r) => `satou-aaaaa/${r}`).sort();
+  const m = automerge.match(/head_branch == 'template-sync' && contains\(fromJSON\('(\[[^\]]*\])'\), github\.repository\)/);
+  const got = m ? JSON.parse(m[1]).sort() : [];
+  return JSON.stringify(want) === JSON.stringify(got) ? []
+    : [`automerge.yml の写しの PR を飛ばす一覧（${got.length}本）が scripts/native-automerge.txt（${want.length}本）とちがう`];
+}
+
 export function sameTreeProblems(text) {
   return /^ {8}id: same$/m.test(text) && /steps\.same\.outputs\.skip != 'true'/.test(text)
     ? [] : ['game-qa.yml: main で同じ中身の QA を回し直さない段（id: same）が無い'];
@@ -84,6 +92,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   probs.push(...syncGapProblems(readFileSync('.github/workflows/template-sync.yml', 'utf8')));
   probs.push(...cancelledProblems(readFileSync('.github/workflows/ci-failure-issue.yml', 'utf8')));
+  probs.push(...nativeListProblems(readFileSync('.github/workflows/automerge.yml', 'utf8'), readFileSync('scripts/native-automerge.txt', 'utf8')));
   probs.push(...sameTreeProblems(readFileSync('.github/workflows/game-qa.yml', 'utf8')));
   for (const p of probs) console.error(`✗ ${p}`);
   if (probs.length) { console.error('（incidents/2026-12-01-ci-queue-template-sync.md）'); process.exit(1); }
