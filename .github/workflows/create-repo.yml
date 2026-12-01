@@ -77,7 +77,10 @@ jobs:
           done < claims.tsv
           if [ "$SIMILAR_OK" != "true" ]; then
             gh api "repos/$REPO/contents/routines/project-practices.md" --jq '.content' | base64 -d > practices.md
-            if grep -F -- "$TOPIC" practices.md | grep -q '^| '; then
+            # 表の行の最後の列（決まり・注意。「〇〇よみと重ねない」と書く）は見ない。まだ無いゲームの名前で止まったため
+            # （incidents/2026-12-01-create-repo-topic-in-note-column.md。判定は scripts/check-create-repo-topic.sh で試す）
+            ROWS_SED='s/[|][^|]*[|][[:space:]]*$/|/'
+            if grep '^| ' practices.md | sed -E "$ROWS_SED" | grep -q -F -- "$TOPIC"; then
               echo "::error::「$TOPIC」がゲームの表（routines/project-practices.md）にもうある。別の題材なら similar_ok を付けて起こし直す"; exit 1
             fi
           fi
