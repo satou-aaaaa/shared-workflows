@@ -1,0 +1,9 @@
+# 共通部品 game-core を写さず、同じサイトの1か所（https://satou-aaaaa.github.io/game-core/core.js）から読むゲーム
+# （試し。2026-12-01 satou さん「5本で試す」。1週間見て全部に広げるか決める）。
+# ここに書くと sync-template.mjs が index.html の core:begin〜end を <script src="../game-core/core.js"> にし、sw.js の SHELL にも足す。
+# 外すと、次の写しで元の「index.html に写す」形に戻る。game-core の core.js を直す PR は、ここのゲームの QA を通してからマージする（core-canary.yml）。
+kotowaza-awase
+kumo-namae
+youto-chiiki
+zeimu-kigen
+zoyozei-ikura

@@ -216,7 +216,7 @@ ok('Core.coach に start・stop・active がある', ['start', 'stop', 'leave', 
     const bad = t.split('\n').map((l) => (l.match(/(?:^|\s)\/\/(?!\S*\.)(.*)$/) || [])[1]).filter((c) => c && /(;|\{|\}\)?|=>\s*\S+\))\s*$/.test(c.trim()));
     ok(`${f}：コメント // のあとを ; { } ) で終えない（${bad.slice(0, 2).join(' | ')}）`, bad.length === 0);
     //  - 多くのゲーム：写し元のゲームの名前（shindo など）が残っていないかを見る。共通部品にはゲームの名前を書かない
-    const games = readFileSync('repos.txt', 'utf8').split('\n').filter((l) => /^[a-z]/.test(l)).map((l) => l.split(/\s+/)[0]).filter((n) => n.length > 3);
+    const games = readFileSync('repos.txt', 'utf8').split('\n').filter((l) => /^[a-z]/.test(l)).map((l) => l.split(/\s+/)[0]).filter((n) => n.length > 3 && n !== 'game-core'); // game-core は共通部品の置き場そのもの（名前が部品の名前と同じ）
     const named = games.filter((n) => t.includes(n));
     ok(`${f}：ゲームの名前（repos.txt）を書かない（${named.join('・')}）`, named.length === 0);
     ok(`${f}：相談窓口の番号を書かない（188・189 は長い数の一部でも。110・118・119・171 は単独で）`, !/188|189|(?<!\d)(110|118|119|171)(?!\d)/.test(t));
@@ -294,6 +294,34 @@ ok('Core.coach に start・stop・active がある', ['start', 'stop', 'leave', 
   const own = gameOwn(page);
   ok('gameOwn：写しの中の言葉を外し、Core.KOFI・Core.kofi を写す前の形にもどす（Ko-fi は2か所）', !own.includes('必ず') && (own.match(/ko-fi\.com/g) || []).length === 2 && /showKofi \? `<p class="note kofi">遊んでくれてありがとう、<a href="https:\/\/ko-fi\.com\/satouaaaaa"/.test(own));
   ok('ownQa：const html = … の無い QA は替えない', ownQa('check("言い方", !/必ず/.test(html));') === 'check("言い方", !/必ず/.test(html));');
+}
+
+{
+  // 1か所から読む試し（scripts/core-remote.txt。2026-12-01）：写しの形・sw.js の SHELL・一覧
+  const { CORE, coreRemoteBlock, coreRemoteList, withCoreShell, CORE_SRC, plan } = await import('./sync-template.mjs');
+  const { repoNames } = await import('./repos.mjs');
+  ok('coreRemoteBlock：core:begin〜end の印の中に <script src="../game-core/core.js"> だけ（写しの区切りとして読める）', CORE.test(coreRemoteBlock()) && coreRemoteBlock().match(CORE)[0] === coreRemoteBlock() && coreRemoteBlock().includes(`<script id="game-core" src="${CORE_SRC}"></script>`));
+  const games = repoNames(['game']);
+  const out = coreRemoteList().filter((g) => !games.includes(g));
+  ok(`scripts/core-remote.txt のゲームが repos.txt に game である（${out.join('・')}）`, !out.length);
+  const sw = 'const SHELL = ["./", "./index.html", "./data.js"]; // 足したらここにも\nconst KEEP = 1;';
+  const on = withCoreShell(sw, true);
+  ok('withCoreShell：./index.html のすぐあとに ../game-core/core.js を足し、2回かけても同じ', on.startsWith('const SHELL = ["./", "./index.html", "../game-core/core.js", "./data.js"]; // 足したらここにも') && withCoreShell(on, true) === on);
+  ok('withCoreShell：一覧から外したら SHELL から外して元にもどる', withCoreShell(on, false) === sw && withCoreShell(sw, false) === sw);
+  // 一覧のゲームの名前のフォルダで写すと、index.html は読む形・sw.js の SHELL にも入る
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const name = coreRemoteList()[0];
+  if (name) {
+    const base = mkdtempSync(`${tmpdir()}/core-remote-`), dir = `${base}/${name}`;
+    mkdirSync(dir);
+    writeFileSync(`${dir}/index.html`, '<head>\n<!-- core:begin -->\n<script id="game-core">old</script>\n<!-- core:end -->\n</head><script>x</script>');
+    writeFileSync(`${dir}/sw.js`, readFileSync('template/sw.js', 'utf8'));
+    const todo = Object.fromEntries(plan(dir).map((t) => [t.path, t.next]));
+    ok('plan：一覧のゲームは index.html の core を <script src> にする', (todo['index.html'] || '').includes(coreRemoteBlock()) && !(todo['index.html'] || '').includes('old'));
+    ok('plan：一覧のゲームは sw.js の SHELL に ../game-core/core.js を足す', /SHELL = \[[^\]]*"\.\.\/game-core\/core\.js"/.test(todo['sw.js'] || ''));
+    rmSync(base, { recursive: true, force: true });
+  }
 }
 
 if (errors.length) { for (const e of errors) console.error(`✗ ${e}`); process.exit(1); }

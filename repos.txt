@@ -44,6 +44,7 @@ futan-wariai game
 fuuryoku-yomi game
 fuyo-ikura game
 gairai-miwake game
+game-core app # 共通部品 core.js の置き場（1か所から読むゲームが読む。scripts/core-remote.txt の試し）。ゲームではない
 gamen-no-wana game
 games app # 全ゲームをジャンル別に紹介する一覧ページ（repos.txt と project-practices.md のゲームの表を読む）
 ganseki-nakama game
