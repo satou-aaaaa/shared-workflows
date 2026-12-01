@@ -24,7 +24,7 @@
 // きっかけ: 2026-11-07 sw.js が28本で28通りになり、同じ直しを1本ずつ手で入れていた（incidents/2026-11-07-template-copies-drift.md）。
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { roundSizes } from './game-patterns.mjs';
 import { LEGACY_LOADS } from './store-legacy.mjs';
@@ -41,6 +41,27 @@ export const storeBlock = () => `<!-- store:begin（template/store/store.js の�
 export const CORE = /<!-- core:begin[\s\S]*?<!-- core:end -->/;
 // index.html に写す game-core のかたまり（window.Core。ゲームの script より前、<head> の中に置く）
 export const coreBlock = () => `<!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->\n<script id="game-core">\n${tpl('core/core.js')}</script>\n<!-- core:end -->`;
+
+// 試し（2026-12-01 satou さん「5本で試す」）：scripts/core-remote.txt に書いたゲームは、game-core を index.html に写さず、
+// 同じサイトの1か所（satou-aaaaa/game-core の Pages。https://satou-aaaaa.github.io/game-core/core.js）から読む。
+// core.js を直しても、写しの PR は game-core の1本だけで済む（全ゲームに1本ずつ出すと、1本で約10ジョブが動いて同時実行の枠が埋まる。
+// incidents/2026-12-01-ci-queue-template-sync.md）。同じサイトなので CSP の script-src 'self' のまま読める。
+// 電波の無いときも開けるよう、sw.js の SHELL にも足す（withCoreShell）。一覧から外せば、次の写しで元の写す形に戻る。
+export const CORE_SRC = '../game-core/core.js';
+export const coreRemoteBlock = () => `<!-- core:begin（共通部品 game-core を ${CORE_SRC} から読む。中身は satou-aaaaa/game-core の core.js＝shared-workflows の template/core/core.js。ここでは直さない。node scripts/sync-template.mjs で写す） -->\n<script id="game-core" src="${CORE_SRC}"></script>\n<!-- core:end -->`;
+export const CORE_REMOTE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'core-remote.txt');
+export const coreRemoteList = () => (existsSync(CORE_REMOTE_FILE) ? readFileSync(CORE_REMOTE_FILE, 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean) : []);
+export const isCoreRemote = (dir) => coreRemoteList().includes(basename(resolve(dir)));
+// sw.js の SHELL に ../game-core/core.js を足す（on）・外す（!on）。./index.html のすぐあと。何度かけても同じ
+export function withCoreShell(sw, on) {
+  const item = /,\s*(["'])\.\.\/game-core\/core\.js\1/;
+  const shell = sw.match(/^const SHELL\s*=\s*\[[^\]]*\]/m);
+  if (!shell) return sw;
+  const has = item.test(shell[0]);
+  if (on === has) return sw;
+  const next = on ? shell[0].replace(/(["'])\.\/index\.html\1/, (m, q) => `${m}, ${q}${CORE_SRC}${q}`) : shell[0].replace(item, '');
+  return sw.replace(shell[0], () => next);
+}
 
 // game-core に切り替える（2026-11-22。何度かけても同じ）。どのゲームでも同じ形の所だけを、決まった文字どおりに替える（形のちがう所は触らない）:
 //   - <head> の終わりに game-core のかたまりを足す（ゲームの script より前に window.Core ができる）
@@ -481,16 +502,20 @@ export function plan(dir) {
   if (has('depth.js') && has('qa') && !has('qa/depth-check.mjs')) out.push({ path: 'qa/depth-check.mjs', next: tpl('qa/depth-check.mjs'), note: '足した。qa/run.mjs から checkDepth を呼ぶ' });
   // sw.js があるのに sw の検査が無いゲームには足す（qa/run.mjs から呼ぶのは手で。下で知らせる）
   if (has('sw.js') && !swStuck && has('qa') && !has('qa/sw-check.mjs')) out.push({ path: 'qa/sw-check.mjs', next: tpl('qa/sw-check.mjs'), note: '足した。qa/run.mjs から checkSwStall を呼ぶ' });
+  // 共通部品の置き場 satou-aaaaa/game-core（core.js と GAME-CORE.md がある所）：core.js をひな形そのままに写す
+  if (has('GAME-CORE.md') && has('core.js')) { want('core.js', tpl('core/core.js'), '共通部品 game-core（1か所から読むゲームが読む）'); return out; } // ゲームではないので、ほかは写さない
   if (has('index.html')) {
     const html = read('index.html');
     const block = tpl('a11y/a11y.html').match(A11Y)[0];
     let next = A11Y.test(html) ? html.replace(A11Y, () => block) : html;
+    const remote = isCoreRemote(dir);
     if (CORE.test(next)) next = next.replace(CORE, () => coreBlock());
     if (A11Y.test(html)) next = migrateOgp(migrateShare(migrateBack(migrateFirstPlay(migrateStore(migrateCore(next))))), has); // 見やすさの設定のあるゲーム（ひな形からできたゲーム）だけ game-core・GameStore に切り替える
     if (A11Y.test(html)) next = migrateFs(next); // 文字の大きさを見やすさの設定（共通）へ（a11y v9）
     if (A11Y.test(html)) next = dropFsRow(next); // ホームの「文字 あ あ あ」を消す（見やすさと二重。ui-rules.md U2）
     if (A11Y.test(html)) next = migrateKiroku(next); // 成績・お知らせ・長く遊んだら知らせる（kiroku）
     if (KIROKU.test(next)) next = next.replace(KIROKU, () => kirokuBlock());
+    if (remote && CORE.test(next)) next = next.replace(CORE, () => coreRemoteBlock()); // 試し：1か所から読む（scripts/core-remote.txt）
     if (A11Y.test(html)) next = migrateParts(next, 'index'); // カレンダー・実績の画面（template/parts/index。1字も同じものだけ）
     if (STORE.test(next)) next = next.replace(STORE, () => storeBlock());
     if (has('qa/run.mjs')) next = keepQaLines(html, next, read('qa/run.mjs'));
@@ -499,6 +524,7 @@ export function plan(dir) {
   if (has('sw.js')) {
     let next = makeSw(read('sw.js'));
     if (next !== null && has('transfer.js')) next = withQrShell(next);
+    if (next !== null && has('index.html') && CORE.test(read('index.html'))) next = withCoreShell(next, isCoreRemote(dir)); // 1か所から読む試しのゲームは SHELL にも
     const stuckNote = '枠が無く、CACHE・SHELL を拾えないか、ほかの定数・関数（FLAGS・FONT_CACHE など）がある。写すと消えるので写さない（手で game:begin〜game:end の枠を作り、その働きを枠に入れる）';
     // 写せない sw.js でも、SHELL に transfer-qr.js だけは足す（足さないと電波の無いとき引き継ぎの QR が出ない。2026-11-22 batsu-doko）
     const qr = next === null && has('transfer.js') ? withQrShell(read('sw.js')) : null;

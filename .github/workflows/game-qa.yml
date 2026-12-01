@@ -81,6 +81,17 @@ jobs:
             fi
           done
           echo "同じ中身で QA の通った PR が見つからないので、ふつうに全部回す"
+      # 試し（2026-12-01 satou さん「5本で試す」。scripts/core-remote.txt）：共通部品 game-core を写さず ../game-core/core.js から読むゲームは、
+      # 公開と同じ satou-aaaaa/game-core の main の core.js を置いてから検査する。ブラウザの検査は http（ゲームのフォルダが / ）では
+      # ./game-core/、file:// では ../game-core/ を読むので両方に置く（置かないと「Core is not defined」で落ちる）
+      - name: 1か所から読む共通部品を置く
+        if: steps.same.outputs.skip != 'true' && hashFiles('index.html') != ''
+        run: |
+          if ! grep -q 'src="\.\./game-core/core\.js"' index.html; then exit 0; fi
+          mkdir -p game-core ../game-core
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/satou-aaaaa/game-core/main/core.js -o game-core/core.js
+          cp game-core/core.js ../game-core/core.js
+          echo "✓ game-core の core.js を置いた（$(wc -c < game-core/core.js) バイト）"
       # sw.js の SHELL に書いたファイルが全部あるか。1つでも無いと、入れるとき（install）に失敗して電波の無いときに開けない
       # （2026-11-22 Template sync の PR が transfer-qr.js を入れずに SHELL だけ足した。incidents/2026-11-22-template-sync-new-files-left-out.md）
       - name: sw.js の SHELL のファイル

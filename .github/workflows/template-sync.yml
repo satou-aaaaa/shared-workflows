@@ -79,7 +79,8 @@ jobs:
             exit 0
           fi
           root=$PWD
-          read -r -a games <<< "${ONLY:-$(node scripts/repos.mjs game)}"
+          # 共通部品の置き場 game-core（1か所から読むゲームが読む core.js。scripts/core-remote.txt の試し）を先に配る
+          read -r -a games <<< "${ONLY:-game-core $(node scripts/repos.mjs game)}"
           opened=0; failed=0; start=$SECONDS
           for i in "${!games[@]}"; do
             r=${games[$i]}
@@ -125,7 +126,8 @@ jobs:
             # （ゲームのリポジトリ変数 NATIVE_AUTOMERGE=true で automerge.yml が飛ばす）。人の鍵のマージなので main の検査・公開もふつうに動く。
             # 手で見る決まりのファイル（.github/・sw.js・manifest・data.js）を変える回は予約せず、下の merge に任せる。
             # 出典 https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request
-            if grep -qx "$r" scripts/native-automerge.txt 2>/dev/null; then
+            # game-core は core.js だけの置き場で、検査（core-canary.yml）が読むゲームの QA を全部回すので、いつも予約する
+            if [ "$r" = game-core ] || grep -qx "$r" scripts/native-automerge.txt 2>/dev/null; then
               if grep -qE '^(\.github/|sw\.js$|manifest\.webmanifest$|data\.js$)' <<<"$changed"; then
                 echo "… $r: 手で見るファイルを変えるので自動マージを予約しない"
               else
@@ -171,7 +173,7 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "::warning::TEMPLATE_SYNC_TOKEN が無いのでマージしない"; exit 0; fi
           me=$(gh api user --jq .login) || { echo "::warning::鍵の持ち主が読めない"; exit 0; }
-          games=${ONLY:-$(node scripts/repos.mjs game)}
+          games=${ONLY:-game-core $(node scripts/repos.mjs game)}
           merged=0; waiting=0; held=0
           for r in $games; do
             [[ "$r" =~ ^[a-z0-9-]+$ ]] || continue
