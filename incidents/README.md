@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-03 | 権限・設定 | [必須チェックを足したら、carcassonne-research の自動の PR が検査を通してもマージできなくなった](2026-12-03-auto-pr-required-checks.md) | 対策中 |
 | 2026-12-02 | 検査の見逃し | [carcassonne-research の UI 点検が Google Fonts の一時的な切れだけで落ち、CI失敗の Issue が緑のあとも4時間開いた](2026-12-02-ui-check-external-font.md) | 対策済み |
 | 2026-12-02 | 公開・CI | [緑に戻ったのに CI失敗の Issue が11時間開いたままで、直すスレッドが立った](2026-12-02-ci-failure-issue-left-open.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [sandbox の main が新しい脆弱性の npm audit で落ち、overrides のため Dependabot も直せなかった](2026-12-01-sandbox-audit-overrides-not-fixed.md) | 対策済み |
