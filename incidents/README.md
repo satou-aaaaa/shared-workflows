@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-02 | 公開・CI | [緑に戻ったのに CI失敗の Issue が11時間開いたままで、直すスレッドが立った](2026-12-02-ci-failure-issue-left-open.md) | 対策中 |
 | 2026-12-01 | 検査の見逃し | [0時をまたいだ実行と月の初めで、ganseki-nakama・gurafu-minuki の main の QA が落ちた](2026-12-01-qa-midnight-crossing.md) | 対策済み |
 | 2026-12-01 | 検査の見逃し | [12/1 になって、4本のゲームの QA が月の変わり目と今日の問題だけで落ちた](2026-12-01-qa-month-start.md) | 対策済み |
 | 2026-12-01 | 手順の抜け | [取り消した検査を流し直したのに、緑の写しの PR 28本が Auto merge されずに残った](2026-12-01-automerge-not-rerun.md) | 対策済み |

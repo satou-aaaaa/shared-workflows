@@ -56,6 +56,7 @@
 | Lighthouse | 速さ・使いやすさの点数の低下 | `lighthouse.yml` | 公開後に1回測って `baseline` を置く |
 | Link check | リンク切れ | `link-check.yml` | 呼び出し側の `files` |
 | CI failure issue | main のワークフローの失敗 → ラベル `ci-failure` の Issue（成功で自動で閉じる。6時間ごとの見回りでも見る） | `ci-failure-issue.yml` | 呼び出し側の `workflows` に見張る名前を全部（1行で）。見回りの `schedule`（GITHUB_TOKEN で起こした実行は workflow_run を起こさないため） |
+| CI failure sweep | 緑に戻ったのに開いたままの ci-failure の Issue（各リポジトリの見回りの schedule が GitHub の混雑で落ちたとき）→ そのリポジトリの見回りを workflow_dispatch で起こす | `ci-failure-sweep.yml`（このリポジトリの main への push と4時間ごと）・`scripts/ci-failure-sweep.mjs` | 環境 template-sync の `TEMPLATE_SYNC_TOKEN` に全リポジトリの Actions: Read and write |
 
 ## 4. 定期（全体を見る）
 
