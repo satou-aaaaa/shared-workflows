@@ -20,6 +20,7 @@
 - 各研究リポジトリの `docs/BACKLOG.md`（研究の「次にやること」一覧。書き方は一覧の先頭）・`docs/EXPERIMENTS.md`（実験の記録）・`AGENTS.md`（そのリポジトリの決まり）
 - `node scripts/research-next.mjs`（今日の1件を選ぶ。shared-workflows のフォルダで動かす）
 - 重い計算: 各研究リポジトリの `research-run.yml`（中身は shared-workflows の `.github/workflows/research-run.yml`）。起こすのは GitHub の道具の workflow の実行（Claude 以外は `gh workflow run research-run.yml -R satou-aaaaa/<名前> -f name=<名前> -f command=<コマンド>`）。結果はブランチ `research-results` の `runs/<名前>/`
+- 枠を譲る: 研究の計算の途中で、ほかのワークフロー（PR の CI・サイト公開）が3分続けて待つと、research-run は `$RESEARCH_YIELD_FILE` を作り、5分後に止めて途中までの結果を保存する（status.txt に `yielded:`）。長いコマンドは1局ごとなどの区切りでこのファイルを見て、あれば書き終えて終わる。`yielded:` の実行は、残りを起こし直す。呼び出し側の permissions に `actions: read` が要る。何台も並べるときは別々に起こさず、各リポジトリの `shards`（同時12台まで）を使う。
 - GitHub の道具（PR を作る・読む・マージ）
 - 報告: 報告先スレッドへの message_thread（スレッドはルーティンのプロンプトに書いてある。Claude 以外は [tool-map.md](tool-map.md) の「スレッドへの返信」）
 - プロジェクトメモリ（Claude 以外は tool-map.md の置き換え先）
