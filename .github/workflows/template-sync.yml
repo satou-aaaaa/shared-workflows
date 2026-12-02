@@ -7,7 +7,8 @@ run-name: "Template sync"
 # PR はゲームの QA と Secret scan が ✅ になると、ゲームの automerge.yml が自動でマージする。
 # sw.js を変える PR はゲームの automerge が止める（hold_paths）ので、下の merge が3時間ごとに、検査が全部 ✅ のものをマージする
 # （2026-11-22 satou さん「写す PR だけ自動マージ」。写す前に手元と公開の50本で QA を通して確かめ、QA は sw.js の SHELL も見る）。
-# .github/ は写さない（鍵に Workflows の権限を持たせない。呼び出しの写しは今までどおり手で）。
+# .github/ は写さない（呼び出しの写しは今までどおり手で）。鍵の Workflows の書き込みは、Dependabot の actions の更新をマージするためだけに使う
+# （2026-12-02 satou さん「自動でマージする形で大丈夫」。権限が無いうちは、その段は警告を出して残すだけ）。
 # 鍵は環境「template-sync」の秘密 TEMPLATE_SYNC_TOKEN（fine-grained PAT。satou-aaaaa の全リポジトリ・Contents と Pull requests の書き込みだけ）。
 # GITHUB_TOKEN では他のリポジトリへ書けず、GITHUB_TOKEN で開いた PR では QA も動かないため（GitHub Docs「Triggering a workflow from a workflow」）。
 # 環境は main からしか使えないようにする（PR の枝のワークフローから鍵を読めない）。鍵が無いあいだは何もせずに知らせるだけ。
@@ -214,3 +215,53 @@ jobs:
             done
           done
           echo "マージ: $merged・止めた: $held（うち検査の途中 $waiting）" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Dependabot の actions の更新（ラベル「手でマージ」。.github/ を変えるので各リポジトリの automerge の GITHUB_TOKEN ではマージできない）を、
+      # 全リポジトリで探してマージする（2026-12-02 satou さん「自動でマージする形で大丈夫」。last-tell-godot #100 が 11/1 から1か月開いたままだった）。
+      # 条件: 開いたのが dependabot[bot]・ラベル「手でマージ」・下書きでない・ぶつかりが無い・変えるのは .github/workflows/ だけ・
+      #       major の更新でない（コミットの本文の update-type）・head の検査が全部終わって失敗が無い（1つ以上ある）・人が付けた「自動マージしない」が無い。
+      # 鍵に Workflows の書き込みが無いとマージは 403/404 で断られ、警告を出してそのまま残す（今までどおり手でマージ）。
+      - name: 検査の通った Dependabot の actions の更新をマージする
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::TEMPLATE_SYNC_TOKEN が無いのでマージしない"; exit 0; fi
+          q=$(jq -rn --arg o "$OWNER" '"user:\($o) is:pr is:open label:手でマージ author:app/dependabot" | @uri')
+          list=$(gh api "search/issues?q=$q&per_page=100" --jq '.items[] | "\(.repository_url | split("/") | last) \(.number)"') || { echo "::warning::検索できない"; exit 0; }
+          merged=0; held=0
+          while read -r r pr; do
+            [ -n "$r" ] || continue
+            [[ "$r" =~ ^[a-z0-9._-]+$ && "$pr" =~ ^[0-9]+$ ]] || continue
+            info=$(gh api "repos/$OWNER/$r/pulls/$pr") || continue
+            sha=$(jq -r .head.sha <<<"$info"); why=''
+            [ "$(jq -r .user.login <<<"$info")" = 'dependabot[bot]' ] || why='Dependabot の PR でない'
+            [ "$(jq -r .draft <<<"$info")" = false ] || why="${why:-下書き}"
+            st=$(jq -r .mergeable_state <<<"$info")
+            if [ -z "$why" ] && [ "$st" != clean ] && [ "$st" != unstable ]; then why="ぶつかり・待ち（$st）"; fi
+            if [ -z "$why" ]; then
+              files=$(gh api "repos/$OWNER/$r/pulls/$pr/files?per_page=100" --jq '.[].filename')
+              if [ -z "$files" ] || grep -qv '^\.github/workflows/' <<<"$files"; then why='.github/workflows/ 以外も変える'; fi
+            fi
+            if [ -z "$why" ]; then
+              body=$(gh api "repos/$OWNER/$r/commits/$sha" --jq .commit.message)
+              if grep -q 'update-type: version-update:semver-major' <<<"$body" || ! grep -q 'update-type:' <<<"$body"; then why='major の更新か、種類が読めない'; fi
+            fi
+            if [ -z "$why" ]; then
+              runs=$(gh api "repos/$OWNER/$r/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.app.slug != "coderabbitai")]')
+              if [ "$(jq length <<<"$runs")" -eq 0 ]; then why='検査が1つも無い'
+              elif [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")" -gt 0 ]; then why='検査の途中'
+              else
+                bad=$(jq -r '[.[] | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name] | join(",")' <<<"$runs")
+                [ -z "$bad" ] || why="検査が落ちた（$bad）"
+              fi
+            fi
+            if [ -z "$why" ] && jq -e '.labels[].name | select(. == "自動マージしない")' <<<"$info" >/dev/null; then
+              by=$(gh api "repos/$OWNER/$r/issues/$pr/events?per_page=100" --jq '[.[] | select(.event == "labeled" and .label.name == "自動マージしない") | .actor.login] | unique | join(",")')
+              [ "$by" = 'github-actions[bot]' ] || why="人がラベル「自動マージしない」を付けた（$by）"
+            fi
+            if [ -n "$why" ]; then echo "… $r #$pr: $why"; held=$((held+1)); continue; fi
+            if gh api -X PUT "repos/$OWNER/$r/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" >/dev/null; then echo "✓ $r #$pr（Dependabot の actions の更新）をマージした"; merged=$((merged+1))
+            else echo "::warning::$r #$pr をマージできない（鍵に Workflows: Read and write と、このリポジトリへの権限があるか）"; held=$((held+1)); fi
+            sleep 3
+          done <<<"$list"
+          echo "Dependabot の actions の更新 マージ: $merged・止めた: $held" | tee -a "$GITHUB_STEP_SUMMARY"
