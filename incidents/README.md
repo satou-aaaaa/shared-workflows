@@ -80,7 +80,8 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
-| 2026-12-02 | 公開・CI | [緑に戻ったのに CI失敗の Issue が11時間開いたままで、直すスレッドが立った](2026-12-02-ci-failure-issue-left-open.md) | 対策中 |
+| 2026-12-02 | 検査の見逃し | [carcassonne-research の UI 点検が Google Fonts の一時的な切れだけで落ち、CI失敗の Issue が緑のあとも4時間開いた](2026-12-02-ui-check-external-font.md) | 対策済み |
+| 2026-12-02 | 公開・CI | [緑に戻ったのに CI失敗の Issue が11時間開いたままで、直すスレッドが立った](2026-12-02-ci-failure-issue-left-open.md) | 対策済み |
 | 2026-12-01 | 公開・CI | [sandbox の main が新しい脆弱性の npm audit で落ち、overrides のため Dependabot も直せなかった](2026-12-01-sandbox-audit-overrides-not-fixed.md) | 対策済み |
 | 2026-12-01 | 検査の見逃し | [0時をまたいだ実行と月の初めで、ganseki-nakama・gurafu-minuki の main の QA が落ちた](2026-12-01-qa-midnight-crossing.md) | 対策済み |
 | 2026-12-01 | 検査の見逃し | [12/1 になって、4本のゲームの QA が月の変わり目と今日の問題だけで落ちた](2026-12-01-qa-month-start.md) | 対策済み |
