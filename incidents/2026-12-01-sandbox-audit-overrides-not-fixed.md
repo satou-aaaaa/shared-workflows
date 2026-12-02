@@ -22,5 +22,5 @@
 
 ## 対策
 - [x] 直す: cross-spawn を 7.1.x、overrides を `minimatch ^11.0.10`・`glob ^14.0.7` にして本体・agent/ とも npm audit 0 件（sandbox #354）
-- [x] 防ぐ: 毎日 `npm audit fix`（本体・agent/。overrides に残れば同じメジャーの最新を下限に）を回し、変わったら PR を作って自動マージを予約する Audit fix ワークフロー `.github/workflows/audit-fix.yml`（sandbox #355）
+- [x] 防ぐ: 毎日 `npm audit fix`（本体・agent/。overrides に残れば同じメジャーの最新を下限に）を回し、変わったら PR を作って自動マージを予約する Audit fix ワークフロー `.github/workflows/audit-fix.yml`（sandbox #355。PAT の AGENT_GH_TOKEN が認証に通らなくなっていたので、GITHUB_TOKEN と Test の workflow_dispatch に替えた sandbox #356）
 - [x] 見つける: Nightly で agent/ の lockfile も audit する（sandbox #355）。自動で直せないものは常設 Issue（ラベル audit-fix）に出る
