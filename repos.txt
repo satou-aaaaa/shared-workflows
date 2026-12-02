@@ -249,6 +249,7 @@ tsuki-katachi game
 tsunami-hayasa game
 tsunami-yomi game
 tsuyosa-suji game
+uruu-yomi game
 usotsuki-roppo game
 wagamama-burger game
 wareki-yomi game
@@ -259,6 +260,7 @@ yohou-kotoba game
 yohouen-naka game
 youto-chiiki game
 yume-kikai game
+zassetsu-yomi game
 zeikin-nanizei game
 zeimu-kigen game
 zoyozei-ikura game
