@@ -84,6 +84,8 @@ jobs:
       # PR ごとに動く検査が同時実行の枠（20ジョブ）を無駄に使わない形か（incidents/2026-12-01-ci-queue-template-sync.md）
       - name: PR ごとの CI の重さ
         run: node scripts/check-ci-load.mjs
+      - name: CI failure sweep の決め方
+        run: node scripts/ci-failure-sweep.mjs --self-test
       # 毎日の新作の回（routines/game-factory.md）が使う、作りかけ・候補の見分けと新作のひな形の写し方
       - name: 新作の作りかけの見分け
         run: node scripts/check-game-wip.mjs

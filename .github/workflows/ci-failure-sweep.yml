@@ -1,0 +1,39 @@
+name: CI failure sweep
+
+# 全リポジトリの開いた ci-failure の Issue を見て、そのリポジトリの見回り（CI failure issue）を workflow_dispatch で起こす（Claude は使わない）。
+# 各リポジトリの見回りは schedule（6時間ごと）だけで、GitHub が混むと落ちて、緑に戻っても Issue が閉じなかった
+# （2026-12-01 carcassonne-research #332。incidents/2026-12-02-ci-failure-issue-left-open.md）。
+# このリポジトリの main への push は1日に何回もあるので、それをきっかけにする。schedule は控え。
+# 起こすのは、開いた Issue があって見回りが3時間以上動いていないリポジトリだけ（中身は scripts/ci-failure-sweep.mjs）。
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "53 1-23/4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-failure-sweep
+  cancel-in-progress: true
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 全リポジトリを起こせる鍵は Template sync と同じ（環境 template-sync の TEMPLATE_SYNC_TOKEN）
+    environment: template-sync
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: 見回りを起こす
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: node scripts/ci-failure-sweep.mjs
