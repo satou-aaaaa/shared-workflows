@@ -4,12 +4,14 @@ name: CI failure sweep
 # 各リポジトリの見回りは schedule（6時間ごと）だけで、GitHub が混むと落ちて、緑に戻っても Issue が閉じなかった
 # （2026-12-01 carcassonne-research #332。incidents/2026-12-02-ci-failure-issue-left-open.md）。
 # このリポジトリの main への push は1日に何回もあるので、それをきっかけにする。schedule は控え。
+# 控えの schedule は1時間に2回。4時間ごと（"53 1-23/4"）は 12/2 05:53・09:53 UTC がどちらも落ち、push も8時間無く、
+# carcassonne-research #350 が緑に戻ったあと4時間開いたままだった。開いた Issue が無い回は API 1回で終わる。
 # 起こすのは、開いた Issue があって見回りが3時間以上動いていないリポジトリだけ（中身は scripts/ci-failure-sweep.mjs）。
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "53 1-23/4 * * *"
+    - cron: "19,49 * * * *"
   workflow_dispatch:
 
 permissions:
