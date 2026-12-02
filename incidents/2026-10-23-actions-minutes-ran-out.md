@@ -18,5 +18,5 @@
 ## 対策
 - [x] 直す: last-tell-godot の qa.yml を、変数 `QA_RUNNER_LINUX`・`QA_RUNNER_WINDOWS` で satou さんの PC の自前ランナーに切り替えられるようにした（last-tell-godot #27）
 - [x] 防ぐ: 共通部品 automerge・secret-scan・ci-failure-issue に入力 `runner` を足し、呼び出し元が自前ランナーを選べるようにした（この PR）
-- [ ] 見つける: Billing の Actions に予算 $0（超えたら止める）と 75%・90% の通知を入れる（担当: satou さん、期限: 2026-10-24）
+- [x] 見つける: Billing の Actions に予算 $0（超えたら止める）と 75%・90% の通知を入れる（担当: satou さん、期限: 2026-10-24）（2026-12-02 satou さんが `Billing and licensing > Budgets and alerts` に設定したと連絡）
 - [x] 弱める: 枠が切れている間は、クラウドの作業場で `tools/qa.sh` と gitleaks を回し、全部 ✅ ならエージェントがマージする決まりにした（last-tell-godot の `AGENTS.md`、#27）
