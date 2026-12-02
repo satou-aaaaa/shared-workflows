@@ -6,12 +6,12 @@ name: Research run
 #
 # 結果はブランチ research-results の runs/<name>/ に置く（main には入れない。次の回の Claude が git fetch で読む）。
 #   runs/<name>/log.txt     … コマンドの出力（最後の 2000 行）
-#   runs/<name>/status.txt  … 終わった時刻・終了コード・コミット・コマンド
+#   runs/<name>/status.txt  … 終わった時刻・終了コード・コミット・コマンド（CI に枠を譲って止めたら yielded: の行）
 #   runs/<name>/ 以下        … コマンドが $RESEARCH_OUT に書いたファイル（1ファイル 50MB まで）
 #
 # 呼ぶ側（各研究リポジトリの .github/workflows/research-run.yml）:
 #   on: workflow_dispatch（inputs: name・command・minutes・ref）
-#   permissions: contents: write
+#   permissions: contents: write・actions: read（actions: read があると、CI・サイト公開が待っているとき枠を譲る）
 #   jobs.run.uses: satou-aaaaa/shared-workflows/.github/workflows/research-run.yml@main（with: に inputs をそのまま渡す）
 
 on:
@@ -69,16 +69,45 @@ jobs:
           CMD: ${{ inputs.command }}
           MINUTES: ${{ inputs.minutes }}
           NAME: ${{ inputs.name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           export RESEARCH_OUT="$RUNNER_TEMP/out/$NAME"
           # 研究リポジトリはパッケージを src/ に置く（pytest の pythonpath と同じ）。python -c や新しいスクリプトからも import できるように
           [ -d src ] && export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+          # CI・サイト公開に枠を譲る: ほかのワークフローの実行が3分続けて待ち（queued）なら、このファイルを作る。
+          # 長いコマンドは区切り（1局ごとなど）でこのファイルを見て、あれば途中までの結果を書いて終わる。
+          # 5分たっても終わらなければ TERM で止める（時間切れと同じく途中の結果は保存する）。
+          export RESEARCH_YIELD_FILE="$RUNNER_TEMP/yield"
           mkdir -p "$RESEARCH_OUT"
           echo "out=$RESEARCH_OUT" >> "$GITHUB_OUTPUT"
+          waiting() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=queued&per_page=50" \
+              --jq '[.workflow_runs[] | select(.path | endswith("/research-run.yml") | not)] | length' 2>/dev/null
+          }
           set +e
-          timeout --signal=INT --kill-after=120 "${MINUTES}m" bash -c "$CMD" 2>&1 | tee "$RUNNER_TEMP/log.txt"
-          code=${PIPESTATUS[0]}
+          timeout --signal=INT --kill-after=120 "${MINUTES}m" bash -c "$CMD" > >(tee "$RUNNER_TEMP/log.txt") 2>&1 &
+          pid=$!
+          hits=0
+          while kill -0 "$pid" 2>/dev/null; do
+            sleep 60
+            n=$(waiting) || { hits=0; continue; }  # actions: read が無い呼び出しでは譲らない
+            if [ "${n:-0}" -gt 0 ]; then hits=$((hits + 1)); else hits=0; fi
+            [ "$hits" -ge 3 ] || continue
+            # 研究のジョブが一斉に譲らないよう、ばらけて待ってから確かめ直す
+            sleep $((RANDOM % 120))
+            n=$(waiting) || continue
+            [ "${n:-0}" -gt 0 ] || { hits=0; continue; }
+            echo "::warning::ほかのワークフローが待っているので枠を譲る（途中までの結果を保存する）"
+            touch "$RESEARCH_YIELD_FILE"
+            for _ in $(seq 30); do kill -0 "$pid" 2>/dev/null || break; sleep 10; done
+            kill -TERM "$pid" 2>/dev/null  # 裏で動かしたので INT は無視される。timeout が TERM をコマンドへ伝える
+            break
+          done
+          wait "$pid"
+          code=$?
+          wait  # tee が書き終わるのを待つ
           set -e
+          [ -e "$RESEARCH_YIELD_FILE" ] && echo "yielded=1" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = 124 ] && echo "::warning::${MINUTES} 分で止めた（途中までの結果を保存する）"
           exit 0
@@ -89,6 +118,7 @@ jobs:
           OUT: ${{ steps.cmd.outputs.out }}
           CODE: ${{ steps.cmd.outputs.code }}
           CMD: ${{ inputs.command }}
+          YIELDED: ${{ steps.cmd.outputs.yielded }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -106,7 +136,7 @@ jobs:
           find "$OUT" -type f -size +50M -print -delete | sed 's/^/::warning::50MB を超えるので保存しない: /'
           cp -r "$OUT"/. "$dir/runs/$NAME/"
           tail -n 2000 "$RUNNER_TEMP/log.txt" > "$dir/runs/$NAME/log.txt" || true
-          { echo "finished: $(date -u +%Y-%m-%dT%H:%MZ)"; echo "exit_code: ${CODE:-なし}"; echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "command: $CMD"; } > "$dir/runs/$NAME/status.txt"
+          { echo "finished: $(date -u +%Y-%m-%dT%H:%MZ)"; echo "exit_code: ${CODE:-なし}"; echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; [ -n "$YIELDED" ] && echo "yielded: CI に枠を譲って途中で止めた（残りは起こし直す）"; echo "command: $CMD"; } > "$dir/runs/$NAME/status.txt"
           cd "$dir"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -121,7 +151,7 @@ jobs:
           echo "::error::research-results に保存できなかった"
           exit 1
       - name: コマンドの失敗をジョブの失敗にする
-        if: steps.cmd.outputs.code != '0' && steps.cmd.outputs.code != '124'
+        if: steps.cmd.outputs.code != '0' && steps.cmd.outputs.code != '124' && steps.cmd.outputs.yielded != '1'
         env:
           CODE: ${{ steps.cmd.outputs.code }}
         run: |
