@@ -10,6 +10,8 @@ import path from 'node:path';
 
 const [from, to] = process.argv.slice(2);
 if (!from || !to) { console.error('使い方: node scripts/check-copy-leftovers.mjs <写し元のフォルダ> <新作のフォルダ>'); process.exit(2); }
+// フォルダの名前をまちがえたときに「何も無いので通った」にしない（CodeRabbit #760）
+for (const [d, need] of [[from, '写し元'], [to, '新作']]) if (!existsSync(path.join(d, 'index.html')) && !existsSync(path.join(d, 'data.js')) && !existsSync(path.join(d, 'gen.js'))) { console.error(`✗ ${need}のフォルダ ${d} に index.html・data.js・gen.js が無い`); process.exit(2); }
 const req = createRequire(import.meta.url);
 const dataOf = (dir) => { for (const f of ['data.js', 'gen.js']) { const p = path.resolve(dir, f); if (existsSync(p)) { try { return req(p); } catch { /* 読めない形は飛ばす */ } } } return {}; };
 const words = (G) => {
