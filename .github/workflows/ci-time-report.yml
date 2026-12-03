@@ -20,7 +20,8 @@ jobs:
   report:
     runs-on: ubuntu-latest
     # ci-time.mjs は BUDGET_SEC で読むのをやめ、読めなかった分を表に書く（incidents/2026-11-09-weekly-jobs-timeout.md）
-    timeout-minutes: 15
+    # 2026-12-03 リポジトリ259本で 480秒では足りず78本が読めなかったので 900秒に（incidents/2026-12-03-ci-time-report-budget.md）
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +37,7 @@ jobs:
           export REPOS
           day=$(TZ=Asia/Tokyo date +%Y-%m-%d)
           body="$RUNNER_TEMP/body.md"
-          BUDGET_SEC=480 node scripts/ci-time.mjs > "$body"
+          BUDGET_SEC=900 node scripts/ci-time.mjs > "$body"
           # GitHub の Issue は 65,536 字まで。長いときは表の後ろ（合計の短い行）を切り、全部は Summary に置く（incidents/2026-11-12-ci-time-report-body-too-long.md）
           node scripts/fit-body.mjs "$body"
           total=$(grep -oE '合計 \*\*[0-9.]+ 分' "$body" | grep -oE '[0-9.]+' | head -1)
@@ -60,3 +61,9 @@ jobs:
           for old in $olds; do
             retry gh issue close "$old" -R "$GITHUB_REPOSITORY" --reason completed --comment "新しい集計を作ったので閉じます（自動）"
           done
+          # 予算で読めなかった分があれば、Issue を出したあとで失敗にする（watch-failures.yml が知らせる）。
+          # 2026-12-03 まで Issue の末尾と注記の警告だけで、78本が読めないまま気づかれなかった（incidents/2026-12-03-ci-time-report-budget.md）
+          if grep -qE '予算を使い切った|GitHub の回数の残り|読めませんでした（予算）' "$body"; then
+            echo "::error title=CI time report が読み切れなかった::予算で読めなかったリポジトリか節がある。BUDGET_SEC・並べる数を見直す（scripts/ci-time.mjs）" >&2
+            exit 1
+          fi
