@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-03 | 検査の見逃し | [新作の日食月食よみに、写し元（雑節よみ）の2段目の案内と「春分」が残っていた](2026-12-03-game-copy-leftover-hint.md) | 対策済み |
 | 2026-12-03 | 公開・CI | [CI time report が時間の予算を使い切り、78本と「待ちと中身」の節を読めなかった](2026-12-03-ci-time-report-budget.md) | 対策中 |
 | 2026-12-03 | 権限・設定 | [必須チェックを足したら、carcassonne-research の自動の PR が検査を通してもマージできなくなった](2026-12-03-auto-pr-required-checks.md) | 対策中 |
 | 2026-12-02 | 検査の見逃し | [carcassonne-research の UI 点検が Google Fonts の一時的な切れだけで落ち、CI失敗の Issue が緑のあとも4時間開いた](2026-12-02-ui-check-external-font.md) | 対策済み |
