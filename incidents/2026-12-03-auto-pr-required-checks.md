@@ -20,6 +20,6 @@
 - 失敗は検査を全部回した最後（マージ）でしか出ず、最初の1回は検査の時間切れに見えた。
 
 ## 対策
-- [x] 直す: carcassonne-research #367（`merge_via_pr.sh` の前の確かめ）。Ruleset の Bypass list に GitHub Actions（For pull requests only）を足すのは satou さんの答え待ち（自動の判定が API での変更を止めた）。足したら Human games を回し直して #362 を閉じる。
+- [x] 直す: GitHub Actions を Ruleset の例外に足す案は、個人のリポジトリの画面に GitHub Actions が出ず使えなかった。satou さんの案「自動PR用の鍵を作る」で、`merge_via_pr.sh` が Secret `AUTO_PR_TOKEN`（このリポジトリだけ・Contents と Pull requests を読み書きする細かい権限の鍵）で PR を作り、pull_request の検査（必須チェックに数えられる）を待ってからその鍵でマージする（carcassonne-research #367・#369）。必須チェックは外さない。2026-12-03 19:07 JST に satou さんが鍵を入れ、Human games を回し直すと自動の PR #374 が必須チェック全部 ✅ でマージされた。#362 を閉じた。鍵の期限は 2027-12-03（切れると merge_via_pr.sh が PR を作れないで知らせる）。
 - [x] 見つける: `merge_via_pr.sh` が検査を回す前に、必須チェックの Ruleset で GitHub Actions が例外かを読み、例外でなければ直し方を出して止める。テスト `test_stops_early_when_required_checks_cannot_be_met`（直す前は落ちることを確かめた）。carcassonne-research #367
-- [x] 防ぐ: steward に「自動の PR には Ruleset の Bypass list に GitHub Actions が要る」を書いた。carcassonne-research #367
+- [x] 防ぐ: steward に「自動の PR は鍵 AUTO_PR_TOKEN で作る。GITHUB_TOKEN の PR の workflow_dispatch の検査は必須チェックに数えられない」を書いた。鍵が無い・期限切れのときは `merge_via_pr.sh` が検査の前に止まる・PR を作れないで直し方を出す。
