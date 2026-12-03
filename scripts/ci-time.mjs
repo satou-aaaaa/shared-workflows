@@ -6,7 +6,7 @@
 // 「待ちと中身」の節は、回数の多いワークフローの最近の実行のジョブを読み、空き待ち（作られてから始まるまで）と中身を分けて出す。
 // 中央値が伸びても、待ちか中身かが分からず、配布の夜に枠が朝まで埋まったのを次の週まで見落とした（incidents/2026-12-01-ci-queue-template-sync.md）
 
-import { makeApi, pool, reportUsage, OverBudget } from "./gh-api.mjs";
+import { makeApi, pool, reportUsage, OverBudget, checkBudget } from "./gh-api.mjs";
 
 const owner = process.env.OWNER || "satou-aaaaa";
 const repos = (process.env.REPOS || "").split(/\s+/).filter(Boolean);
@@ -22,7 +22,11 @@ async function runs(repo) {
   const since = new Date(now - 14 * DAY).toISOString().slice(0, 10);
   const out = [];
   for (let page = 1; page <= 10; page++) {
-    const j = await api(`repos/${owner}/${repo}/actions/runs?status=completed&created=>=${since}&per_page=100&page=${page}`);
+    // 実行の一覧は予算の 7 割までで読むのをやめ、残りを下の「遅いステップ」「待ちと中身」に残す。
+    // 2026-12-03 は一覧だけで予算を使い切り、78本が読めず、2つの節も全部「読めませんでした」になった（incidents/2026-12-03-ci-time-report-budget.md）
+    checkBudget(0.3);
+    // exclude_pull_requests: 各実行に付く PR の一覧を省いて応答を軽くする（使っていない）
+    const j = await api(`repos/${owner}/${repo}/actions/runs?status=completed&created=>=${since}&exclude_pull_requests=true&per_page=100&page=${page}`);
     out.push(...j.workflow_runs);
     if (j.workflow_runs.length < 100) break;
   }
@@ -52,7 +56,9 @@ function stats(list) {
   return { n: secs.length, p50: q(secs, 0.5), p90: q(secs, 0.9), total: secs.reduce((a, b) => a + b, 0) };
 }
 
-const perRepo = await pool(repos, 4, async (repo) => {
+// 8本ずつ並べる。4本では1回の応答待ち（約2秒）で1秒に2回しか読めず、259本で予算を使い切った（2026-12-03）。
+// 1秒12回までの間隔は gh-api.mjs が守るので、二次の制限（同時100・1分900点）は超えない
+const perRepo = await pool(repos, 8, async (repo) => {
   const rows = [];
   let all;
   try {
