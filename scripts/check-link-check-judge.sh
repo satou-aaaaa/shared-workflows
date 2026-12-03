@@ -20,9 +20,12 @@ try timeout-only.md 2 0
 try error.md 2 1
 try server-error-only.md 2 0
 try server-error-and-404.md 2 1
+try connection-reset-only.md 2 0
+try connection-reset-and-404.md 2 1
+try dns-error.md 2 1
 try unknown.md 2 1
 try broken-table.md 2 1
 try "" 2 1
 try timeout-only.md 1 1
-[ "$fail" = 0 ] && echo "✓ Link check の判定（時間切れ・相手の不調（5xx）だけ通す・リンク切れは落とす）"
+[ "$fail" = 0 ] && echo "✓ Link check の判定（時間切れ・相手の不調（5xx）・接続の切断だけ通す・リンク切れは落とす）"
 exit "$fail"
