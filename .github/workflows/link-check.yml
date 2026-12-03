@@ -5,7 +5,7 @@ name: Link check (共通部品)
 # 結果の一覧は Actions の Summary に出る。
 # 時間切れ（Timeouts）だけのときは落とさず警告にする。国内の役所・大学などのサイトは GitHub の実行機から
 # ときどき応答しないだけで、リンクは生きている（2026-11-17 bushu-tashizan・taiyokei-kurabe が日によって赤・緑。
-# incidents/2026-11-17-link-check-timeout-flaky.md）。相手のサーバーの不調（500〜599）も同じく警告（incidents/2026-11-27-qa-apt-keep-breaks-order.md）。
+# incidents/2026-11-17-link-check-timeout-flaky.md）。相手のサーバーの不調（500〜599）・接続を切られた（Connection reset）も同じく警告（incidents/2026-11-27-qa-apt-keep-breaks-order.md・incidents/2026-12-03-link-check-connection-reset.md）。
 # 404 などのリンク切れ（Errors）は今までどおり落とす。
 on:
   workflow_call:
@@ -64,10 +64,15 @@ jobs:
           # 相手のサーバーの不調（500〜599。503 など）はリンク切れではないので、時間切れと同じく警告にする
           # （2026-11-26 jintai-shikumi・dento-kogei が 503 で赤、同じ URL はその日のうちに開けた。incidents/2026-11-27-qa-apt-keep-breaks-order.md）
           srv=$(grep -cE '^\* \[5[0-9][0-9]\] ' "$out" || true)
+          # 相手が途中で接続を切った（Connection reset by peer）も一時的な揺れなので警告にする。名前が引けない（DNS）などは今までどおり落とす
+          # （2026-12-03 life-mikata が dl.tufts.edu の接続の切断1件で赤、同じ URL は再実行で開けた。incidents/2026-12-03-link-check-connection-reset.md）
+          rst=$(grep -cE '^\* \[ERROR\] .*Connection reset by peer' "$out" || true)
+          srv=$((srv + rst))
           if [ "$unk" -gt 0 ] || [ "$err" -gt "$srv" ]; then echo "::error::リンク切れが $((err - srv)) 件・分からないものが ${unk} 件あります（一覧は Summary）"; exit 1; fi
           if [ "$tmo" -gt 0 ] || [ "$srv" -gt 0 ]; then
             { grep -F '[TIMEOUT]' "$out" || true; } | while IFS= read -r l; do echo "::warning title=時間切れ（リンク切れではない）::${l#\* }"; done
             { grep -E '^\* \[5[0-9][0-9]\] ' "$out" || true; } | while IFS= read -r l; do echo "::warning title=相手のサーバーの不調（リンク切れではない）::${l#\* }"; done
+            { grep -E '^\* \[ERROR\] .*Connection reset by peer' "$out" || true; } | while IFS= read -r l; do echo "::warning title=相手が接続を切った（リンク切れではない）::${l#\* }"; done
             echo "時間切れ ${tmo} 件・相手のサーバーの不調 ${srv} 件だけなので通します（続くようならリンクを確かめる）"
             exit 0
           fi
