@@ -211,6 +211,7 @@ shogai-ikura game
 shohisha-keiyaku game
 shoka-koso game
 shokaki-yomi game
+shoku-yomi game
 shokubutsu-nakama game
 shokuchudoku-yobo game
 shokuhin-hyoji game
