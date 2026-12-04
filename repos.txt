@@ -184,6 +184,7 @@ rekishi-narabe game
 risoku-jogen game
 rosai-shikumi game
 rosen-hitofude game
+ryusei-yomi game
 sagi-minuki game
 saiban-kigen game
 saibanin-shikumi game
