@@ -16,7 +16,7 @@
 ## 使う道具
 
 - `node scripts/game-ja.mjs <ゲームのフォルダ>`：機械で見られる所（✗ は直す・△ は読んで判断）
-- `node scripts/game-ja.mjs --dump <ゲームのフォルダ>`：種類ごとに1問ずつ、話（場面の文）・問い・選び肢（◎が正解）・ヒント・説明を並べる（読み合わせ用）。`make()` の無いゲーム（パズルなど）は何も出ないので、`index.html` と .js の字を読む
+- `node scripts/game-ja.mjs --dump <ゲームのフォルダ>`：種類ごとに1問ずつ、話（場面の文）・問い・選び肢（◎が正解）・ヒント・説明を並べる（読み合わせ用）。`make()` の無いゲーム（パズルなど）は .js の字を重ねずに全部並べる（画面の字は `index.html` を読む）
 - 台帳 [`ja-review.md`](../ja-review.md)：どのゲームをいつ読んだか
 - 報告の返信・カード：Claude 以外は [tool-map.md](tool-map.md) の置き換え先
 
@@ -25,7 +25,7 @@
 1. shared-workflows を `git pull origin main` で新しくする。
 2. 台帳 `ja-review.md` で「読んだ日」が空か、いちばん古いゲームを上から5本選ぶ。
 3. 1本ずつ clone し、`node scripts/game-ja.mjs ../<ゲーム>` を回す。✗ があれば先に直す。
-4. `node scripts/game-ja.mjs --dump ../<ゲーム>` を全部読み、下の「直すもの」の表に当たる所を書き出す。
+4. `node scripts/game-ja.mjs --dump ../<ゲーム>` を全部読み、下の「直すもの」の表に当たる所を書き出す。make() が無いゲームは、`--dump` が `data.js` などの .js の字（読み・説明・手がかり・ひとこと）を重ねずに全部並べるので、それを通して読む（2026-12-04 部首たし算の読みに「シリング」などが216字。incidents/2026-12-04-bushu-tashizan-hyogai-yomi.md）。
 5. 直す。問題の作り（`data.js`・`gen.js`）の言い回しは、乱数を引く数と順番を変えない（文字だけを変える）。
 6. `qa/run.mjs` の `PIN` が選び肢の字を持っていて変わったら、PIN を新しい字にし、行の末に「日付 何を言いかえたか（並びは同じ）」を書く。
 7. `node qa/run.mjs` を通す（同時に回すのは2本まで。メモリが足りず落ちる）。

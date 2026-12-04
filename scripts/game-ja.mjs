@@ -15,7 +15,7 @@
 // 使い方: node scripts/game-ja.mjs [--strict] [--json] <ゲームのフォルダ> [...]
 //   ✗（error）は直す。--strict のときは ✗ が1つでもあれば 1 で終わる（game-qa.yml の「問題の日本語」）。
 //   △（warn）は読んで判断する（長い文・正答だけ長い など）。
-//   --dump：種類ごとに1問ずつ、問い・選び肢（◎が正解）・ヒント・説明を並べる（読み合わせ routines/game-ja.md 手順4）。
+//   --dump：種類ごとに1問ずつ、問い・選び肢（◎が正解）・ヒント・説明を並べる（読み合わせ routines/game-ja.md 手順4）。make() が無いゲームは .js の字を重ねずに全部並べる。
 //   --self-test：決まりが「直すもの」と「よい文」を見分けられるかを確かめる（scripts/check.sh・Lint）。
 //   わざとの例外は、ゲームの qa/ja-allow.txt に「規則名<TAB>字の一部」を1行ずつ書く（# のあとは理由）。
 import { createRequire } from "node:module";
@@ -243,10 +243,24 @@ function selfTest() {
   console.log(`✓ game-ja：見本 ${BAD.length + GOOD.length + OPT_BAD.length + OPT_GOOD.length} 件を見分けた`);
 }
 
+// make() が無いゲームは、.js（data.js など）の文字列を重ねずに全部並べる。読み・説明・手がかりの列を通して読むため
+// （2026-12-04 部首たし算の読みに「シリング」などが216字。--dump が空で、データの列を手で一覧にするまで出なかった。incidents/2026-12-04-bushu-tashizan-hyogai-yomi.md）
+function dumpText(dir) {
+  const name = path.basename(path.resolve(dir)), seen = new Set(), by = new Map();
+  for (const [f, t] of textStrings(dir)) {
+    if (f === "index.html" || seen.has(f + "\t" + t)) continue;
+    seen.add(f + "\t" + t);
+    if (!by.has(f)) by.set(f, []);
+    by.get(f).push(t);
+  }
+  console.log(`# ${name}（make() が無いので .js の字を並べる。画面の字は index.html を読む）`);
+  for (const [f, ts] of by) console.log(`\n## ${f}（${ts.length}）\n` + ts.map((t) => "・ " + t).join("\n"));
+}
+
 function dump(dir) {
   const src = ["data.js", "gen.js"].map((x) => path.resolve(dir, x)).find(existsSync);
   let G; try { G = src && require(src); } catch {}
-  if (!G || typeof G.make !== "function") return console.log(`- ${path.basename(path.resolve(dir))}: make() が無い`);
+  if (!G || typeof G.make !== "function") return dumpText(dir);
   const kinds = Array.isArray(G.KINDS) ? G.KINDS.map((k) => (k && typeof k === "object" ? k.id : k)).filter((x) => typeof x === "string") : [];
   const tags = kinds.length ? kinds.map((k) => `${k}|ja0`) : [...new Set(problems(G).map((P) => P.tag))].slice(0, 60);
   console.log(`# ${path.basename(path.resolve(dir))}`);

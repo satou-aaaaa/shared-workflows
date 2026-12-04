@@ -11,13 +11,13 @@
 | batsu-doko | 2026-11-27 | batsu-doko#50（週1・11/27） |
 | bento-zume | 2026-11-27 | bento-zume#46（週1・11/27） |
 | bousai-handan | 2026-11-21 | bousai-handan#12（第2弾） |
-| bunshi-tsukuri |  |  |
-| bushu-tashizan |  |  |
+| bunshi-tsukuri | 2026-12-04 | bunshi-tsukuri#34（週1・12/4） |
+| bushu-tashizan | 2026-12-04 | bushu-tashizan#44（週1・12/4。読みを常用漢字表の音訓に） |
 | chiho-jichi | 2026-11-21 | chiho-jichi#2（第1弾） |
-| chikara-shurui |  |  |
-| chikei-ate |  |  |
+| chikara-shurui | 2026-12-04 | chikara-shurui#22（週1・12/4） |
+| chikei-ate | 2026-12-04 | chikei-ate#34（週1・12/4） |
 | chintai-kimari | 2026-11-21 | chintai-kimari#2（第2弾） |
-| chizu-kigo |  | chizu-kigo#9（第3弾）（検査の指摘だけ直した。通しの読み合わせはまだ） |
+| chizu-kigo | 2026-12-04 | chizu-kigo#9（第3弾）・chizu-kigo#26（週1・12/4。形のわけに名前） |
 | chosakuken |  |  |
 | chusha-kyori |  |  |
 | dairi-kimari | 2026-11-21 | dairi-kimari#2（第1弾）・dairi-kimari#3（第2弾） |
