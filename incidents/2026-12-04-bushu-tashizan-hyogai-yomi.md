@@ -19,4 +19,4 @@
 ## 対策
 - [x] 直す: 読みを常用漢字表の音訓（文部科学省の段階別割り振り表を CSV にした `tools/joyo-onkun.csv`）から選ぶ `tools/readings.py` を足し、`make-data.py` と読みだけ直す `tools/fix-readings.py` が使う（bushu-tashizan#44）。
 - [x] 防ぐ: QA に「読みは常用漢字表の音訓にあるものだけ」を足した（bushu-tashizan#44）。
-- [x] 見つける: 読み合わせの手順に「make() の無いゲームは data.js の読み・説明の列も通して読む」を足した（`routines/game-ja.md` 手順4。この PR）。
+- [x] 見つける: `scripts/game-ja.mjs --dump` が make() の無いゲームでも .js の字を全部並べるようにし、読み合わせの手順で通して読む（`routines/game-ja.md` 手順4。この PR）。
