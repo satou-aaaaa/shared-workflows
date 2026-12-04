@@ -25,7 +25,7 @@
 1. shared-workflows を `git pull origin main` で新しくする。
 2. 台帳 `ja-review.md` で「読んだ日」が空か、いちばん古いゲームを上から5本選ぶ。
 3. 1本ずつ clone し、`node scripts/game-ja.mjs ../<ゲーム>` を回す。✗ があれば先に直す。
-4. `node scripts/game-ja.mjs --dump ../<ゲーム>` を全部読み、下の「直すもの」の表に当たる所を書き出す。
+4. `node scripts/game-ja.mjs --dump ../<ゲーム>` を全部読み、下の「直すもの」の表に当たる所を書き出す。`--dump` が空のゲーム（make() が無い）は、`data.js` の文の列（読み・説明・手がかり・ひとこと）も全部を一覧に出して通して読む（2026-12-04 部首たし算の読みに「シリング」などが216字。incidents/2026-12-04-bushu-tashizan-hyogai-yomi.md）。
 5. 直す。問題の作り（`data.js`・`gen.js`）の言い回しは、乱数を引く数と順番を変えない（文字だけを変える）。
 6. `qa/run.mjs` の `PIN` が選び肢の字を持っていて変わったら、PIN を新しい字にし、行の末に「日付 何を言いかえたか（並びは同じ）」を書く。
 7. `node qa/run.mjs` を通す（同時に回すのは2本まで。メモリが足りず落ちる）。
