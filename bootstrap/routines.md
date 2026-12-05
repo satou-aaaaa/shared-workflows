@@ -36,7 +36,7 @@
 | 5 | ゲームの感想を読んで直す（週1・日曜朝） | [game-feedback.md](../routines/game-feedback.md) | `CRON_TZ=Asia/Tokyo 41 10 * * 0`（毎回新しいセッション） | ×はどこだのスレッド（報告の届け先） | 既定 |
 | 6 | ゲームを1本磨く（週1・水曜朝） | [game-dev.md](../routines/game-dev.md) の B | `CRON_TZ=Asia/Tokyo 17 10 * * 3`（毎回新しいセッション） | ゲームをもっとおもしろく・やりこみ要素を足す（報告の届け先） | 既定 |
 | 7 | X（@coedogameclub）の運用（週1・土曜朝） | [x-account.md](../routines/x-account.md) | `CRON_TZ=Asia/Tokyo 47 10 * * 6`（毎回新しいセッション・Sonnet・low） | Xでゲームを広める（報告の届け先） | claude-sonnet-5-5 |
-| 8 | 新作ゲームを毎日1本ずつ進める（毎日朝） | [game-factory.md](../routines/game-factory.md) | `CRON_TZ=Asia/Tokyo 37 10 * * *`（毎回新しいセッション） | ゲームをどんどん作る仕組みを提案する（報告の届け先） | 既定 |
+| 8 | 新作ゲームを週3本進める（月水金の朝） | [game-factory.md](../routines/game-factory.md) | `CRON_TZ=Asia/Tokyo 37 10 * * 1,3,5`（毎回新しいセッション） | ゲームをどんどん作る仕組みを提案する（報告の届け先） | 既定 |
 | 9 | 古くなる情報の見直し（週1・火曜朝。Freshness の Issue を読む） | [freshness.md](../routines/freshness.md) | `CRON_TZ=Asia/Tokyo 43 10 * * 2`（毎回新しいセッション） | ゲームの古くなる情報を見張る（報告の届け先） | 既定 |
 | 10 | ゲームの日本語の読み合わせ（週1・金曜朝） | [game-ja.md](../routines/game-ja.md) | `CRON_TZ=Asia/Tokyo 33 10 * * 5`（毎回新しいセッション） | ゲームのわかりにくい日本語を直す（報告の届け先） | 既定 |
 | 11 | ゲームのおもしろさの見直し（週1・月曜午後） | [game-fun.md](../routines/game-fun.md) | `CRON_TZ=Asia/Tokyo 47 15 * * 1`（毎回新しいセッション） | ゲームのおもしろさを週1で見直す（報告の届け先） | 既定 |
@@ -73,11 +73,12 @@
 | 週1の開発レポート | このプロジェクトの共有フォルダ `dev-report/README.md` | `CRON_TZ=Asia/Tokyo 13 7 * * 1` | 共有フォルダの控えは satou-aaaaa/ops-backup（非公開）の `projects/agent-ops/files/`。レポートの Artifact を作り直したら URL をプロンプトに入れる |
 | カンバンの自動改善（毎日・11:23） | このプロジェクトの共有フォルダ `board/improve.md` | `CRON_TZ=Asia/Tokyo 23 11 * * *` | 「TODO のカンバン化」スレッドから作る。アプリ版と声は担当スレッドへ頼む |
 | 見回り（止まっているスレッドをボードに集める） | このプロジェクトの共有フォルダ `board/patrol.md` | `CRON_TZ=Asia/Tokyo 7 8,20 * * *` | 持続するスレッドを起こす。届き先は毎週替える（次の行） |
-| 見回りの届き先を新しいスレッドに替える | このプロジェクトの共有フォルダ `board/patrol-weekly-reset.md` | `CRON_TZ=Asia/Tokyo 47 7 * * 1` | 新しいセッション |
+| 見回りの届き先を新しいスレッドに替える | このプロジェクトの共有フォルダ `board/patrol-weekly-reset.md` | `CRON_TZ=Asia/Tokyo 47 7 * * 1` と `CRON_TZ=Asia/Tokyo 47 7 * * 4`（同じ中身の2本） | 新しいセッション |
 | カンバンの頼みごとを片付ける | このプロジェクトの共有フォルダ `board/app-requests.md` | なし（ops-backup の app-inbox への push が合図） | 新しいセッション。PC につないでいないスレッドから作る。GitHub の合図は Web の画面でしか付けられず、付くまでは見回り（8:07・20:07）が拾う（11/5 の1週間の振り返り：取りこぼし0） |
 | ops-backup 書き出し（毎日・9:17） | satou-aaaaa/ops-backup（非公開）`README.md`「書き出し」 | `CRON_TZ=Asia/Tokyo 17 9 * * *` | 業務代行エージェント作りのスレッドから作る |
 | ops-backup 書き出し（ほかのプロジェクト・週1） | satou-aaaaa/ops-backup（非公開）`README.md`「ほかのプロジェクト」 | 日曜 9:23〜10:05 JST（時刻とフォルダ名はそこの表） | 外のプロジェクトからは作れない。各プロジェクトのチャットで README の1行を頼んで作る |
 | 週次の研究進捗まとめ（研究リポジトリ3つ） | プロンプト内: 「satou-aaaaa の carcassonne-research・gem-merchant-research・isle-routes-research の過去1週間のコミットと PR、docs/BACKLOG.md の動き（済み・作業中・保留）を確認し、AI の強さの変化と、学びのページに使える発見を日本語で短くまとめてプロジェクトに投稿してください。保留の項目があれば、satou さんに要る判断を1行添えてください。」 | `CRON_TZ=Asia/Tokyo 45 20 * * 0` | モデル claude-haiku-5-5 |
+| 外部から届く PR の巡回（研究リポジトリ3つ） | プロンプト内: 「carcassonne-research・gem-merchant-research・isle-routes-research に satou-aaaaa と bot 以外から届いた開いた PR を見る。危険・大きいもの（.github/・依存・秘密・外部スクリプト・約100行超など）は satou さんに聞き、安全で小さく CI が緑のものだけ squash マージ。お礼のコメントは下書きまで」 | `CRON_TZ=Asia/Tokyo 17 10 * * *` | 新しいセッション |
 | 個人の作業（朝のタスク整理・転職・連載・動画など） | 各プロジェクトの共有フォルダかプロンプト内 | — | 公開リポジトリには置かない |
 
 ## Claude を使わないもの（CI）

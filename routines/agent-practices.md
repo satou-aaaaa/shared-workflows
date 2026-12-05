@@ -42,3 +42,4 @@
 | 2026-11-07 | Claude Code changelog 2.1.319 まで・Anthropic engineering | 変更なし（直し中心。`permissions.denyInsteadOfPrompting`（確認待ちで止めず断って続ける）は手元の端末向けで、クラウドの定期実行には当たらない） |
 | 2026-11-14 | Claude Code changelog 2.1.323 まで・Anthropic engineering（11/7 より後の新着なし） | 変更なし（直し中心。定期実行が別の会話の `/clear` 後に動かないことがある不具合の直し、背景のエージェントの報告を余分に送る不具合の直しなど。決まりを置き換える新機能は無し） |
 | 2026-11-28 | Claude Code changelog 2.1.332 まで（11/21 は道具が無く飛ばした分も含む） | 変更なし（直し中心。MCP サーバーから来るスキル（beta）と、スキルの中のシェルを止められる `PreSkillShellCommand` フックが入った。今の決まりを置き換えるものは無し） |
+| 2026-12-05 | Claude Code changelog 2.1.337 まで | 変更なし（直し中心。動いているスキルを背景に回す「Run in background」、上限中のクラウドの会話が通知ごとに断られる要求を送る不具合の直し。今の決まりを置き換えるものは無い） |
