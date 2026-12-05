@@ -18,4 +18,5 @@
 - [x] 直す: 期限当ての5本の manifest の説明を OGP の説明と同じ文にし、感想フォームの入力例をそのゲームの種類の名前で書き直した（kazoku-kigen#1・hataraku-kigen#1 と、gyosei・zeimu・kuruma の直しの PR）
 - [x] 防ぐ: 5本の `qa/run.mjs` に「感想フォームの入力例に、このゲームの種類の名前（`G.KINDS` の `name`）が入っている・manifest の説明が OGP の説明と同じ」検査を足した
 - [x] 防ぐ: `routines/game-dev-detail.md` A 手順5 の手書きの場所に、manifest の説明と感想フォームの入力例を足した（この PR）
-- [ ] 直す: 岩石なかま分けから写したほかの14本の感想フォームの入力例（shared-workflows#519 に一覧。新作のスレッドが終わったので 11/28 に担当を替えた。担当: ゲームの感想を読んで直す（週1・日曜）、期限: 2026-12-13）
+- [x] 直す: 岩石なかま分けから写したほかの14本の感想フォームの入力例を、そのゲームの種類の名前で書き直した（2026-12-05。14本の枝 claude/project-thread-f902xw、題「感想フォームの入力例を、このゲームの種類の名前で書き直す」。一覧は shared-workflows#519）。manifest の説明は14本ともそのゲームの文（OGP を短くしたもの）で、写し残しではなかった
+- [x] 防ぐ: 新作の写し残しを見る `scripts/check-copy-leftovers.mjs` が、感想フォーム（`.github/ISSUE_TEMPLATE/feedback.yml`）と manifest.webmanifest も見る（2026-12-05、この PR。直す前の chiho-jichi で「片麻岩」「結晶片岩」を出すことを確かめた）

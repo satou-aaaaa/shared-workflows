@@ -28,4 +28,4 @@
 - [x] 直す: ゲームの QA の共通部品が、main で中身（tree）が QA の通った PR の head と同じなら重い段を飛ばす（`.github/workflows/game-qa.yml` の id: same、この PR）
 - [x] 防ぐ: `scripts/check-ci-load.mjs` が Lint で、PR に動くひな形の検査の concurrency・配布の間（60秒以上）・main の回し直しの段を見る（この PR）
 - [x] 見つける: CI time report に「待ちと中身」の節を足し、待ちの中央値が15分以上なら ⚠ を出す（`scripts/ci-time.mjs`）
-- [ ] 見つける: 次の CI time report で QA（main）と Auto merge の中央値・待ちが下がったかを見る（担当: CI時間短縮、期限: 2026-12-03）
+- [x] 見つける: 次の CI time report で QA（main）と Auto merge の中央値・待ちが下がったかを見る → 2026-12-05 確かめた。下がっていない（#758 12/3 → #765 12/4：QA の待ちの中央値 29分44秒 → 31分41秒、Auto merge 59分19秒 → 59分36秒。中身はそれぞれ約3分・数秒）。この記録の直しは配布の夜の山（16分で62本）に向けたもので、ふだんの待ちは Auto merge の回数（7日で4548回）が枠20を埋めていることによる。これは別の課題として、試し中の GitHub の自動マージ（`scripts/native-automerge.txt` の5本）を広げるかを CI time report の ⚠（毎週自動で出る）と `routines/ci-speedup.md` の手順3で決める。この記録の対策としては閉じる

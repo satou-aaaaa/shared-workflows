@@ -20,4 +20,4 @@
 - [x] 直す: drift-check.mjs が、DRIFT_ONLY で出さない行の見回り（ルールセット・Pages・ラベル）の API を読まない（`wants`・`API_LINES`）
 - [x] 直す: game-core の6行を drift-allow.json に理由つきで足した
 - [x] 防ぐ: `scripts/check-budgets.mjs` が Lint で、DRIFT_ONLY が API で読む見回りの行に当たらないこと・API_LINES の言い方が flag の文と合っていることを見る
-- [ ] 見つける: 次の Common check の Issue の API 回数が数回に下がったかを見る（担当: CI時間短縮、期限: 2026-12-02）
+- [x] 見つける: 次の Common check の API 回数が数回に下がったかを見る → 2026-12-05 確かめた。12/2・12/4 の Common check の実行（[run 46934891097](https://github.com/satou-aaaaa/shared-workflows/actions/runs/46934891097)・[run 47323892103](https://github.com/satou-aaaaa/shared-workflows/actions/runs/47323892103) のログの「API 4回」）で、754回から4回に下がった。抜けが無く Issue は立っていない

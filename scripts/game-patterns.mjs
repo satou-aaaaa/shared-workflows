@@ -87,8 +87,10 @@ export function calMonth(qa) {
   const re = /(?:click|locator)\(\s*`[^`]*\.cal\b[^`]*data-k=/g;
   let m;
   while ((m = re.exec(s))) {
-    const before = s.slice(Math.max(0, m.index - 500), m.index);
-    if (!/["'`]#(?:prev|pm)\b|前の月|slice\(0,\s*7\)/.test(before)) out.push(s.slice(0, m.index).split('\n').length);
+    // 前の500字か、同じ行のあと（「無ければ #prev を押す」形）に、前の月を開く・月をくらべる所があれば出さない。
+    // セレクタの途中の #prev（".calnav #prev"）も数える（2026-12-05 ikura の12本・sekai-jikoku が出ていた。incidents/2026-11-28-qa-cal-month-end.md）
+    const before = s.slice(Math.max(0, m.index - 500), m.index), rest = s.slice(m.index, (s.indexOf('\n', m.index) + 1 || s.length + 1) - 1);
+    if (!/["'`\s]#(?:prev|pm)\b|前の月|slice\(0,\s*7\)/.test(before + rest)) out.push(s.slice(0, m.index).split('\n').length);
   }
   return out;
 }
