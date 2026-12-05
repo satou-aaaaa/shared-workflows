@@ -25,4 +25,4 @@
 - [x] 見つける: `scripts/game-patterns.mjs` の `calMonth` を足し、`scripts/drift-check.mjs` が「時計を進めたあと、前の月を開かずにカレンダーの日を探す」行を qa:cal-month として週次まとめに出す（この PR。`scripts/check-game-patterns.mjs` で形を確かめる）
 - [x] 弱める: `.github/workflows/automerge.yml` の読むだけの gh api のやり直しを5回・あいだ10〜60秒にし、時間切れを10分にした（この PR）
 - [x] 防ぐ: CI失敗の Issue の見回り（`.github/workflows/ci-failure-issue.yml`）が、skipped など数えない実行を飛ばし、いちばん新しい数える実行で開け閉めする。Auto merge は main ではほとんど skipped で、失敗を再実行して緑にしても wazato-hantei #4 が閉じなかった（この PR）
-- [ ] 防ぐ: drift-check を全ゲームで回し、qa:cal-month に出たゲームを同じ日に直す（担当: 監督の巡回、期限: 2026-11-30）
+- [x] 防ぐ: drift-check を全ゲームで回し、qa:cal-month に出たゲームを同じ日に直す → 2026-12-05 全246本の qa/run.mjs に calMonth をかけた。出た21本のうち17本は「.calnav #prev」や「無ければ同じ行で #prev を押す」形で、前の月を開いていた（見つける側の取りこぼし）。`scripts/game-patterns.mjs` の calMonth を、セレクタの途中の #prev と同じ行のあとの #prev も数えるように直し、`scripts/check-game-patterns.mjs` に見本3つを足した（この PR）。本当に開いていなかった4本（chizu-kigo・gogen-suiri・jitensha-rule・sekai-jikoku）は QA を直した（各ゲームの枝 claude/project-thread-f902xw）

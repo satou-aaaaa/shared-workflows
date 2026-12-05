@@ -225,6 +225,9 @@ console.log('✓ hint:cut-moves・hint:left-fixed・stars:role・qa:url-includes
     ['#prev を押してから探す', [], shift + 'await q.click("#prev");\nawait q.click(`.cal .miss[data-k="${d}"]`);'],
     ['時計を進めない QA は見ない', [], 'await p.click(`.cal button[data-k="${dk}"]`);'],
     ['コメントの中の #prev は数えない', [3], shift + '// #prev を押す\nawait p.click(`.cal button[data-k="${dk}"]`);'],
+    ['セレクタの途中の #prev（.calnav #prev）を押してから探す', [], shift + 'await q.evaluate((d) => { const b = document.querySelector(`.cal .miss[data-k="${d}"]`); if (b) b.click(); else document.querySelector(".calnav #prev").click(); }, d);\nif (!(await q.locator(".ch").count())) await q.click(`.cal .miss[data-k="${d}"]`);'],
+    ['無ければ同じ行で #prev を押す', [], shift + 'if (!(await q.locator(`.cal .miss[data-k="${d}"]`).count())) await q.click("#prev");'],
+    ['#prevent のような別の名前は数えない', [3], shift + 'await p.click("#prevent");\nawait p.click(`.cal button[data-k="${dk}"]`);'],
   ];
   for (const [name, want, src] of cases) {
     const got = calMonth(src), ok = JSON.stringify(got) === JSON.stringify(want);

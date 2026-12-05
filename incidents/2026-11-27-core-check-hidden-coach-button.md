@@ -22,4 +22,4 @@
 - [x] 直す: core-check の「やってみる」を `#core-coach:not([hidden]) .core-coach-go:not([hidden])`（定数 GO）だけにした。new-game.mjs の SKIP に screens/ を足した（この PR）
 - [x] 防ぐ: `scripts/check-game-wip.mjs` が、template/ の一番上のフォルダが全部 new-game.mjs の SKIP か COPY_DIRS のどちらかにあるかを見る。フォルダを足して決めないと Lint が落ちる（この PR）
 - [x] 見つける: `scripts/check-game-wip.mjs` が、core-check.mjs に吹き出しを絞らない `#core-coach .core-coach-go` が戻ったら落とす（この PR）
-- [ ] 弱める: first: false で公開した4本（tamatama-atari・onaji-fune・wazato-hantei・yume-kikai）の checkCore を、この PR の写しが届いたあと first を戻して回す（担当: 哲学シリーズの新作7本を作る、期限: 2026-12-04）
+- [x] 弱める: first: false で公開した4本の checkCore を first を戻して回す → 2026-12-05 wazato-hantei・yume-kikai は戻してあった（solve つき）。tamatama-atari・onaji-fune は first: false を外して手元で QA を回し、全部通ったので外した（各ゲームの枝 claude/project-thread-f902xw）
