@@ -27,11 +27,23 @@ export const LIMITS = {
   longest: 0.4, // 正解だけがいちばん長い割合（長さで当たる）
   fewOpts: 3, // 選び肢がこれより少ない問題（当てずっぽうで当たる）
   pool: 60, // 作れるちがう問題の数（これより少ないと、毎日遊ぶ人は2〜3週で全部見てしまう）
+  midBias: 0.25, // 数の選び肢で、正解が大きさの真ん中（いちばん小さい・大きい以外）にある割合が、でたらめより何ポイント多いと △ か
+  hardRepeat1: 0.15, // 上級の問題のうち、前の日の上級と同じ種類の割合
 };
 
-const day = (i) => new Date(Date.UTC(2026, 10, 1) + i * 864e5).toISOString().slice(0, 10);
+// あさってから28日を見る（直した決まりは先の日から入れ、過去の日の問題は変えないため。2026-11-30 前は 2026-11-01 からで、直した後も古い日を数えていた）
+const FROM = Date.now() + 2 * 864e5;
+const day = (i) => new Date(FROM + i * 864e5).toISOString().slice(0, 10);
 const kindIds = (G) => (Array.isArray(G.KINDS) ? G.KINDS.map((k) => (k && typeof k === "object" ? k.id : k)).filter((x) => typeof x === "string") : []);
 const tryMake = (G, t, hard) => { try { const P = G.make(t, hard); return P && typeof P === "object" ? P : null; } catch { return null; } };
+// 選び肢の数（「約2.1万杯」→21000・「1,500」→1500）。数が1つだけ入った字でなければ NaN
+function numOf(o) {
+  if (typeof o === "number") return o;
+  if (typeof o !== "string") return NaN;
+  const ms = o.replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g);
+  if (!ms || ms.length !== 1) return NaN;
+  return ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]);
+}
 // 問題の中身の印（種の写し tag と、並びの順を除く）
 function key(P) {
   const { tag, ...b } = P;
@@ -106,6 +118,17 @@ export function measure(G) {
     if (m.longest > LIMITS.longest) add(`簡単すぎ：正解だけがいちばん長い問題が ${pct(m.longest)}（長さで当たる。目安 ${pct(LIMITS.longest)} 以下）`);
     m.longType = [...byType.entries()].filter(([, [n, l]]) => n >= 10 && l / n > LIMITS.longest).map(([t, [n, l]]) => `${t.slice(0, 20)}（${l}/${n}）`);
     if (m.longest <= LIMITS.longest && m.longType.length) add(`簡単すぎ：正解だけがいちばん長い問いの種類 ${m.longType.slice(0, 4).join("・")}（長い選び肢を選べば当たる）`);
+    // 数の選び肢で、正解が大きさの真ん中ばかり（倍・1/倍のまちがいを同じ数ずつ作ると起きる。2026-11-30 雨をプールで数える：真ん中を選ぶだけで 3択64%・4択91%）
+    const mid = new Map(); // 選び肢の数 → [問題の数, 真ん中の数]
+    for (const P of qs) {
+      if (P.opts.length < 3) continue;
+      const v = P.opts.map(numOf), a = numOf(P.ans);
+      if (v.some(isNaN) || isNaN(a) || new Set(v).size !== v.length || !v.includes(a)) continue;
+      const r = [...v].sort((x, y) => x - y).indexOf(a), c = mid.get(v.length) || [0, 0];
+      c[0]++; if (r > 0 && r < v.length - 1) c[1]++; mid.set(v.length, c);
+    }
+    m.midBias = [...mid.entries()].filter(([k, [n, x]]) => n >= 20 && x / n - (k - 2) / k > LIMITS.midBias).map(([k, [n, x]]) => `${k}択 ${x}/${n}（でたらめなら ${pct((k - 2) / k)}）`);
+    if (m.midBias.length) add(`簡単すぎ：数の選び肢で、正解が大きさの真ん中にある ${m.midBias.join("・")}（真ん中を選べば当たる）`);
     if (m.fewOpts > 0.5) add(`簡単すぎ：選び肢が ${LIMITS.fewOpts - 1} つ以下の問題が ${pct(m.fewOpts)}（当てずっぽうで半分当たる）`);
   }
 
@@ -117,6 +140,15 @@ export function measure(G) {
       m.hardLv = h; m.dailyLv = d;
       if (h <= d) add(`簡単すぎ：上級の問題の段階（lv の平均 ${h.toFixed(2)}）が今日の問題（${d.toFixed(2)}）より高くない`);
     }
+    // 上級が前の日の上級と同じ種類（むずかしい種類が少ないと毎日の上級で同じ問いが続く。2026-11-30 暑さ指数を計算：23%）
+    let prev = null, rep1 = 0, n1 = 0;
+    for (let i = 0; i < DAYS; i++) {
+      let ks = []; try { ks = (G.hardTags(day(i)) || []).map(kindOf); } catch {}
+      if (prev) for (const k of ks) { n1++; if (prev.has(k)) rep1++; }
+      prev = new Set(ks);
+    }
+    m.hardRepeat1 = n1 ? rep1 / n1 : 0;
+    if (m.hardRepeat1 > LIMITS.hardRepeat1) add(`単調：上級の問題の ${pct(m.hardRepeat1)} が前の日の上級と同じ種類（目安 ${pct(LIMITS.hardRepeat1)} 以下）`);
   } else if (kinds.length && typeof G.dailyTags === "function") {
     add("手ごたえ：上級（hardTags）が無い。慣れた人の次の目標があるか遊んで見る");
   }
@@ -154,14 +186,14 @@ function selfTest() {
   const ok = (cond, msg) => { if (!cond) { fails++; console.error(`✗ self-test: ${msg}`); } };
   // 良い見本：毎日ちがう問題・正解の位置がばらける・長さがそろう・上級は選び肢が多い
   const good = {
-    KINDS: [{ id: "a" }, { id: "b" }],
-    dailyTags: (d) => ["a", "b"].map((k) => `${k}|${d}`),
-    hardTags: (d) => [`b|${d}|h`],
+    KINDS: [{ id: "a" }, { id: "b" }, { id: "c" }],
+    dailyTags: (d) => ["a", "b", "c"].map((k) => `${k}|${d}`),
+    hardTags: (d) => [`${Math.round(Date.parse(d) / 864e5) % 2 ? "b" : "c"}|${d}|h`], // 上級は日ごとに種類を変える
     make: (t, hard) => {
       let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
       const opts = ["いち", "にい", "さん", "よん", hard ? "ごお" : null].filter(Boolean);
       const at = h % opts.length;
-      return { tag: t, q: `問${h % 997}`, opts, ans: opts[at], lv: kindOf(t) === "b" ? 2 : 1 };
+      return { tag: t, q: `問${h % 997}`, opts, ans: opts[at], lv: kindOf(t) === "a" ? 1 : 2 };
     },
   };
   const g = measure(good);
@@ -174,7 +206,7 @@ function selfTest() {
     make: (t) => ({ tag: t, q: "同じ問い", opts: ["いちばん長い正解の選び肢", "短い"], ans: "いちばん長い正解の選び肢", lv: 1 }),
   };
   const b = measure(bad).notes.join("\n");
-  for (const want of ["前の7日", "出る種類", "通りに満たない", "番目", "いちばん長い", "当てずっぽう", "上級の問題の段階"]) ok(b.includes(want), `悪い見本で「${want}」を見つけられない`);
+  for (const want of ["前の7日", "出る種類", "通りに満たない", "番目", "いちばん長い", "当てずっぽう", "上級の問題の段階", "前の日の上級"]) ok(b.includes(want), `悪い見本で「${want}」を見つけられない`);
   // 種類が混ざると全体では目安以下でも、1つの種類だけ長さで当たる（2026-11-21 悪質商法みやぶりの「どうする？」が 29/44）
   const mixed = {
     KINDS: [{ id: "a" }, { id: "b" }, { id: "c" }],
@@ -186,6 +218,13 @@ function selfTest() {
     },
   };
   ok(measure(mixed).notes.join("").includes("問いの種類"), "1つの種類だけ長さで当たるのを見つけられない");
+  // 数の選び肢：正解の上と下に同じ数のまちがいを作ると、正解がいつも真ん中になる（2026-11-30 雨をプールで数える）
+  const numOpts = (up) => ({
+    KINDS: [{ id: "n" }],
+    make: (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const x = 10 + (h % 90); const v = up ? [x, x * 10, x * 100] : [[x, x * 10, x * 100], [x / 10, x, x * 10], [x / 100, x / 10, x]][h % 3]; const ans = up ? x : x; return { tag: t, q: `問${h % 997}`, opts: up ? [`約${x * 10}杯`, `約${x}杯`, `約${x / 10}杯`].sort() : v.map((y) => `約${y}杯`).sort(), ans: `約${up ? x : x}杯` }; },
+  });
+  ok(measure(numOpts(true)).notes.join("").includes("大きさの真ん中"), "正解がいつも大きさの真ん中なのを見つけられない");
+  ok(!measure(numOpts(false)).notes.join("").includes("大きさの真ん中"), "正解の大きさの順がばらけているのに △ が出た");
   // make() が無く dailyList・mainOf で作るゲーム：主役を回すなら ✓、前の日の主役をすぐ出すなら △
   const n0 = (d) => Math.round((Date.parse(d) - Date.parse("2026-01-01")) / 864e5);
   const rot = { dailyList: (d) => [0, 1, 2, 3, 4].map((j) => ({ t: (n0(d) * 5 + j) % 45 })), mainOf: (q) => q.t };
