@@ -18,6 +18,7 @@ name: CI failure issue (共通部品)
 # （sandbox の Weekly mutation が4週続けて2時間で止まっていたのに Issue にならなかった、2026-10-28）。
 # 注記は公開リポジトリなら権限なしで読める。非公開リポジトリは呼び出し元に checks: read が要る（無いと数えない・警告を出す）。
 #
+# 再実行: 知らせた失敗の実行そのものを再実行して緑になったら、成功の印を見ずに閉じる。
 # 閉じない成功: 試しの実行（ジョブ名に「(dry run)」）・「（成功の印）」の手順が動かなかった実行（Auto merge がマージしなかったときなど）・
 # 失敗したコミットより古いコミットの成功・ジョブを読めない実行。新しいコミットでもう成功していれば、古いコミットの失敗は知らせない。
 on:
@@ -133,6 +134,17 @@ jobs:
               --jq ".[] | select(.title == \"${title}\") | .number" | head -n1)
             if [ "$conclusion" = "success" ]; then
               [ -n "$num" ] || return 0
+              # 知らせた失敗の実行そのものを再実行して緑になったなら閉じる。再実行は同じ実行 ID のまま run_attempt が増え、
+              # 実行の結論は最後の回のものになる（https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs）。
+              # 「成功の印」より先に見る。Auto merge の再実行は、もうマージ済みなどで印の手順が飛ばされても失敗は消えている。
+              # 印だけを見ていたので、再実行で緑になってもマージが次に起きるまで開いたままだった
+              # （2026-11-29〜12-07 magnitude-yomi #11。incidents/2026-12-07-ci-failure-issue-rerun-not-counted.md）
+              local last st
+              last=$(gh issue view "$num" --json body,comments --jq '[.body] + [.comments[].body] | join("\n")' 2>/dev/null | grep -oE '/actions/runs/[0-9]+' | tail -n1 | cut -d/ -f4) || last=""
+              if [ -n "$last" ] && st=$(gh api "repos/${GH_REPO}/actions/runs/${last}" --jq '"\(.conclusion) \(.run_attempt)"' 2>/dev/null) && [ "${st%% *}" = success ] && [ "${st##* }" -gt 1 ]; then
+                gh issue close "$num" --comment "知らせた失敗の実行を再実行して緑になったので閉じます: https://github.com/${GH_REPO}/actions/runs/${last}"
+                return 0
+              fi
               if [ -n "$rid" ]; then
                 local rs=0
                 real_success "$rid" || rs=$?
