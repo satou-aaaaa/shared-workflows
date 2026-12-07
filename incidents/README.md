@@ -80,6 +80,9 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-07 | 公開・CI | [CI failure sweep が GitHub の 500 を1回受けただけで「鍵の権限が無い」と誤って赤になった](2026-12-07-ci-failure-sweep-github-500.md) | 対策済み |
+| 2026-12-07 | 公開・CI | [Lighthouse が3回の中央値でも速さの下限を1点割って落ち、再実行で緑になった](2026-12-07-lighthouse-median3-flaky.md) | 対策済み |
+| 2026-12-07 | 手順の抜け | [閉じた自動の PR のブランチが残り、carcassonne-research の Stale check が落ちた](2026-12-07-closed-auto-pr-branch-left.md) | 対策中 |
 | 2026-12-07 | 公開・CI | [失敗した Auto merge を再実行して緑にしたのに、CI失敗の Issue が8日開いたままだった](2026-12-07-ci-failure-issue-rerun-not-counted.md) | 対策済み |
 | 2026-12-07 | 手順の抜け | [新作の PR のマージが安全の確認で止まり、決まりに反してカードで satou さんに聞いた](2026-12-07-game-merge-asked-by-card.md) | 対策済み |
 | 2026-12-04 | 検査の見逃し | [部首たし算のヒントに、単位や常用漢字表に無い読みが出ていた](2026-12-04-bushu-tashizan-hyogai-yomi.md) | 対策済み |

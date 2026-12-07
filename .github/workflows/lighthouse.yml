@@ -35,9 +35,11 @@ jobs:
           url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) || url=""
           case "$url" in https://*) ;; *) url="" ;; esac
           if [ -z "$url" ]; then echo "Pages が有効になっていないので、何もせずに終わります" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
-          # 3回測って中央値で見る。速さは1回ごとに揺れ、1回だけだと下限を1点割って落ちることがあった
-          # （2026-11-23 toan-kumitate #16：49点・下限50点。Lighthouse の docs/variability.md は何回か測って中央値を使うよう勧めている）
-          for i in 1 2 3; do
+          # 5回測って中央値で見る。速さは1回ごとに揺れ、1回だけだと下限を1点割って落ちることがあった
+          # （2026-11-23 toan-kumitate #16：49点・下限50点で 1回→3回の中央値にした。2026-12-07 kyukyusha-yobu #28 は3回の中央値でも
+          # 49点・下限50点で落ち、再実行で緑。Lighthouse の docs/variability.md は「5回の中央値は1回の約2倍安定」として5回を勧めている。
+          # incidents/2026-12-07-lighthouse-median3-flaky.md）
+          for i in 1 2 3 4 5; do
             npx -y lighthouse@12.8.2 "$url" --quiet --output=json --output-path="lh$i.json" \
               --only-categories=performance,accessibility,best-practices,seo \
               --chrome-flags="--headless=new --no-sandbox"
@@ -45,9 +47,9 @@ jobs:
           # node -e の中身は JavaScript なので、わざと一重引用符で囲んでいる
           # shellcheck disable=SC2016
           node -e '
-            const rs = [1, 2, 3].map((i) => require(`./lh${i}.json`)), r = rs[0], base = JSON.parse(process.env.BASELINE), margin = JSON.parse(process.env.MARGIN);
+            const rs = [1, 2, 3, 4, 5].map((i) => require(`./lh${i}.json`)), r = rs[0], base = JSON.parse(process.env.BASELINE), margin = JSON.parse(process.env.MARGIN);
             const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
-            let bad = 0, out = ["| 項目 | 今回（3回の中央値） | 3回 | 基準 | 下限 |", "|---|---|---|---|---|"];
+            let bad = 0, out = ["| 項目 | 今回（5回の中央値） | 5回 | 基準 | 下限 |", "|---|---|---|---|---|"];
             for (const [k, b] of Object.entries(base)) {
               const all = rs.map((x) => Math.round((x.categories[k]?.score ?? 0) * 100)), s = median(all), min = b - (margin[k] ?? 10);
               out.push(`| ${k} | ${s} | ${all.join("・")} | ${b} | ${min} |${s < min ? " ❌" : ""}`);
