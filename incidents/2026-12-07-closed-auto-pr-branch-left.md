@@ -19,7 +19,7 @@
 - 自動の PR がマージされずに閉じられる場合を、Branch cleanup を作ったときに考えていなかった。Stale check が見つけるまで分からなかった（Stale check は役目どおり動いた）。
 
 ## 対策
-- [ ] 直す: satou さんの了承（12/7）で、この PR のマージ後に Branch cleanup を dry_run なしで起こして消し、Stale check を回し直す（API からの削除はプロキシで止められる）（担当: 見回りの CI 失敗3件を直すスレッド、期限: 2026-12-08）。
+- [x] 直す: satou さんの了承（12/7）で、#782 のマージ後に Branch cleanup を dry_run なしで起こして消し、Stale check を回し直して緑（2026-12-07。API からの削除はプロキシで止められる）。
 - [x] 防ぐ: Branch cleanup の `drop_closed`（既定 `^auto/`）：自動のブランチは、その先頭のコミットのまま PR が閉じられていれば、マージなしでも日数を待たずに消す。消したブランチは PR の「Restore branch」で戻せる。この PR
 - [x] 防ぐ: compare が失敗した（共通の祖先が無い）ブランチは消さずに残し、ほかのブランチの片付けを続ける。この PR
 - [x] 見つける: これまでどおり carcassonne-research の `.github/workflows/stale-check.yml`（毎週月曜）が2日より古い auto/ ブランチを見つける。
