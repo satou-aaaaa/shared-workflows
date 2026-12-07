@@ -42,7 +42,7 @@
 
    | 出た行 | すること |
    | --- | --- |
-   | 「作りかけ … PR #N を進める」 | game-dev.md A 手順5〜7（pull → sync-template → drift-check → 赤い検査を直す → 緑ならマージ）。sw.js を含む PR は CodeRabbit のレビューを読んでから手でマージ |
+   | 「作りかけ … PR #N を進める」 | game-dev.md A 手順5〜7（pull → sync-template → drift-check → 赤い検査を直す → 緑ならマージ）。sw.js を含む PR は CodeRabbit のレビューを読んでから手でマージ。手でのマージが安全の確認で止められたら、satou さんにカードで聞かず、[pr.md](pr.md) のとおりラベル「点検済み」を付けて Template sync の merge に任せる（2026-12-07 rokuyo-yomi #1） |
    | 「作りかけ … ブランチ X を checkout して続ける」 | `git -C ../<名前> fetch origin X` と `git -C ../<名前> checkout X` をしてから、続きを作る。PR を出したら Issue の `branch:` の行を消す |
 | 「作りかけ … needs-decision を付ける」 | 止まっている理由を Issue に書き、ラベル needs-decision を付ける。そのあと手順5のとおり `game-wip.mjs` を回し直す |
 | 「止めている …」 | 何もしない（satou さんの答えを待つ） |

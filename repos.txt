@@ -182,6 +182,7 @@ pikuto-yomi game
 recycle-mark game
 rekishi-narabe game
 risoku-jogen game
+rokuyo-yomi game
 rosai-shikumi game
 rosen-hitofude game
 ryusei-yomi game
