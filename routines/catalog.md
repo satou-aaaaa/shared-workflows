@@ -40,7 +40,6 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 週1の開発レポート | このプロジェクトの共有フォルダ `dev-report/README.md` | 月曜 7:13 JST |
 | claude.ai の中身の控え（全ルーティンの定義・自作スキル・satouさんのボード（カンバン）と、全プロジェクトの指示・メモリ・共有フォルダ） | satou-aaaaa/ops-backup（非公開）`README.md` | 毎日 9:17 JST（ルーティンの定義は日曜。ほかのプロジェクトは各プロジェクトが日曜に） |
 | 週次の研究進捗まとめ（研究リポジトリ3つ） | プロンプト内（短い。カルカソンヌ プロジェクト） | 日曜 20:45 JST |
-| 外部から届く PR の巡回（研究リポジトリ3つ。satou-aaaaa 以外の PR を見て、安全で小さいものだけマージ） | プロンプト内（カルカソンヌ プロジェクト） | 毎日 10:17 JST（2026-12-04 から） |
 | 個人の作業（朝のタスク整理・転職・動画・連載など） | 各プロジェクトの共有フォルダかプロンプト内 | — |
 
 カンバンの自動改善（`board/improve.md`、毎日 11:23）は 2026-11-05 に止めた（satou さん「カンバンは今は使っていない」）。戻すときは定期実行を有効にし、この表に行を戻す。
@@ -57,7 +56,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 控えの見張り（毎朝の書き出しが止まったら Issue。Claude が止まった合図） | satou-aaaaa/ops-backup（非公開）`watch.yml` | 毎日 12:23 JST |
 | CI時間 Issue | このリポジトリ `ci-time-report.yml` | 木曜 05:29 JST |
 | 古くなる情報の見張り Issue（台帳 `freshness.md`、e-Gov 法令API v2 の改正履歴） | このリポジトリ `freshness.yml` | 火曜 05:43 JST |
-| 外から届いた PR の見張り Issue（satou-aaaaa でも bot でもない人の開いた PR。あれば Issue「外部から届いた PR」、無くなれば閉じる。レビューは AI） | このリポジトリ `external-prs.yml` | 毎日 09:47・15:13 JST |
+| 外から届いた PR の見張り Issue（satou-aaaaa でも bot でもない人の開いた PR。あれば Issue「外部から届いた PR」、無くなれば閉じる。レビューは見回り（[supervisor.md](supervisor.md) の 3）が頼むスレッド。前の AI の毎日の巡回は 2026-12-07 に無効化） | このリポジトリ `external-prs.yml` | 毎日 09:47・15:13 JST |
 | でたらめに遊んで未知の不具合を探す Issue（15本ずつ。直し方は [game-explore.md](game-explore.md)） | このリポジトリ `game-explore.yml`（道具は `scripts/game-explore.mjs`） | 水曜 03:21 JST |
 | 成績表 Issue | このリポジトリ `scorecard.yml` | 月曜 04:07 JST（週次まとめと2時間ずらす） |
 | 死活監視・Lighthouse・リンク切れ・ブランチ片付け・ラベル・CodeQL | 各リポジトリの `.github/workflows/`（中身はこのリポジトリの共通部品） | 毎日〜週1 |
