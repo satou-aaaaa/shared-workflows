@@ -164,8 +164,8 @@ jobs:
             # 新しいコミットでもう成功しているなら、あとから終わった古いコミットの失敗は知らせない（akushitsu-miyaburi #4 の CodeRabbit）
             if [ -n "$head" ] && [ "$head" != "$sha" ]; then
               local ok_sha rel2
-              ok_sha=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --status success --limit 20 --json headSha,event \
-                --jq '[.[] | select(.event | startswith("pull_request") | not)][0].headSha // empty' 2>/dev/null) || ok_sha=""
+              ok_sha=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --limit 20 --json headSha,event,conclusion \
+                --jq '[.[] | select((.event | startswith("pull_request") | not) and .conclusion == "success")][0].headSha // empty' 2>/dev/null) || ok_sha=""
               if [ -n "$ok_sha" ] && [ "$ok_sha" != "$sha" ] && rel2=$(gh api "repos/${GH_REPO}/compare/${sha}...${ok_sha}" --jq .status 2>/dev/null) && [ "$rel2" = ahead ]; then
                 echo "${wf}: 新しいコミット ${ok_sha:0:7} でもう成功しているので、古いコミット ${sha:0:7} の失敗は知らせない"; return 0
               fi
@@ -175,8 +175,8 @@ jobs:
             # Auto merge が GitHub の 502 で1回落ち、次の実行でマージできたのに Issue が開いたまま。incidents/2026-11-17-link-check-timeout-flaky.md）
             if [ -n "$rid" ]; then
               local later r
-              later=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --status success --limit 20 --json databaseId,event \
-                --jq "[.[] | select(.event | startswith(\"pull_request\") | not) | select(.databaseId > ${rid}) | .databaseId] | .[]" 2>/dev/null) || later=""
+              later=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --limit 20 --json databaseId,event,conclusion \
+                --jq "[.[] | select((.event | startswith(\"pull_request\") | not) and .conclusion == \"success\") | select(.databaseId > ${rid}) | .databaseId] | .[]" 2>/dev/null) || later=""
               for r in $later; do
                 if real_success "$r"; then echo "${wf}: あとの実行 ${r} がもう成功しているので、実行 ${rid} の失敗は知らせない"; return 0; fi
               done
@@ -259,7 +259,10 @@ jobs:
             # PR で動いた実行は飛ばす（main の結果ではない）。skipped・neutral など数えない結果も飛ばす。Auto merge は main では
             # ほとんど skipped なので、いちばん新しい1件だけを見ると、失敗を再実行して緑にしても Issue が閉じなかった
             # （2026-11-28 wazato-hantei #4。incidents/2026-11-28-qa-cal-month-end.md）
-            run=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --status completed --limit 50 \
+            # --status（status=completed・success）で絞らない。GitHub の status で絞った一覧は数十分遅れることがあり、緑に戻った実行が載らず
+            # 古い失敗を最新と見て Issue が開いたままだった（2026-12-07 carcassonne-research #403。incidents/2026-12-07-closed-auto-pr-branch-left.md）。
+            # 絞らない一覧から、終わった（conclusion がある）ものを jq で選ぶ
+            run=$(gh run list --workflow "$wf" --branch "$DEFAULT_BRANCH" --limit 50 \
               --json conclusion,url,headSha,event,databaseId --jq '[.[] | select((.event | startswith("pull_request") | not) and (.conclusion | IN("failure", "success", "timed_out", "cancelled")))][0] // empty | [.conclusion, .url, .headSha, .event, .databaseId] | @tsv' 2>/dev/null) || run=""
             if [ -z "$run" ]; then echo "${wf}: main の実行が無い"; continue; fi
             IFS=$'\t' read -r c u s e id <<<"$run"
