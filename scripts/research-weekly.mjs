@@ -39,8 +39,10 @@ export function diffBacklog(before, now) {
 
 export function render(repo, prs, d) {
   const L = [`### ${repo}`, ''];
-  L.push(prs.length ? `- マージした PR: ${prs.length} 件` : '- マージした PR: なし');
-  for (const p of prs) L.push(`  - [#${p.number}](${p.html_url}) ${p.title}`);
+  // 研究の PR（題に R-番号）だけ並べ、ほか（ページの直し・棋譜の自動取り込みなど）は数だけ。98件並ぶと読めなかった（2026-12-07 の初回）
+  const research = prs.filter((p) => /R-\d+/.test(p.title));
+  L.push(prs.length ? `- マージした PR: ${prs.length} 件（研究 ${research.length}・ほか ${prs.length - research.length}）` : '- マージした PR: なし');
+  for (const p of research) L.push(`  - [#${p.number}](${p.html_url}) ${p.title}`);
   for (const it of d.done) L.push(`- ✅ 済み ${it.id} ${it.title}${it.result ? ` — ${it.result}` : ''}`);
   for (const it of d.working) L.push(`- 🔧 作業中 ${it.id} ${it.title}`);
   for (const it of d.added.filter((i) => i.state !== '済み')) L.push(`- ➕ 新しい項目 ${it.id} ${it.title}（${it.state || '状態なし'}）`);
@@ -55,7 +57,9 @@ function selfTest() {
   const d = diffBacklog(before, now);
   const ok = d.done.length === 1 && d.done[0].result === '#5 効いた' && d.held[0]?.hold === '計算が重い' && d.held[0].isNew
     && d.working.map((i) => i.id).join() === 'R-003' && d.added.map((i) => i.id).join() === 'R-003'
-    && render('x', [], d).includes('再開の条件: 計算が重い');
+    && render('x', [], d).includes('再開の条件: 計算が重い')
+    && render('x', [{ number: 1, title: 'R-001 学ぶ', html_url: 'u' }, { number: 2, title: '棋譜を受け取る（自動）', html_url: 'u' }], d).includes('研究 1・ほか 1')
+    && !render('x', [{ number: 2, title: '棋譜を受け取る（自動）', html_url: 'u' }], d).includes('#2');
   console.log(ok ? '✓ research-weekly: BACKLOG の読み分けと比べ方' : '✗ research-weekly: BACKLOG の読み分けと比べ方');
   process.exit(ok ? 0 : 1);
 }
