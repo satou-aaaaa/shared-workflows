@@ -121,6 +121,7 @@ A. **新しい対象の自動検出**（毎回。軽い比較だけ）: チー�
      - otsukai-memo: 言い方（予防と言い切らない）に触れる PR は README の出典と照らす。
      - pikuto-yomi: data.js の記号（名前・なかま・絵）に触れる PR は、JIS Z 8210 の国土交通省の一覧と照らす。名前を変えない・付属書の記号はそう書く。
      - risoku-jogen: data.js（問題・出典）に触れる PR は、e-Gov の利息制限法（第1〜7条）と照らす。法改正（施行日）が変わっていないかも見る。
+     - rokuyo-yomi: data.js（六曜の順・基準日・読み・解釈）に触れる PR は、国立国会図書館「日本の暦」の六曜のページ（URL は data.js の SRC）と QA の表（KIJUN・YOMI・ALTYOMI・IMI・TOKI・FACT）と照らす。
      - rosai-shikumi: data.js（問題・出典）に触れる PR は、e-Gov の労災保険法・施行規則・特別支給金支給規則・労働基準法と照らす。法改正（施行日）が変わっていないかも見る。
      - ryusei-yomi: data.js（流星群・時期・母天体・決まり）に触れる PR は、国立天文台「主な流星群」・解説資料・NASA「Quadrantids」（URL は data.js の SRC）と QA の表（ANS・OF・CLUE・FACT）と照らす。その年の極大の時刻・見える数の予想は足さない。
      - saiban-kigen: data.js（期限・手続き）に触れる PR は、e-Gov の刑事訴訟法（323AC0000000131）・民事訴訟法（408AC0000000109）の今の条文と照らし、qa/run.mjs の別の表も同じに直す。
