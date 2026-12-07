@@ -2,7 +2,7 @@ name: Create repo
 # 一覧で、どの名前の実行か分かるように（2026-11-07 incidents/2026-11-07-repo-not-created-assumed-permission.md）
 run-name: "Create repo: ${{ inputs.name }}"
 
-# 新作のリポジトリを作る（Claude は使わない）。エージェントが workflow_dispatch で name と description を渡して起こす。
+# 新作のリポジトリを作る（Claude は使わない）。private を付けると非公開の商用アプリ用（Pages なし）。エージェントが workflow_dispatch で name と description を渡して起こす。
 # 公開・README だけの main で作り、Pages（main の /）と main のルールセット（削除・force push 禁止・必須チェック QA と Secret scan）も入れる。
 # 2026-11-05 satou さん「今後は、リポジトリーの作成までお願いしたい」（incidents/2026-11-05-repo-create-needs-thread-consent.md）。
 # 鍵は環境「repo-create」の秘密 REPO_CREATE_TOKEN（fine-grained PAT。Administration と Pages の書き込みだけ）。
@@ -30,6 +30,11 @@ on:
         type: string
       similar_ok:
         description: "似た名前のリポジトリがあっても作る（ローマ字の書き方ちがいの重なりでないと確かめたときだけ）"
+        required: false
+        type: boolean
+        default: false
+      private:
+        description: "非公開で作る（商用アプリ用。Pages は入れず、ルールセットは必須チェックなし。2026-12-08）"
         required: false
         type: boolean
         default: false
@@ -105,6 +110,7 @@ jobs:
           NAME: ${{ inputs.name }}
           DESC: ${{ inputs.description }}
           SIMILAR_OK: ${{ inputs.similar_ok }}
+          PRIVATE: ${{ inputs.private }}
         run: |
           set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then echo "::error::環境 repo-create に REPO_CREATE_TOKEN が無い（routines/onboarding.md 手順0）"; exit 1; fi
@@ -121,11 +127,13 @@ jobs:
               fi
             done < <(gh api "users/$OWNER/repos?per_page=100" --paginate --jq '.[].name')
           fi
-          jq -n --arg n "$NAME" --arg d "$DESC" \
-            '{name:$n, description:$d, private:false, auto_init:true, has_wiki:false}' \
+          jq -n --arg n "$NAME" --arg d "$DESC" --argjson p "$([ "$PRIVATE" = "true" ] && echo true || echo false)" \
+            '{name:$n, description:$d, private:$p, auto_init:true, has_wiki:false}' \
             | gh api -X POST user/repos --input - --jq '.html_url'
 
       - name: Pages（main の /）を入れる
+        # 非公開（商用）は Pages を使わない（GitHub Pages は商用の無料ホスティングに使えない。roumu-gimu-pack の AGENTS.md）
+        if: ${{ !inputs.private }}
         env:
           GH_TOKEN: ${{ secrets.REPO_CREATE_TOKEN }}
           OWNER: ${{ github.repository_owner }}
@@ -146,8 +154,25 @@ jobs:
           GH_TOKEN: ${{ secrets.REPO_CREATE_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           NAME: ${{ inputs.name }}
+          PRIVATE: ${{ inputs.private }}
         run: |
           set -euo pipefail
+          if [ "$PRIVATE" = "true" ]; then
+            # 非公開は必須チェックの名前がリポジトリごとに違うので、削除・force push 禁止だけ入れる（チェックはあとで Add ruleset で足す）。
+            # 非公開のルールセットは GitHub の無料プランでは使えないことがあるので、入らなくても作成は成功として知らせるだけにする
+            if jq -n '{name:"main", target:"branch", enforcement:"active",
+                    conditions:{ref_name:{include:["~DEFAULT_BRANCH"], exclude:[]}},
+                    rules:[{type:"deletion"},{type:"non_fast_forward"}]}' \
+              | gh api -X POST "repos/$OWNER/$NAME/rulesets" --input - --silent; then rs="削除・force push 禁止"; else
+              echo "::warning::非公開のルールセットを入れられなかった（プランの制限かもしれない）"; rs="入れられなかった"; fi
+            gh api -X PATCH "repos/$OWNER/$NAME" -F allow_auto_merge=true -F delete_branch_on_merge=true --silent || true
+            {
+              echo "### 作った: [$OWNER/$NAME](https://github.com/$OWNER/$NAME)（非公開）"
+              echo "- 非公開・README だけの main。Pages なし"
+              echo "- main のルールセット: $rs"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # 必須チェック：ゲームのひな形の QA（qa / qa）と Secret scan（scan / scan）。無いと Dependabot の自動マージ（--auto）が
           # 検査の前にマージしてしまう（2026-11-07 CodeRabbit が bousai-handan #1 で指摘。incidents/2026-11-07-game-template-review-gaps.md）
           jq -n '{name:"main", target:"branch", enforcement:"active",
