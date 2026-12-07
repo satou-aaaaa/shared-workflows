@@ -68,6 +68,7 @@
 | 成績表 Issue とブレーキ | マージ数・壊れた割合・直るまでの時間。壊れた割合 30% 超・4件以上で「自動マージ停止: <repo>」Issue → Auto merge が止まる | `scorecard.yml`（月曜 04:07 JST）、autonomy.md「ブレーキ」 | `REPOS`、ラベル「成績表」「自動マージ停止」（Labels で揃う） |
 | 不安定な検査 Issue | 3つ以上の別々の PR で落ちた検査 → 「不安定な検査: <repo>」（自動で開閉）→ 監督が担当へ1回渡す | `scripts/pr-quality.mjs`（成績表の中で動く）、supervisor.md 7b | 同上 |
 | CI時間 Issue | CI の実行時間（遅い検査） | `ci-time-report.yml`（木曜 05:29 JST）、ルーティン CI の時間短縮 | `repos.txt` |
+| 外から届いた PR | satou-aaaaa でも bot でもない人の開いた PR → Issue「外部から届いた PR」（ラベル「外部PR」、自動で開閉）→ AI はこの Issue が開いているときだけレビューする | `external-prs.yml`（毎日 09:47・15:13 JST）。検索1回だけ | 無し（ラベルはワークフローが作る） |
 | このリポジトリの定期実行の失敗 | 週次まとめ・CI時間・成績表・Lint が main で落ちた → ci-failure の Issue（次に成功したら6時間ごとの見回りが閉じる） | `watch-failures.yml`（中身は `ci-failure-issue.yml`） | なし |
 | 研究の重い計算 | （見張りではなく実行の部品）研究の毎日の回（routines/research-loop.md）が起こす何百局の対戦・学習を Actions で回し、結果をブランチ research-results の runs/<name>/ に残す。今日の1件の選び方は `scripts/research-next.mjs`（Lint の `scripts/check-research-next.mjs` が見方を確かめる） | `research-run.yml`（各研究リポジトリの同名の呼び出しから。contents: write） | 研究リポジトリに呼び出しと `docs/BACKLOG.md` |
 | 共通の点検（Common check） | 全リポジトリ（game・app）で、共通部品そのものが無い所（呼んでいない共通部品・無いファイル・一覧に無い公開リポジトリ・見やすさ・引き継ぎ）と、ホームの画面の決まりの違反（固定の部品で隠す・同じ入口が二重・スマホで押せる物が18を超える・はみ出し・名前の無いボタン）→ Issue「共通部品の抜け」「画面の決まりの違反」（無くなれば閉じる） | `common-check.yml`（毎日 7:43 JST）・`scripts/drift-check.mjs`（DRIFT_ONLY）・`scripts/ui-check.mjs --default`。決まりは [ui-rules.md](../routines/ui-rules.md) | ラベル「共通の点検」（ワークフローが作る） |
