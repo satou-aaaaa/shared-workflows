@@ -68,7 +68,9 @@ jobs:
             fi
             if [ "$closed" = 0 ]; then
               if [ "$(date -u -d "$d" +%s)" -gt "$cutoff" ]; then kept=$((kept+1)); continue; fi
-              ahead=$(gh api "repos/$R/compare/$DEFAULT...$sha" --jq .ahead_by)
+              # main と共通の祖先が無いブランチ（手元の結果を orphan で上げたものなど）は compare が 404 を返す。
+              # 中身が main に入っていないので残す。404 でジョブごと止まり、ほかのブランチも片付かなかった（2026-12-07 carcassonne-research mass-extra-pc1）
+              if ! ahead=$(gh api "repos/$R/compare/$DEFAULT...$sha" --jq .ahead_by 2>/dev/null); then ahead=unrelated; fi
               merged=$(gh api "repos/$R/pulls?state=closed&head=$q&per_page=100" \
                 --jq "[.[] | select(.merged_at != null and .head.sha == \"$sha\")] | length")
               if [ "$ahead" != 0 ] && [ "$merged" = 0 ]; then kept=$((kept+1)); continue; fi
