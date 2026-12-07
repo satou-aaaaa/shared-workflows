@@ -1,0 +1,54 @@
+name: Research weekly
+
+# 研究リポジトリ3つ（carcassonne-research・gem-merchant-research・isle-routes-research）の1週間の動きを Issue 1件にまとめる（Claude は使わない）。
+# マージした PR と、docs/BACKLOG.md の状態の変わった項目（済み・作業中・新しい項目・保留と再開の条件）。読み分けは scripts/research-weekly.mjs。
+# 前は AI の定期実行（週次の研究進捗まとめ）が同じものを読んで要約していた（routines/common.md「定型作業は原則スクリプト」、2026-12-07 satou さん）。
+on:
+  schedule:
+    # 毎週日曜 20:45 JST（= 日曜 11:45 UTC）。前の AI の回と同じ時刻
+    - cron: "45 11 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  # 検索（search/issues）でマージした PR を読むのに要る
+  pull-requests: read
+
+concurrency:
+  group: research-weekly
+  cancel-in-progress: false
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: まとめを作って Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Tokyo date +%Y-%m-%d)
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "${day} 時点（自動）。研究リポジトリ3つの直近7日の動きです。⏸ 保留は、再開の条件に satou さんの判断が要るものがないか見てください。"
+            echo
+            BUDGET_SEC=240 node scripts/research-weekly.mjs 7
+          } > "$body"
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          gh label create 研究まとめ --color 1D76DB --description "Research weekly が作る週1の研究のまとめ（自動）" -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          node scripts/fit-body.mjs "$body"
+          olds=$(gh issue list -R "$GITHUB_REPOSITORY" --label 研究まとめ --state open --json number --jq '.[].number')
+          gh issue create -R "$GITHUB_REPOSITORY" --label 研究まとめ --title "研究の週次まとめ ${day}" --body-file "$body"
+          for old in $olds; do
+            gh issue close "$old" -R "$GITHUB_REPOSITORY" --reason completed --comment "新しいまとめを作ったので閉じます（自動）"
+          done
