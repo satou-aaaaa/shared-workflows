@@ -86,6 +86,8 @@ jobs:
         run: node scripts/check-ci-load.mjs
       - name: CI failure sweep の決め方
         run: node scripts/ci-failure-sweep.mjs --self-test
+      - name: 研究の週次まとめの読み分け
+        run: node scripts/research-weekly.mjs --self-test
       # 毎日の新作の回（routines/game-factory.md）が使う、作りかけ・候補の見分けと新作のひな形の写し方
       - name: 新作の作りかけの見分け
         run: node scripts/check-game-wip.mjs

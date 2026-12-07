@@ -44,6 +44,7 @@ bash scripts/check-site-watch-pages.sh
 node scripts/check-budgets.mjs
 node scripts/check-ci-load.mjs
 node scripts/ci-failure-sweep.mjs --self-test
+node scripts/research-weekly.mjs --self-test
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
