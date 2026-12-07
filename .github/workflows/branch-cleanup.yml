@@ -5,7 +5,11 @@ name: Branch cleanup (共通部品)
 #   - 開いている PR が無い
 #   - 先頭のコミットが keep_days 日より古い
 #   - 中身が main に入っている（main より先のコミットが無い）か、その先頭のコミットのまま PR がマージ済み
+#     （drop_closed に合うブランチは、その先頭のコミットのまま PR が閉じられていれば、上の日数とこの条件を問わない）
 # マージされていない作業中のブランチは、古くても消さない。消したブランチは PR の画面の「Restore branch」で戻せる。
+# ただし drop_closed に合う自動のブランチ（auto/…）は、その先頭のコミットのまま PR が閉じられていれば（マージなしでも）日数を待たずに消す。
+#   自動の PR を「別の PR で取り込み済み」などで閉じたとき、ブランチだけが残って Stale check に出ていた（2026-12-07 carcassonne-research #403。
+#   incidents/2026-12-07-closed-auto-pr-branch-left.md）。人が作るブランチ（claude/… など）は対象にしない。
 on:
   workflow_call:
     inputs:
@@ -13,6 +17,10 @@ on:
         description: '消さないブランチ名の正規表現'
         type: string
         default: '^(gh-pages)$'
+      drop_closed:
+        description: 'PR が閉じられたら日数を待たずに消す自動のブランチ名の正規表現（空なら使わない）'
+        type: string
+        default: '^auto/'
       keep_days:
         description: '先頭のコミットがこの日数より新しいブランチは消さない'
         type: number
@@ -40,6 +48,7 @@ jobs:
           DEFAULT: ${{ github.event.repository.default_branch }}
           KEEP: ${{ inputs.keep }}
           KEEP_DAYS: ${{ inputs.keep_days }}
+          DROP_CLOSED: ${{ inputs.drop_closed }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -52,11 +61,18 @@ jobs:
             q=$(jq -rn --arg s "$OWNER:$b" '$s | @uri')
             if [ "$(gh api "repos/$R/pulls?state=open&head=$q" --jq length)" != 0 ]; then kept=$((kept+1)); continue; fi
             d=$(gh api "repos/$R/commits/$sha" --jq .commit.committer.date)
-            if [ "$(date -u -d "$d" +%s)" -gt "$cutoff" ]; then kept=$((kept+1)); continue; fi
-            ahead=$(gh api "repos/$R/compare/$DEFAULT...$sha" --jq .ahead_by)
-            merged=$(gh api "repos/$R/pulls?state=closed&head=$q&per_page=100" \
-              --jq "[.[] | select(.merged_at != null and .head.sha == \"$sha\")] | length")
-            if [ "$ahead" != 0 ] && [ "$merged" = 0 ]; then kept=$((kept+1)); continue; fi
+            closed=0
+            if [ -n "$DROP_CLOSED" ] && [[ "$b" =~ $DROP_CLOSED ]]; then
+              closed=$(gh api "repos/$R/pulls?state=closed&head=$q&per_page=100" \
+                --jq "[.[] | select(.head.sha == \"$sha\")] | length")
+            fi
+            if [ "$closed" = 0 ]; then
+              if [ "$(date -u -d "$d" +%s)" -gt "$cutoff" ]; then kept=$((kept+1)); continue; fi
+              ahead=$(gh api "repos/$R/compare/$DEFAULT...$sha" --jq .ahead_by)
+              merged=$(gh api "repos/$R/pulls?state=closed&head=$q&per_page=100" \
+                --jq "[.[] | select(.merged_at != null and .head.sha == \"$sha\")] | length")
+              if [ "$ahead" != 0 ] && [ "$merged" = 0 ]; then kept=$((kept+1)); continue; fi
+            fi
             if [ "$DRY_RUN" = true ]; then
               echo "- 候補: \`$b\`（最後のコミット $d）" >> "$GITHUB_STEP_SUMMARY"
             else
