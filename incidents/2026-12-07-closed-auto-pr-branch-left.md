@@ -13,6 +13,7 @@
 ## 原因
 - Branch cleanup は、マージされていない作業中のブランチを消さない決まり。PR を閉じた＝要らないと決めた自動のブランチも、同じ扱いで残していた。
 - 自動の PR を手で閉じる人や AI が、ブランチも消す手順は無かった。
+- 片付けて Stale check が緑になっても、見回り（ci-failure-issue.yml）は `gh run list --status completed` の一覧を見ていて、GitHub の status で絞った一覧に緑の実行が30分以上載らず、古い失敗を最新と見て #403 を開いたままにした（絞らない一覧には載っていた）。
 - Branch cleanup は compare の失敗を受けておらず、共通の祖先が無いブランチ1本でジョブ全体が止まった。
 
 ## なぜ見つからなかったか
@@ -22,4 +23,5 @@
 - [x] 直す: satou さんの了承（12/7）で、#782 のマージ後に Branch cleanup を dry_run なしで起こして消し、Stale check を回し直して緑（2026-12-07。API からの削除はプロキシで止められる）。
 - [x] 防ぐ: Branch cleanup の `drop_closed`（既定 `^auto/`）：自動のブランチは、その先頭のコミットのまま PR が閉じられていれば、マージなしでも日数を待たずに消す。消したブランチは PR の「Restore branch」で戻せる。この PR
 - [x] 防ぐ: compare が失敗した（共通の祖先が無い）ブランチは消さずに残し、ほかのブランチの片付けを続ける。この PR
+- [x] 防ぐ: 見回りは status で絞らない一覧から、終わった実行を jq で選ぶ（`.github/workflows/ci-failure-issue.yml`）。この PR
 - [x] 見つける: これまでどおり carcassonne-research の `.github/workflows/stale-check.yml`（毎週月曜）が2日より古い auto/ ブランチを見つける。
