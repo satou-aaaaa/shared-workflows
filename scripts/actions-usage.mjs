@@ -61,7 +61,8 @@ export function body(s, month) {
 function gh(args, token) {
   const env = { ...process.env };
   if (token) env.GH_TOKEN = token;
-  return execFileSync("gh", args, { encoding: "utf8", env, maxBuffer: 64 << 20 });
+  // 失敗の文（非公開リポジトリの 404 など）はログに出さず、呼んだ側で扱う
+  return execFileSync("gh", args, { encoding: "utf8", env, maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] });
 }
 
 function selfTest() {
