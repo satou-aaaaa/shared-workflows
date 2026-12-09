@@ -14,6 +14,7 @@
 | [known-limits.md](known-limits.md) | つまずき台帳（クラウドから開けないサイト・GitHub や claude.ai の道具でできないこと・回り道）。試す前に見る | — |
 | [events.md](events.md) | 巡回より受信（起きたことを知らせで受ける形の早見表）。定期の見回りを作る前に読む | — |
 | [parallel.md](parallel.md) | 並列で進めるとき（分けてよいか・worktree・合わせ方） | — |
+| [dev-flow.md](dev-flow.md) | ソフトウェア開発の流れ（新しいシステムはデザインドックから。ADR・道具 `scripts/design-doc.mjs`） | 新しいシステム・大きな機能を作るとき |
 | [pr.md](pr.md) | PR の手順（push 前・PR・CI・コンフリクト・マージ・公開の確認）。全リポジトリ共通 | — |
 | [../bootstrap/](../bootstrap/README.md) | 全部を立ち上げ直す手順（ルーティンの定義・チェック機構・プロジェクト指示・メモリ・スキル） | — |
 | [catalog.md](catalog.md) | 繰り返しの作業すべての一覧（ほかの場所にある手順書・CI・スキルも含む） | — |

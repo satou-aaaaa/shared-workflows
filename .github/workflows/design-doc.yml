@@ -1,0 +1,34 @@
+name: Design doc (共通部品)
+
+# デザインドック（docs/design/）と ADR（docs/decisions/）の形を調べる（Claude は使わない）。
+# 見るのは scripts/design-doc.mjs check：見出しの抜け・状態の値・「下書き」から進めたのに書き残しがある・番号の重なり。
+# 手順は routines/dev-flow.md。新しいシステムのリポジトリは、最初の PR でデザインドックとこの呼び出しを入れる。
+# 呼び出し側の例は template/docs/design-doc-workflow.yml。
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  design-doc:
+    name: design-doc
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: satou-aaaaa/shared-workflows
+          ref: main
+          path: .shared-workflows
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/design-doc.mjs
+            template/docs
+      - name: デザインドックと ADR の形
+        run: node .shared-workflows/scripts/design-doc.mjs check .

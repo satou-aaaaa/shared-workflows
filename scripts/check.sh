@@ -50,6 +50,7 @@ node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
 node scripts/freshness.mjs --self-test
 node scripts/freshness.mjs --lint
+node scripts/design-doc.mjs --self-test
 # Issue の重なりを見るのに検索（--search）を使わない。索引が遅れて、閉じた・作ったばかりの Issue を取りちがえる（incidents/2026-11-05-ci-time-report-missing-repos.md）
 if grep -rn 'gh issue list.*-[-]search' .github/workflows template/.github/workflows; then echo "✗ Issue の一覧で検索の索引を使わない（--json と --jq で題を見る）" >&2; exit 1; fi
 # apt の取り置きを dpkg -i で入れるときは --auto-deconfigure を付ける。名前の順に入れるので、新しい -data が入れ済みの古い本体を Breaks で断り、

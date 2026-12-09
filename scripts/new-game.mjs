@@ -26,7 +26,8 @@ export function templateFiles(dir = T) {
 // 印で写す部品を template/ に足したら、ここにも足す（check-game-wip.mjs が sync-template.mjs の印と見比べる）
 // screens/ は game-core の Core.screens と同じ中身の、ゲーム以外（紹介ページ・Artifact）向けの単体の部品。ゲームには写さない
 // （2026-11-27 哲学シリーズの新作で毎回写り、手で消した。incidents/2026-11-27-core-check-hidden-coach-button.md）
-export const SKIP = ['store/', 'core/', 'kiroku/', 'parts/', 'screens/'];
+// docs/ はゲーム以外の新しいシステムのデザインドック・ADR のひな形（routines/dev-flow.md）。ゲームは体験目標と題材 Issue で進めるので写さない
+export const SKIP = ['store/', 'core/', 'kiroku/', 'parts/', 'screens/', 'docs/'];
 // ゲームへファイルのまま写すフォルダ。template/ の一番上にフォルダを足したら、ここか SKIP のどちらかに必ず足す（check-game-wip.mjs が見る）
 export const COPY_DIRS = ['.claude/', '.gemini/', '.github/', 'a11y/', 'qa/', 'scripts/'];
 
