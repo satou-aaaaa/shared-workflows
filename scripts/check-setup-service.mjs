@@ -43,7 +43,11 @@ const server = createServer((req, res) => {
       if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'DELETE' && isMaker) {
         const t = st.tokens.find((x) => x.id === cp.split('/').pop()); if (t) t.deleted = true; return ok({});
       }
+      // 作ったばかりの一時トークンは2回まで通らない（Cloudflare の反映待ちのまね）
+      if (tmp && (tmp.uses = (tmp.uses || 0) + 1) <= 2) return send(403, { success: false, errors: [{ code: 10000, message: 'Authentication error' }] });
+      if (cp === `/accounts/${ACCOUNT}/tokens/verify` && tmp) return ok({ id: tmp.id, status: 'active' });
       if (!tmp) return send(403, { success: false, errors: [{ code: 10000, message: 'Authentication error' }] });
+      if (cp === `/accounts/${ACCOUNT}/d1/database` && u.searchParams.get('per_page')) return ok([]);
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'GET') return ok(st.d1.filter((d) => d.name === u.searchParams.get('name')));
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'POST') { const d = { name: json().name, uuid: `d1-uuid-${seq++}` }; st.d1.push(d); return ok(d); }
       if (cp === `/accounts/${ACCOUNT}/workers/scripts/svc/secrets`) {
@@ -99,7 +103,7 @@ for (const [n, code] of Object.entries(fake)) { writeFileSync(join(bin, n), `#!/
 
 const env = (extra = {}) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CF_|CLOUDFLARE_|RESEND_|STRIPE_|GITHUB_)/.test(k))),
-  PATH: `${bin}:${process.env.PATH}`, CF_API_BASE: `${base}/cf`, RESEND_API_BASE: `${base}/resend`, STRIPE_API_BASE: `${base}/stripe`, ...extra,
+  PATH: `${bin}:${process.env.PATH}`, CF_PROPAGATION_WAIT_MS: '10', CF_API_BASE: `${base}/cf`, RESEND_API_BASE: `${base}/resend`, STRIPE_API_BASE: `${base}/stripe`, ...extra,
 });
 const runIt = (cmd, args, e, input = '') => new Promise((r) => {
   const c = spawn(cmd, args, { env: e, cwd: root });
