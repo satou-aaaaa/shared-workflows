@@ -19,7 +19,7 @@ const PARENT = { CF_TOKEN_MAKER: 'cf_MAKER_DO_NOT_SHOW_1', CLOUDFLARE_ACCOUNT_ID
 let seq = 0;
 const issued = []; // サーバーが出した秘密の値
 const make = (p) => { const v = `${p}_ISSUED_${++seq}_DO_NOT_SHOW`; issued.push(v); return v; };
-const st = { tokens: [], d1: [], resendKeys: [], products: [], prices: [], hooks: [], worker: {}, puts: 0 };
+const st = { widgets: [], tokens: [], d1: [], resendKeys: [], products: [], prices: [], hooks: [], worker: {}, puts: 0 };
 const ZONE = 'z'.repeat(32);
 
 const server = createServer((req, res) => {
@@ -38,7 +38,7 @@ const server = createServer((req, res) => {
       const cp = p.slice(3);
       const isMaker = auth === `Bearer ${PARENT.CF_TOKEN_MAKER}`;
       const tmp = st.tokens.find((t) => t.name.endsWith('-tmp') && !t.deleted && auth === `Bearer ${t.value}`);
-      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }, { id: 'g-ts', name: 'Turnstile Sites Write' }]);
       if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'GET' && isMaker) return ok(st.tokens.filter((t) => !t.deleted).map(({ value, ...t }) => ({ status: 'active', ...t })));
       if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'PUT' && isMaker) {
         const t = st.tokens.find((x) => x.id === cp.split('/').pop() && !x.deleted); if (!t) return send(404, { success: false, errors: [{ code: 1, message: 'no token' }] });
@@ -55,6 +55,13 @@ const server = createServer((req, res) => {
       if (cp === `/accounts/${ACCOUNT}/tokens/verify` && tmp) return ok({ id: tmp.id, status: 'active' });
       if (!tmp) return send(403, { success: false, errors: [{ code: 10000, message: 'Authentication error' }] });
       if (cp === `/accounts/${ACCOUNT}/d1/database` && u.searchParams.get('per_page')) return ok([]);
+      if (cp.startsWith(`/accounts/${ACCOUNT}/challenges/widgets`)) {
+        if (!tmp.policies.some((x) => x.permission_groups.some((g) => g.id === 'g-ts'))) return send(403, { success: false, errors: [{ code: 10000, message: 'no turnstile permission' }] });
+        if (req.method === 'POST') { const w = { ...json(), sitekey: `0x4AAAA${seq++}`, secret: make('tsecret') }; st.widgets.push(w); return ok(w); }
+        const key = cp.split('/widgets')[1].slice(1);
+        if (key) return ok(st.widgets.find((w) => w.sitekey === key));
+        return ok(st.widgets.map(({ secret, ...w }) => w));
+      }
       if (cp === '/zones') {
         const canRead = tmp.policies.some((x) => x.permission_groups.some((g) => g.id === 'g-zr') && x.resources[`com.cloudflare.api.account.${ACCOUNT}`]?.['com.cloudflare.api.account.zone.*']);
         if (!canRead) return send(403, { success: false, errors: [{ code: 9109, message: 'Unauthorized to access requested resource' }] });
@@ -196,6 +203,19 @@ const r13 = await runIt('node', ARGS, env({ ...PARENT, STRIPE_SETUP_KEY: 'sk_org
 if (r13.code !== 0 || !r13.out.includes('stripe_account')) fail(`組織の鍵で相手が無いときに Stripe を飛ばさなかった: ${r13.out}`);
 const r12 = await runIt('node', [...ARGS, '--domain', 'bad'], env(PARENT));
 if (r12.code === 0) fail('--domain にサブドメインでないものを受けた');
+// Turnstile：ウィジェットを作り、秘密は Worker へ・サイトキーは表示。2回目は作らない。Worker に秘密が無ければ詳細から取り直す
+const r15 = await runIt('node', [...ARGS, '--turnstile', 'coedoworks.com'], env(PARENT));
+if (r15.code !== 0) fail(`--turnstile が失敗: ${r15.out}`);
+noLeak(r15.out, 'Turnstile');
+if (st.widgets.length !== 1 || st.widgets[0].mode !== 'managed' || JSON.stringify(st.widgets[0].domains) !== '["coedoworks.com"]') fail('Turnstile のウィジェットの中身が違う');
+if (st.worker.TURNSTILE_SECRET_KEY !== st.widgets[0].secret) fail('TURNSTILE_SECRET_KEY が Worker に届いていない');
+if (!r15.out.includes(`TURNSTILE_SITE_KEY = ${st.widgets[0].sitekey}`)) fail('サイトキーを表示していない');
+delete st.worker.TURNSTILE_SECRET_KEY;
+const r16 = await runIt('node', [...ARGS, '--turnstile', 'coedoworks.com'], env(PARENT));
+if (r16.code !== 0 || st.widgets.length !== 1 || st.worker.TURNSTILE_SECRET_KEY !== st.widgets[0].secret) fail(`Turnstile の2回目に二重に作ったか、秘密を入れ直していない: ${r16.out}`);
+noLeak(r16.out, 'Turnstile 2回目');
+if (st.tokens.find((t) => t.name === 'svc-deploy' && !t.deleted).policies.some((x) => x.permission_groups.some((g) => g.id === 'g-ts'))) fail('Deploy 用トークンに Turnstile の権限が付いた（一時トークンだけでよい）');
+
 // d1_databases の無い Worker には D1 を作らない
 const d1n = st.d1.length;
 writeFileSync(wranglerFile, '{ "name": "svc", "assets": { "directory": "./public" } }');
