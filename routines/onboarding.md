@@ -112,7 +112,8 @@ satou さん「ソフト開発は手作業で止まらないようにしたい�
    wrangler.jsonc に `"routes": [{ "pattern": "<名前>.coedoworks.com", "custom_domain": true }]` と `"APP_URL": "https://<名前>.coedoworks.com"`、`test/domain.test.js`（労務の義務パックのものを写す）を入れる。
    Setup service が Deploy 用トークンにゾーンの権限を足してから Deploy する（先に Deploy すると権限で落ちる）。
 2. coedo-kit の Actions「Setup service」を起こす：`gh api -X POST repos/satou-aaaaa/coedo-kit/actions/workflows/setup-service.yml/dispatches -f ref=main -f "inputs[name]=<名前>" -f "inputs[plans]=<key>:<商品名>:<円>"`（親の鍵は環境 service-setup の秘密。AI は値を見ない）。
-   親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token]`（隠した入力欄で聞く）。
+   親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token] [--auth-key]`（隠した入力欄で聞く）。
+   Google ログイン・2要素を使うサービスは `-f "inputs[auth_key]=true"` も付ける（AUTH_ENC_KEY を作って Worker と GitHub の控えへ）。**ランダムな値（合言葉・暗号の鍵）は satou さんに作らせない。** 足りなければ setup-service.mjs に足す（2026-12-09 incidents/2026-12-09-random-key-by-hand.md）。
 3. 出力の「→」の行（D1 の ID・`STRIPE_PRICE_<KEY>` の価格 ID）を、AI が PR で wrangler.jsonc に入れる。「✋」の行が satou さんに頼むこと。
 4. 今あるサービスを付け替えるとき：routes と APP_URL の PR を作る → Setup service を `inputs[domain]=<名前>.coedoworks.com` を付けて起こす（main の wrangler.jsonc はまだ古いので domain で渡す。Deploy 用トークンに権限が付く）→ PR をマージして Deploy → Setup service をもう一度起こす（main の APP_URL を読み、Webhook を新しい宛先へ移して前のを止める）→ 新しいアドレスが開けたら `workers_dev: false` の PR。手で作った Deploy 用トークンで権限が足りなければ `rotate_deploy_token` を付けて起こす。
 5. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。

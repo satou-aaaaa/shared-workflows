@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | 2026-12-09 | 手順の抜け | [satou さんに渡した鍵づくりのコマンドが2回失敗した（無いドライブ・Git Bash のパス書き換え）](2026-12-09-pc-command-wrong-drive.md) | 対策済み |
+| 2026-12-09 | 手順の抜け | [ランダムな鍵（AUTH_ENC_KEY）を satou さんに手で作らせかけ、渡したコマンドも Windows 標準で動かなかった](2026-12-09-random-key-by-hand.md) | 対策済み |
 | 2026-12-09 | 動作 | [Setup service が、作ったばかりの一時トークンで D1 を読めず止まった](2026-12-09-setup-service-token-propagation.md) | 対策済み |
 | 2026-12-09 | 動作 | [Setup service が、指定の無い Stripe で止まり、D1 の無い Worker に D1 を作りかけた](2026-12-09-setup-service-optional-steps.md) | 対策済み |
 | --- | --- | --- | --- |

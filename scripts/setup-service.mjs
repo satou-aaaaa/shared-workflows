@@ -4,7 +4,7 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
-//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--auth-key]
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
 //
 // 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
@@ -31,6 +31,8 @@
 //     （https://docs.stripe.com/api/webhook_endpoints/object の secret「Only returned at creation」）
 //  6b. --turnstile なら Turnstile のウィジェット（名前は Worker 名・managed）を作り、秘密を Worker の TURNSTILE_SECRET_KEY へ、サイトキー（公開してよい）は表示する
 //     （POST /accounts/{id}/challenges/widgets、権限 Turnstile Sites Write。https://developers.cloudflare.com/turnstile/get-started/widget-management/api/ ）
+//  6c. --auth-key なら AUTH_ENC_KEY（ログインの2要素の秘密を暗号にする鍵・ランダム32バイトの base64）を作り、Worker の秘密と GitHub の環境の秘密（控え）へ。
+//     Worker にもうあれば作り直さない（変えると登録済みの認証アプリが使えなくなる。coedo-kit kit/totp.js）。
 //  7. --admin-token なら ADMIN_TOKEN（ランダム48字）を GitHub の環境の秘密へ
 //  8. Google のログイン（OAuth クライアント）は API で作れない。リダイレクト URI を表示するだけ
 // 値は gh / wrangler の標準入力で渡す（put-secrets.sh と同じ）。検査は scripts/check-setup-service.mjs。
@@ -60,6 +62,7 @@ function parseArgs(argv) {
     if (x === '--repo') a.repo = rest.shift();
     else if (x === '--plan') a.plans.push(rest.shift());
     else if (x === '--admin-token') a.adminToken = true;
+    else if (x === '--auth-key') a.authKey = true;
     else if (x === '--no-d1') a.d1 = false;
     else if (x === '--mail-domain') a.mailDomain = rest.shift();
     else if (x === '--app-url') a.appUrl = rest.shift();
@@ -300,6 +303,20 @@ async function main() {
         workerSecretPut(t, account, worker, 'TURNSTILE_SECRET_KEY', hide(secret));
       }
       report.info.push(`TURNSTILE_SITE_KEY = ${w.sitekey}（公開してよい値。フォームの data-sitekey に）`);
+    }
+
+    // 6c. ログインの暗号の鍵（人が作らない。2026-12-09 PowerShell 5.1 に無い関数を渡しかけた）
+    if (a.authKey) {
+      if (workerHas.has('AUTH_ENC_KEY')) {
+        report.skipped.push('AUTH_ENC_KEY（Worker にもうある。作り直すと登録済みの認証アプリが使えなくなる）');
+        if (!ghHas.has('AUTH_ENC_KEY')) report.info.push('AUTH_ENC_KEY の控えは GitHub に無い（Worker の値は読み出せないので写せない）');
+      } else if (ghHas.has('AUTH_ENC_KEY')) {
+        report.manual.push('AUTH_ENC_KEY：GitHub に控えがあるのに Worker に無い。GitHub の値は読めないので、Worker を作り直したなら控えを使う workflow で入れ直す（新しく作ると控えと食い違う）');
+      } else {
+        const key = hide(randomBytes(32).toString('base64'));
+        workerSecretPut(t, account, worker, 'AUTH_ENC_KEY', key);
+        ghSecretSet(a.repo, 'AUTH_ENC_KEY', key);
+      }
     }
 
     // 7. 合言葉

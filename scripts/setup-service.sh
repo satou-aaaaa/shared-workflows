@@ -2,7 +2,7 @@
 # 新サービスの本番準備（scripts/setup-service.mjs）を、satou さんの PC（Git Bash・Mac・Linux）で動かす入口。
 # 親の鍵を隠した入力欄で聞き（画面に出さない・ファイルに書かない）、環境変数で node に渡す。値は引数に書かない。
 #
-#   bash setup-service.sh <名前> [--plan <key>:<商品名>:<円>] [--admin-token]
+#   bash setup-service.sh <名前> [--plan <key>:<商品名>:<円>] [--admin-token] [--auth-key]
 #
 # 聞くもの（Enter だけで飛ばせるものは「任意」）:
 #   CF_TOKEN_MAKER（必須）・CLOUDFLARE_ACCOUNT_ID（必須）・RESEND_FULL_KEY（任意）・STRIPE_SETUP_KEY（任意）・STRIPE_WORKER_KEY（任意）
