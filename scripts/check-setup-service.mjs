@@ -175,6 +175,10 @@ noLeak(r2.out, '2回目');
 if (st.tokens.length !== before.tokens + 1 || st.d1.length !== before.d1 || st.resendKeys.length !== before.keys || st.prices.length !== before.prices || st.hooks.length !== before.hooks) fail('2回目に二重に作った');
 if (st.tokens.some((t) => t.name.endsWith('-tmp') && !t.deleted)) fail('2回目の一時トークンを消していない');
 if (!r2.out.includes('↷')) fail('2回目に「もうある」を出していない');
+// 値段の無い自社用の画面（帳簿など）でも、workers.dev のままなら知らせる（incidents/2026-12-09-books-on-workers-dev.md）
+const rNoPlan = await runIt("node", ["scripts/setup-service.mjs", "svc"], env(PARENT));
+if (rNoPlan.code !== 0) fail(`値段なしの回が失敗: ${rNoPlan.out}`);
+if (!rNoPlan.out.includes("workers.dev のまま")) fail("値段の無いサービスが workers.dev のままなのに知らせていない");
 
 // 独自ドメイン：wrangler.jsonc に routes の custom_domain を入れて APP_URL を変えたあと
 setWrangler('"routes": [{ "pattern": "svc.coedoworks.com", "custom_domain": true }],');
