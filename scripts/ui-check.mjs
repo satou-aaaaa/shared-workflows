@@ -41,6 +41,7 @@
 //   "targets": "fail" ………………… 24px より小さい押す所を、基準が無くても落とす（WCAG 2.2 の 2.5.8。U5）
 //   "h1": true ……………………………… 見出し h1 がちょうど1つでなければ落とす（WCAG 1.3.1・2.4.6。U14）
 //   rule は contrast・tiny・h1 も使える。
+//   画面ごとの "subscreens": false … data-screen を自前の切り替えで使うページ（# の名前が data-screen と違う）は、# を順に開かず、測りたい # を screens に並べる
 //   許すときは設定ファイルの "allow": [{ "rule": "home-max", "screen": "home@390", "reason": "…" }]（理由の無い許しは置かない）
 // ブラウザは playwright-core と、ランナーに入っている Chrome（CHROME_PATH）を使う。
 import { chromium } from 'playwright-core';
@@ -213,7 +214,7 @@ try {
       }
       results[key] = await page.evaluate(measure, { scopeSel: s.scope || '', wantContrast: !!cfg.contrast });
       // 画面の切り替え（data-screen）があれば、ホームのほかの画面も # で開いて測る
-      if (!s.click && !s.scope) {
+      if (!s.click && !s.scope && s.subscreens !== false) {
         const ids = await page.evaluate(() => [...document.querySelectorAll('[data-screen]')].map((e) => e.getAttribute('data-screen')).slice(1));
         for (const id of ids) {
           await page.evaluate((h) => { location.hash = h; }, id);
