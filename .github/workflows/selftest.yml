@@ -126,6 +126,20 @@ jobs:
           out=$(node scripts/ui-check.mjs scripts/fixtures/ui/config-dup.json 2>&1) || rc=$?
           printf '%s\n' "$out"
           if [ "$rc" -ne 1 ] || ! grep -q '見やすさと文字の大きさ' <<<"$out"; then echo "::error::見やすさと文字の大きさの二重を基準違反として見分けられなかった（終了コード $rc）"; exit 1; fi
+      # 有料サービス向けの決まり（コントラスト・暗い画面・24px・h1。routines/ui-rules.md「有料サービス・会社のサイト」）
+      - name: 画面の検査が薄い字・暗い画面で読めない字・小さいリンク・h1 無しを見分けられるか
+        run: |
+          set -euo pipefail
+          export CHROME_PATH
+          CHROME_PATH=$(command -v google-chrome || command -v chromium)
+          node scripts/ui-check.mjs scripts/fixtures/ui/config-service.json
+          rc=0
+          out=$(node scripts/ui-check.mjs scripts/fixtures/ui/config-service-bad.json 2>&1) || rc=$?
+          printf '%s\n' "$out"
+          for w in 'U7' 'U5' 'U14' '390dark: 字と地のコントラスト'; do
+            if [ "$rc" -ne 1 ] || ! grep -q "$w" <<<"$out"; then echo "::error::$w を見分けられなかった（終了コード $rc）"; exit 1; fi
+          done
+          echo "見分けられた" | tee -a "$GITHUB_STEP_SUMMARY"
       # ページの分け方（U10〜U12。routines/ui-rules.md）：画面を分けたページは測って落とす・前からあるペライチは知らせるだけ・"pages": "fail" なら落とす
       - name: 画面の検査がページの分け方（U10〜U12）を見分けられるか
         run: |
