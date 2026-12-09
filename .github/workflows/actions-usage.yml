@@ -1,0 +1,41 @@
+name: Actions usage
+
+# 非公開リポジトリの GitHub Actions の今月の使用量を数え、無料枠（GitHub Free は月 $12 分＝Linux で約2,000分）の 60% を超えた、
+# または月末までに使い切る勢いなら Issue「Actions の無料枠」を立てる。下がれば閉じる（Claude は使わない。scripts/actions-usage.mjs）。
+# 使い切ると支払い方法が無いので非公開リポジトリの Actions が月末まで止まる（2026-12-09 に12/1〜9 で約1,030分を使っていた。incidents/2026-12-09-private-actions-minutes.md）。
+# この見張りは公開リポジトリ（ここ）で回すので、無料枠を使わない。
+# 鍵：環境 actions-usage の秘密 USAGE_TOKEN（satou さんの fine-grained token。Account の権限「Plan: Read」だけ）。無いあいだは何もしない。
+# 手の打ち方は routines/ci-budget.md。
+on:
+  schedule:
+    # 毎日 09:11 JST（= 00:11 UTC）。使用量の明細は数時間遅れで入るので1日1回で足りる
+    - cron: "11 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: actions-usage
+  cancel-in-progress: false
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: actions-usage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: 今月の使用量を数え、多ければ Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: node scripts/actions-usage.mjs
