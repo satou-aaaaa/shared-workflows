@@ -1,12 +1,12 @@
-# 有料サービスを日替わりで1つずつよくする（毎日 13:47・毎回新しい会話）
+# 有料サービスを日替わりで1つずつよくする（毎日 13:47・毎回新しい会話。労務も含む7つ）
 <!-- style: v1 -->
 
 先に `common.md` を読むこと。
 （satou さん 2026-12-09「有料の受付を始めるまでに、各サービスの見た目と機能を、他社と比べて遜色ない形にしたい」）
 
 ## 目的
-コエドワークスの有料サービス6つを、曜日で1つ選び、そのリポジトリのやることの一覧 `docs/roadmap.md`（機能差の表つき）の上から1つ実装し、PR を出して Check ✅ でマージ（= 本番と検証サイトに出る）まで進める。日曜は1サービスの競合・値段・使いやすさ・法令を見直して一覧に足す。
-労務の義務パック（roumu-gimu-pack）は [roumu-improve.md](roumu-improve.md)（毎日 14:47）が受け持つので、ここでは触らない。
+コエドワークスの有料サービス7つを、曜日で1つ選び、そのリポジトリのやることの一覧 `docs/roadmap.md`（機能差の表つき）の上から1つ実装し、PR を出して Check ✅ でマージ（= 本番と検証サイトに出る）まで進める。毎月1〜7日の回は、実装の代わりにその日のサービスの競合・値段・使いやすさ・法令を見直して一覧に足す（月1回ずつ全サービスに回る）。
+日曜は労務の義務パック（roumu-gimu-pack）の日で、[roumu-improve.md](roumu-improve.md) の手順で行う（2026-12-09 satou さんがトークン節約のカードで「両方減らす」を選択。毎日 14:47 の労務の回をここへまとめた）。
 
 ## 曜日とサービス（日本時間の曜日）
 | 曜日 | リポジトリ | サービス |
@@ -17,7 +17,7 @@
 | 木 | satou-aaaaa/yosoku-game | さきよみ |
 | 金 | satou-aaaaa/ai-manga-shi | コエド漫画 |
 | 土 | satou-aaaaa/zairyu-kigen | 外国人雇用の期限番 |
-| 日 | 週の番号（`date +%V`）を 6 で割った余り 0〜5 で、上の月〜土の順に1つ | 週1の見直し（下） |
+| 日 | satou-aaaaa/roumu-gimu-pack | 労務の義務パック（[roumu-improve.md](roumu-improve.md) の手順 1〜10 をして、ここの手順は飛ばす） |
 
 ## 使う道具
 - GitHub（`gh api` の REST。PR・Check の結果・マージ）。
@@ -26,9 +26,9 @@
 - 報告：`message_thread` でスレッド「有料サービスを他社並みに育てる」（thread_id `cmsg_016UVA486uC94U5oEaJWAobrK5LozXWK457byfxZsymQkU`）へ。satou さんに決めてもらうことは `request_decision` のカード。Claude 以外は `tool-map.md` の置き換え先。
 
 ## 手順
-1. 上の表で今日のリポジトリ `<repo>` を決める。`git clone https://github.com/satou-aaaaa/<repo> /home/claude/<repo>`（あれば `git -C /home/claude/<repo> fetch origin main`）。`AGENTS.md`・`docs/roadmap.md` を読む。`docs/roadmap.md` が無ければ、日曜の見直しの 1〜2 を先にして作る。
+1. 上の表で今日のリポジトリ `<repo>` を決める。`git clone https://github.com/satou-aaaaa/<repo> /home/claude/<repo>`（あれば `git -C /home/claude/<repo> fetch origin main`）。`AGENTS.md`・`docs/roadmap.md` を読む。`docs/roadmap.md` が無ければ、月1の見直しの 1〜2 を先にして作る。
 2. 開いている PR を見る：`gh api "repos/satou-aaaaa/<repo>/pulls?state=open"`。この手順が出した PR（題の頭が `[育てる]`）が開いたままなら、新しく作らず、その PR を [pr.md](pr.md) のとおり直してマージまで進めて 9 へ。
-3. 日曜なら「週1の見直し」（下）をして 8 へ。
+3. 日付（日本時間）が1〜7日なら「月1の見直し」（下）をして 8 へ。
 4. `docs/roadmap.md` の「次にやる」の一番上の項目を1つ選ぶ。下の「迷ったとき」の表で「やらない」に当たるなら、その項目を「satouさんに聞く」へ移し、次の項目を選ぶ。
 5. その項目のやり方を公式の説明・専門家の記事で確かめる（出典を PR に1行）。
 6. [dev-flow.md](dev-flow.md)「H. テストから作る」に従う：ドックがあるリポジトリは受け入れ条件 `AC-<名前>-<番号>` を足す → 落ちるテストを先に書く（名前に AC の番号）→ 通す。決まり・計算は外を使わないファイルに置く。
@@ -37,7 +37,7 @@
 9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、報告先スレッドへ `message_thread` で「satouさんに次の文をそのまま post_message で伝えてください（ほかの作業はしない）：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
 
-## 週1の見直し（日曜）
+## 月1の見直し（毎月1〜7日の回）
 1. 競合：`docs/roadmap.md`「機能差の表」の各社の値段・新機能・口コミ（ITreview・BOXIL など）を検索する。こちらに無くて小さな会社（さきよみ・コエド漫画は個人）が困るものがあれば、出典つきで表と「次にやる」に足す。
 2. 値段：表の値段と比べる。変えたほうがよいと思ったら、変えずに `request_decision` でカード（案と理由）。
 3. 使いやすさ：Playwright で検証サイト（入口は coedo-kit の `links` ブランチの LINKS.md）をスマホ幅と PC 幅で開き、迷う所・読みにくい日本語・はみ出しを「次にやる」に足す。
