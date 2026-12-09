@@ -19,5 +19,5 @@
 
 ## 対策
 - [x] 直す: 鍵を作り、公開鍵を3つのリポジトリの ops/ に入れた（roumu-gimu-pack #24・skill-saiyo #21・teigaku-flow #15）。手順書のコマンドに `MSYS_NO_PATHCONV=1` を足し、置き場を、その PC にあるドライブに直した。
-- [x] 防ぐ: `routines/common-detail.md`「対応漏れを防ぐ」に「satou さんの PC で動かすコマンドを渡すとき」（ドライブを先に確かめる・`MSYS_NO_PATHCONV=1`・`&& echo OK`）を足した。
-- [x] 見つける: コマンドの最後に `&& echo OK` を付け、出なければ失敗と分かるようにした（同じ節）。
+- [x] 防ぐ: `routines/known-limits.md`「satou さんの PC で動かすコマンド」に2行（ドライブを先に確かめる・`MSYS_NO_PATHCONV=1`・`&& echo OK`）を足した。
+- [x] 見つける: コマンドの最後に `&& echo OK` を付け、出なければ失敗と分かるようにした（`routines/known-limits.md` の同じ節）。

@@ -44,3 +44,10 @@
 | ルーティンを1時間より短い間隔にできない | ルーティンの最短は1時間 | イベントで起こす（[events.md](events.md)） | 2026-10-22 |
 | CodeRabbit のレビューが付かない | 無料枠は1時間に10回、同じ PR は5コミットまで自動 | push をまとめる。もう一度は PR に `@coderabbitai review` | 2026-10-18 |
 | Gemini Code Assist のレビューが付かない | 個人向けの無料版は 2026-07-17 に終わった | CodeRabbit を使う | 2026-10-18 |
+
+## satou さんの PC で動かすコマンド
+
+| 壁（症状） | 原因 | 回り道 | 確かめた日 |
+| --- | --- | --- | --- |
+| 渡したコマンドの `/d/...` が無く、途中で止まる | 手順書の「D: など」をそのまま使った。その PC に D: が無かった | 渡す前に device_list_dir（または PC の Remote Control）で使うドライブ・フォルダがあるか確かめる。最後に `&& echo OK` を付け、できたかを satou さんが見分けられるようにする（`incidents/2026-12-09-pc-command-wrong-drive.md`） | 2026-12-09 |
+| Git Bash で `openssl req ... -subj "/CN=..."` が止まる | Git Bash（MSYS）が `/` で始まる引数を Windows のパスに書き換える | 先頭に `MSYS_NO_PATHCONV=1` を付ける（同上） | 2026-12-09 |
