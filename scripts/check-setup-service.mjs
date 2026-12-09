@@ -67,6 +67,7 @@ const server = createServer((req, res) => {
         if (!canRead) return send(403, { success: false, errors: [{ code: 9109, message: 'Unauthorized to access requested resource' }] });
         return ok(u.searchParams.get('name') === 'coedoworks.com' ? [{ id: ZONE, name: 'coedoworks.com', status: 'active' }] : []);
       }
+      if (cp === `/accounts/${ACCOUNT}/workers/subdomain`) return ok({ subdomain: 'example' });
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'GET') return ok(st.d1.filter((d) => d.name === u.searchParams.get('name')));
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'POST') { const d = { name: json().name, uuid: `d1-uuid-${seq++}` }; st.d1.push(d); return ok(d); }
       if (cp === `/accounts/${ACCOUNT}/workers/scripts/svc/secrets`) {
@@ -110,8 +111,8 @@ fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'gh ' + a.join(' ') + '\
 const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
 if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(fs.readFileSync(${JSON.stringify(wranglerFile)}, 'utf8'));
 else if (a[0] === 'api') {}
-else if (a[0] === 'secret' && a[1] === 'list') process.stdout.write(JSON.stringify(Object.keys(s).map((name) => ({ name }))));
-else if (a[0] === 'secret' && a[1] === 'set') { s[a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
+else if (a[0] === 'secret' && a[1] === 'list') { const e = a[a.indexOf('-e') + 1]; const p = e === 'production' ? '' : e + ':'; process.stdout.write(JSON.stringify(Object.keys(s).filter((k) => (p ? k.startsWith(p) : !k.includes(':'))).map((k) => ({ name: k.slice(p.length) })))); }
+else if (a[0] === 'secret' && a[1] === 'set') { const e = a[a.indexOf('-e') + 1]; s[(e === 'production' ? '' : e + ':') + a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
 else process.exit(3);`,
   npx: `
 const fs = require('fs'); const a = process.argv.slice(2);
@@ -189,6 +190,11 @@ const newHook = st.hooks.find((h) => h.url === 'https://svc.coedoworks.com/api/s
 if (!newHook || st.worker.STRIPE_WEBHOOK_SECRET !== newHook.secret) fail('Webhook を新しい宛先に作って秘密を入れ替えていない');
 if (oldHook.status !== 'disabled') fail('前の workers.dev の Webhook を止めていない');
 if (r9.out.includes('workers.dev のまま')) fail('独自ドメインにしたのに workers.dev の知らせを出した');
+// 付け替えの後片付け（incidents/2026-12-09-old-url-after-move.md）：Google の古いリダイレクト URI を消す・古いアドレス探しを出す
+for (const want of ['https://svc.coedoworks.com/api/auth/google/callback', 'https://svc.example.workers.dev/api/auth/google/callback', 'git grep -n "svc.example.workers.dev"', 'メモリ', 'パスキー']) {
+  if (!r9.out.includes(want)) fail(`付け替えの確かめに「${want}」が無い: ${r9.out}`);
+}
+if (r1.out.includes('付け替えの確かめ')) fail('独自ドメインでない回に付け替えの確かめを出した');
 const puts = st.puts; const hooksN = st.hooks.length;
 const r10 = await runIt('node', ARGS, env(PARENT));
 if (r10.code !== 0 || st.puts !== puts || st.hooks.length !== hooksN) fail(`独自ドメインの2回目に何か変えた: ${r10.out}`);
@@ -217,18 +223,34 @@ noLeak(r16.out, 'Turnstile 2回目');
 if (st.tokens.find((t) => t.name === 'svc-deploy' && !t.deleted).policies.some((x) => x.permission_groups.some((g) => g.id === 'g-ts'))) fail('Deploy 用トークンに Turnstile の権限が付いた（一時トークンだけでよい）');
 
 // --auth-key：32バイトの base64 を Worker と GitHub（控え）へ同じ値で。2回目は作り直さない
-const r17 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
-if (r17.code !== 0) fail(`--auth-key が失敗: ${r17.out}`);
+const ra17 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra17.code !== 0) fail(`--auth-key が失敗: ${ra17.out}`);
 const ak = st.worker.AUTH_ENC_KEY;
 if (!ak || Buffer.from(ak, 'base64').length !== 32) fail('AUTH_ENC_KEY が32バイトの base64 でない');
 if (JSON.parse(readFileSync(ghState, 'utf8')).AUTH_ENC_KEY !== ak) fail('AUTH_ENC_KEY の控えが GitHub に同じ値で入っていない');
-if (r17.out.includes(ak)) fail('AUTH_ENC_KEY の値が画面に出た');
-const r18 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
-if (r18.code !== 0 || st.worker.AUTH_ENC_KEY !== ak || !r18.out.includes('AUTH_ENC_KEY（Worker にもうある')) fail(`--auth-key の2回目に作り直した: ${r18.out}`);
+if (ra17.out.includes(ak)) fail('AUTH_ENC_KEY の値が画面に出た');
+const ra18 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra18.code !== 0 || st.worker.AUTH_ENC_KEY !== ak || !ra18.out.includes('AUTH_ENC_KEY（Worker にもうある')) fail(`--auth-key の2回目に作り直した: ${ra18.out}`);
 delete st.worker.AUTH_ENC_KEY;
-const r19 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
-if (r19.code !== 0 || st.worker.AUTH_ENC_KEY || !r19.out.includes('✋ AUTH_ENC_KEY')) fail(`GitHub に控えがあるのに新しく作った: ${r19.out}`);
+const ra19 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra19.code !== 0 || st.worker.AUTH_ENC_KEY || !ra19.out.includes('✋ AUTH_ENC_KEY')) fail(`GitHub に控えがあるのに新しく作った: ${ra19.out}`);
 st.worker.AUTH_ENC_KEY = ak;
+// --staging：検証専用アカウントの Deploy 用トークンを環境 staging に入れ、D1 <name>-stg を作るだけ（メール・Stripe・独自ドメインは触らない）
+const sb = { keys: st.resendKeys.length, hooks: st.hooks.length, widgets: st.widgets.length };
+const r17 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));
+if (r17.code !== 0) fail(`--staging が失敗: ${r17.out}`);
+noLeak(r17.out, '--staging');
+const sdep = st.tokens.find((t) => t.name === 'svc-staging-deploy' && !t.deleted);
+const ghs2 = JSON.parse(readFileSync(ghState, 'utf8'));
+if (!sdep || ghs2['staging:CLOUDFLARE_API_TOKEN'] !== sdep.value || ghs2['staging:CLOUDFLARE_ACCOUNT_ID'] !== ACCOUNT) fail('検証の Deploy 用トークンが環境 staging に入っていない');
+if (JSON.stringify(sdep.policies.map((x) => x.permission_groups.map((g) => g.id))) !== '[["g-ws","g-d1"]]') fail(`検証の Deploy 用トークンに Deploy の2つ以外の権限が付いた: ${JSON.stringify(sdep.policies)}`);
+if (!st.d1.some((d) => d.name === 'svc-stg')) fail('検証の D1 svc-stg を作っていない');
+if (st.resendKeys.length !== sb.keys || st.hooks.length !== sb.hooks || st.widgets.length !== sb.widgets) fail('検証で Resend・Stripe・Turnstile を触った');
+if (!r17.out.includes('env.staging の database_id')) fail('検証の D1 の ID の入れ場所を知らせていない');
+const r18 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));
+if (r18.code !== 0 || st.tokens.filter((t) => t.name === 'svc-staging-deploy' && !t.deleted).length !== 1 || st.d1.filter((d) => d.name === 'svc-stg').length !== 1) fail(`--staging の2回目に二重に作った: ${r18.out}`);
+const r19 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging', '--plan', 'flat:x:1'], env(PARENT));
+if (r19.code === 0) fail('--staging に --plan を受けた');
 
 // d1_databases の無い Worker には D1 を作らない
 const d1n = st.d1.length;

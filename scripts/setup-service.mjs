@@ -4,7 +4,9 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
-//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--auth-key]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--staging] [--auth-key]
+// --staging：検証サイト（coedo-kit docs/design/0002-staging-sites.md）。親の鍵は検証専用アカウントのもの。GitHub の環境 staging に Deploy 用トークンを入れ、
+//   D1 <database_name>-stg を作るだけ（Worker は <name>-staging。メール・Stripe・Turnstile・独自ドメイン・Google は検証では使わない：ADR-0007）。
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
 //
 // 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
@@ -69,6 +71,7 @@ function parseArgs(argv) {
     else if (x === '--config') a.config = rest.shift();
     else if (x === '--domain') a.domain = rest.shift();
     else if (x === '--rotate-deploy-token') a.rotate = true;
+    else if (x === '--staging') a.staging = true;
     else if (x === '--turnstile') a.turnstile = (rest.shift() || '').split(',').filter(Boolean);
     else if (x.startsWith('-')) die(`知らない指定: ${x}`);
     else if (!a.name) a.name = x;
@@ -84,6 +87,8 @@ function parseArgs(argv) {
     return { key: m[1], product: m[2], yen: Number(m[3]) };
   });
   if (a.domain !== undefined && !/^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/.test(a.domain)) die(`--domain はサブドメインまで書く（例 hyoka.coedoworks.com）: ${a.domain}`);
+  if (a.staging && (a.plans.length || a.domain || a.turnstile?.length || a.adminToken)) die('--staging では --plan・--domain・--turnstile・--admin-token を使わない（検証ではメール・決済・独自ドメインを使わない）');
+  a.ghEnv = a.staging ? 'staging' : 'production';
   for (const d of a.turnstile || []) if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) die(`--turnstile はドメインを , で区切る（例 coedoworks.com）: ${d}`);
   for (const [k, v] of Object.entries(process.env)) if (/KEY|TOKEN|MAKER/.test(k) && v && argv.includes(v)) die(`${k} の値を引数に書かない（履歴に残る）`);
   return a;
@@ -96,15 +101,15 @@ function run(cmd, args, { input, env, shell = false } = {}) {
   return { ok: r.status === 0, out: r.stdout || '', err: (r.stderr || '') + (r.error ? String(r.error) : '') };
 }
 const gh = (args, input) => run('gh', args, { input });
-function ghSecretNames(repo) {
-  const r = gh(['secret', 'list', '-R', repo, '-e', 'production', '--json', 'name']);
+function ghSecretNames(repo, envName) {
+  const r = gh(['secret', 'list', '-R', repo, '-e', envName, '--json', 'name']);
   if (!r.ok) die(`GitHub の秘密の一覧が読めない（gh auth login・権限 Environments）: ${r.err.trim()}`);
   return new Set(JSON.parse(r.out || '[]').map((s) => s.name));
 }
-function ghSecretSet(repo, name, value) {
-  const r = gh(['secret', 'set', name, '-R', repo, '-e', 'production'], value);
+function ghSecretSet(repo, name, value, envName) {
+  const r = gh(['secret', 'set', name, '-R', repo, '-e', envName], value);
   if (!r.ok) die(`GitHub の秘密 ${name} を入れられない: ${r.err.trim()}`);
-  report.done.push(`GitHub ${repo} の環境 production に ${name}`);
+  report.done.push(`GitHub ${repo} の環境 ${envName} に ${name}`);
 }
 function workerSecretPut(cfToken, account, worker, name, value) {
   const r = run(WRANGLER[0], [...WRANGLER.slice(1), 'secret', 'put', name, '--name', worker], { input: value, shell: process.platform === 'win32', env: { CLOUDFLARE_API_TOKEN: cfToken, CLOUDFLARE_ACCOUNT_ID: account } });
@@ -135,6 +140,20 @@ async function stripe(path, opt = {}) {
   return r.json;
 }
 
+// 独自ドメインへ付け替えたあと、外のサービスに残る古いアドレス（shared-workflows routines/onboarding.md 手順6-4）。
+// API で直せないものだけ。Stripe の Webhook はこのスクリプトが移す。
+function moveChecklist(oldHost, newHost, a = { googlePath: '/api/auth/google/callback' }) {
+  return [
+    `付け替えの確かめ（古い ${oldHost} → ${newHost}）。外に登録したアドレスを1つずつ直す：`,
+    `  Google OAuth：承認済みのリダイレクト URI に https://${newHost}${a.googlePath} を足し、https://${oldHost}${a.googlePath} を消す（Google Cloud の「クライアント」）`,
+    `  Stripe：Webhook は移した（↑）。ダッシュボードのカスタマーポータル・ブランドのリンクに古いアドレスがあれば直す`,
+    `  メールのリンク・Checkout の戻り先は APP_URL から作る。コードや public/ に https://${oldHost} を直書きしていないか（test/domain.test.js）`,
+    `  パスキーは登録したドメインでしか使えない。古いアドレスで登録した人には作り直してもらう`,
+    `  そのほか：Search Console・死活監視（UptimeRobot など）・AI 用の MCP の接続先・会社のサイト（coedoworks-site の tools/services.mjs）`,
+    `古いアドレス探し：各リポジトリで git grep -n "${oldHost}"、プロジェクトのメモリを「workers.dev」で探し、新しいアドレスに直す（記録の過去の行は「→ 移した」と足す）`,
+  ];
+}
+
 // ---- 手順 ----
 async function main() {
   const a = parseArgs(process.argv.slice(2));
@@ -147,11 +166,13 @@ async function main() {
   const wj = gh(['api', `repos/${a.repo}/contents/${a.config}`, '-H', 'Accept: application/vnd.github.raw']);
   if (!wj.ok) die(`${a.repo} の ${a.config} が読めない（リポジトリが先。shared-workflows の scripts/create-repo.sh）: ${wj.err.trim()}`);
   const pick = (re) => (re.exec(wj.out) || [])[1];
-  const worker = pick(/"name"\s*:\s*"([^"]+)"/) || a.name;
-  const dbName = pick(/"database_name"\s*:\s*"([^"]+)"/) || a.name;
-  const dbIdNow = pick(/"database_id"\s*:\s*"([^"]+)"/) || '';
-  const appUrl = (a.appUrl || pick(/"APP_URL"\s*:\s*"([^"]+)"/) || '').replace(/\/$/, '');
-  const domain = a.domain || pick(/"pattern"\s*:\s*"([^"/*]+)"\s*,\s*"custom_domain"\s*:\s*true/) || '';
+  // 検証（--staging）は wrangler の環境 staging：Worker は <name>-staging、D1 は <database_name>-stg（各サービスの test/staging.test.js がこの名前を見る）
+  const sfx = (v, x) => (a.staging ? `${v}${x}` : v);
+  const worker = sfx(pick(/"name"\s*:\s*"([^"]+)"/) || a.name, '-staging');
+  const dbName = sfx(pick(/"database_name"\s*:\s*"([^"]+)"/) || a.name, '-stg');
+  const dbIdNow = a.staging ? (pick(new RegExp(`"database_name"\\s*:\\s*"${dbName}"\\s*,\\s*"database_id"\\s*:\\s*"([^"]+)"`)) || '') : (pick(/"database_id"\s*:\s*"([^"]+)"/) || '');
+  const appUrl = a.staging ? '' : (a.appUrl || pick(/"APP_URL"\s*:\s*"([^"]+)"/) || '').replace(/\/$/, '');
+  const domain = a.staging ? '' : (a.domain || pick(/"pattern"\s*:\s*"([^"/*]+)"\s*,\s*"custom_domain"\s*:\s*true/) || '');
   const zoneName = domain.split('.').slice(-2).join('.');
   if (/\.workers\.dev$/.test(new URL(appUrl || 'https://x.invalid').hostname) && a.plans.length) {
     report.manual.push('APP_URL が workers.dev のまま。有料サービスは coedoworks.com のサブドメインで出す（shared-workflows の docs/decisions/0003）。wrangler.jsonc に routes の custom_domain と APP_URL を入れる PR のあと、もう一度動かす');
@@ -159,9 +180,10 @@ async function main() {
   log(`▶ ${a.repo}（Worker ${worker}${appUrl ? `・${appUrl}` : ''}）`);
 
   // 1. GitHub の環境
-  const env = gh(['api', '-X', 'PUT', `repos/${a.repo}/environments/production`, '--silent']);
-  if (!env.ok) die(`GitHub の環境 production を作れない（権限 Administration）: ${env.err.trim()}`);
-  const ghHas = ghSecretNames(a.repo);
+  const env = gh(['api', '-X', 'PUT', `repos/${a.repo}/environments/${a.ghEnv}`, '--silent']);
+  if (!env.ok) die(`GitHub の環境 ${a.ghEnv} を作れない（権限 Administration）: ${env.err.trim()}`);
+  const ghHas = ghSecretNames(a.repo, a.ghEnv);
+  const tokenName = a.staging ? `${a.name}-staging-deploy` : `${a.name}-deploy`;
 
   // 2. 一時トークン
   const groups = await cf(`/accounts/${account}/tokens/permission_groups`, maker);
@@ -198,7 +220,7 @@ async function main() {
       report.info.push(`独自ドメイン ${domain}（ゾーン ${zoneName}）。Deploy で wrangler が付ける`);
     }
     const zoneIds = (ps) => (ps || []).flatMap((x) => Object.keys(x.resources || {})).filter((k) => k.startsWith('com.cloudflare.api.account.zone.')).sort().join(',');
-    const ours = (await cf(`/accounts/${account}/tokens?per_page=50`, maker)).find((x) => x.name === `${a.name}-deploy`);
+    const ours = (await cf(`/accounts/${account}/tokens?per_page=50`, maker)).find((x) => x.name === tokenName);
     if (ghHas.has('CLOUDFLARE_API_TOKEN') && !a.rotate) {
       if (ours && zoneIds(ours.policies) !== zoneIds(deployPolicies)) {
         await cf(`/accounts/${account}/tokens/${ours.id}`, maker, { method: 'PUT', body: { name: ours.name, status: ours.status || 'active', policies: deployPolicies } });
@@ -206,8 +228,8 @@ async function main() {
       } else report.skipped.push('CLOUDFLARE_API_TOKEN（GitHub にもうある）');
       if (!ours && domain) report.info.push('CLOUDFLARE_API_TOKEN は手で作ったトークン。独自ドメインで Deploy が権限で落ちたら --rotate-deploy-token で作り直す');
     } else {
-      const dep = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: `${a.name}-deploy`, policies: deployPolicies } });
-      ghSecretSet(a.repo, 'CLOUDFLARE_API_TOKEN', hide(dep.value));
+      const dep = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: tokenName, policies: deployPolicies } });
+      ghSecretSet(a.repo, 'CLOUDFLARE_API_TOKEN', hide(dep.value), a.ghEnv);
       if (ours) {
         const d = await http(CF, `/accounts/${account}/tokens/${ours.id}`, { method: 'DELETE', token: maker });
         (d.json.success ? report.done : report.manual).push(`前の Deploy 用トークン ${ours.name} を${d.json.success ? '消した' : `消せなかった（画面で消す）: ${cfErr(d)}`}`);
@@ -215,7 +237,7 @@ async function main() {
       if (a.rotate && !ours) report.info.push('手で作った前のトークンは Cloudflare の画面（API トークン）で消す');
     }
     if (ghHas.has('CLOUDFLARE_ACCOUNT_ID')) report.skipped.push('CLOUDFLARE_ACCOUNT_ID（GitHub にもうある）');
-    else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account);
+    else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account, a.ghEnv);
 
     // 4. D1
     // wrangler.jsonc に d1_databases が無い Worker（静的ページだけ）には作らない（2026-12-09 zairyu-kigen で作りかけた）
@@ -224,8 +246,9 @@ async function main() {
       const found = (await cf(`/accounts/${account}/d1/database?name=${encodeURIComponent(dbName)}`, t)).find((d) => d.name === dbName);
       const db = found || await cf(`/accounts/${account}/d1/database`, t, { method: 'POST', body: { name: dbName } });
       (found ? report.skipped : report.done).push(`D1 ${dbName}${found ? '（もうある）' : ''}`);
-      if (db.uuid !== dbIdNow) report.info.push(`wrangler.jsonc の database_id を ${db.uuid} に（AI が PR で）`);
+      if (db.uuid !== dbIdNow) report.info.push(`wrangler.jsonc の${a.staging ? ' env.staging の' : ''} database_id を ${db.uuid} に（AI が PR で）`);
     }
+    if (a.staging) { report.info.push(`検証の Worker は ${worker}（Actions「Staging」が出す。AUTH_ENC_KEY も Staging が作る）`); return; }
 
     // Worker にある秘密の名前（Worker がまだ無ければ空）
     const ws = await http(CF, `/accounts/${account}/workers/scripts/${worker}/secrets`, { token: t });
@@ -315,18 +338,25 @@ async function main() {
       } else {
         const key = hide(randomBytes(32).toString('base64'));
         workerSecretPut(t, account, worker, 'AUTH_ENC_KEY', key);
-        ghSecretSet(a.repo, 'AUTH_ENC_KEY', key);
+        ghSecretSet(a.repo, 'AUTH_ENC_KEY', key, a.ghEnv);
       }
     }
 
     // 7. 合言葉
     if (a.adminToken) {
       if (ghHas.has('ADMIN_TOKEN')) report.skipped.push('ADMIN_TOKEN（GitHub にもうある）');
-      else ghSecretSet(a.repo, 'ADMIN_TOKEN', hide(randomBytes(36).toString('base64url').slice(0, 48)));
+      else ghSecretSet(a.repo, 'ADMIN_TOKEN', hide(randomBytes(36).toString('base64url').slice(0, 48)), a.ghEnv);
     }
 
     // 8. Google
     if (appUrl) report.manual.push(`Google ログインを使うなら：OAuth クライアントは API で作れない。Google Cloud の「クライアント」で、承認済みのリダイレクト URI に ${appUrl}${a.googlePath} を足す`);
+
+    // 9. 付け替えの後片付け：外に登録した古いアドレスと、メモリ・docs に残る古いアドレス（incidents/2026-12-09-old-url-after-move.md）
+    if (domain) {
+      const sub = await http(CF, `/accounts/${account}/workers/subdomain`, { token: t });
+      const oldHost = `${worker}.${sub.json.success && sub.json.result?.subdomain ? sub.json.result.subdomain : '<アカウント>'}.workers.dev`;
+      for (const s of moveChecklist(oldHost, domain, a)) report.manual.push(s);
+    }
   } finally {
     const del = await http(CF, `/accounts/${account}/tokens/${tmp.id}`, { method: 'DELETE', token: maker });
     if (!del.json.success) report.manual.push(`一時トークン setup-${a.name}-tmp を消せなかった（1時間で切れる）: ${cfErr(del)}`);

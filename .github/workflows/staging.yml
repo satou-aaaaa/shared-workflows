@@ -1,0 +1,113 @@
+name: Staging (共通部品)
+
+# 検証サイト（人が触って試す環境）へ出す：テスト → （消すとき）検証の DB を空にする → DB の形を進める → wrangler の環境 staging で出す → 生きているか。
+# 置き場所は検証専用の無料 Cloudflare アカウント（coedo-kit の docs/design/0002-staging-sites.md・ADR-0006）。本番（環境 production）には触れない。
+# 鍵は呼ぶ側のリポジトリの環境 staging の秘密 CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID（coedo-kit の Actions「Setup service」を staging で起こすと入る）。
+# 鍵が無いあいだは何もしない。呼び出しのひな形は template/staging-workflow.yml。
+# 出典：https://developers.cloudflare.com/workers/wrangler/environments/ ・ https://developers.cloudflare.com/d1/wrangler-commands/
+on:
+  workflow_call:
+    inputs:
+      database:
+        description: 検証の D1 の名前（wrangler.jsonc の env.staging の database_name。<本番の名前>-stg）
+        required: true
+        type: string
+      reset:
+        description: 検証の DB の表を全部消してから作り直す（毎週と、手で頼んだとき）
+        type: boolean
+        default: false
+      config:
+        description: wrangler.jsonc の場所
+        type: string
+        default: wrangler.jsonc
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+    concurrency:
+      group: staging-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DB_NAME: ${{ inputs.database }}
+      CONFIG: ${{ inputs.config }}
+    steps:
+      - name: 鍵があるか
+        id: keys
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::検証の鍵がまだ無いので出さない（coedo-kit の Actions「Setup service」を staging で起こす）"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          case "$DB_NAME" in *-stg) ;; *) echo "::error::検証の D1 の名前は -stg で終える（本番の DB を指さないため）: $DB_NAME"; exit 1 ;; esac
+      - if: steps.keys.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.keys.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - if: steps.keys.outputs.ready == 'true'
+        name: 設定が検証の形か
+        run: |
+          # env.staging が無い・検証の DB を指していないときは止める（本番の DB に触れないため）
+          grep -q '"staging"' "$CONFIG" || { echo "::error::$CONFIG に env.staging が無い"; exit 1; }
+          grep -Eq "\"database_name\"[[:space:]]*:[[:space:]]*\"$DB_NAME\"" "$CONFIG" || { echo "::error::$CONFIG の env.staging に database_name $DB_NAME が無い"; exit 1; }
+      - if: steps.keys.outputs.ready == 'true'
+        run: npm test
+      - if: steps.keys.outputs.ready == 'true' && inputs.reset
+        name: 検証の DB を空にする
+        run: |
+          set -euo pipefail
+          # 表を作った順の逆に DROP する（足すだけの表のトリガーも一緒に消える）。d1_migrations も消し、次の段で全部作り直す
+          npx -y wrangler@4.171.0 d1 execute "$DB_NAME" --env staging --remote --config "$CONFIG" --json \
+            --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY rowid DESC" > tables.json
+          # shellcheck disable=SC2016  # ${x} は node の中のテンプレート文字列
+          sql=$(node -e 'const r=JSON.parse(require("fs").readFileSync("tables.json","utf8"));const n=(r[0]?.results||[]).map(x=>x.name).filter(x=>/^[A-Za-z0-9_]+$/.test(x));process.stdout.write(n.length?"PRAGMA defer_foreign_keys = on; "+n.map(x=>`DROP TABLE IF EXISTS "${x}";`).join(" "):"")')
+          if [ -n "$sql" ]; then npx -y wrangler@4.171.0 d1 execute "$DB_NAME" --env staging --remote --config "$CONFIG" --command "$sql"; fi
+          echo "検証の DB を空にした" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.keys.outputs.ready == 'true'
+        name: DB の形を進める
+        run: npx -y wrangler@4.171.0 d1 migrations apply "$DB_NAME" --env staging --remote --config "$CONFIG"
+      - if: steps.keys.outputs.ready == 'true'
+        name: 出す
+        id: deploy
+        run: |
+          set -o pipefail
+          # 初回は workers.dev の有効化が code 10007 で落ちることがある（本番の Deploy と同じ）。同じ中身なので1回だけやり直す
+          npx -y wrangler@4.171.0 deploy --env staging --config "$CONFIG" 2>&1 | tee deploy.log || { sleep 30; npx -y wrangler@4.171.0 deploy --env staging --config "$CONFIG" 2>&1 | tee deploy.log; }
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - if: steps.keys.outputs.ready == 'true'
+        name: ログインの2要素の鍵（AUTH_ENC_KEY）が無ければ作る
+        run: |
+          set -euo pipefail
+          # 検証だけの使い捨ての値。CI がその場で作り、画面にもファイルにも残さない
+          if ! npx -y wrangler@4.171.0 secret list --env staging --config "$CONFIG" --format json | grep -q '"AUTH_ENC_KEY"'; then
+            openssl rand -base64 32 | npx -y wrangler@4.171.0 secret put AUTH_ENC_KEY --env staging --config "$CONFIG" > /dev/null
+            echo "AUTH_ENC_KEY を作った" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.keys.outputs.ready == 'true'
+        name: 出したあと生きているか
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          if [ -z "$URL" ]; then echo "::error::出したあとの workers.dev の URL が読めない（env.staging の workers_dev: true を見る）"; exit 1; fi
+          for _ in $(seq 1 18); do
+            if curl -fsS --max-time 10 "$URL/api/health"; then
+              { echo "### 検証サイト"; echo; echo "$URL"; echo; echo "メールは送られず、支払いはお試しの扱い（ADR-0007）。"; } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$URL/api/health が答えない"; exit 1
