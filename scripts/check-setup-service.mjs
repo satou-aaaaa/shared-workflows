@@ -86,7 +86,7 @@ const fake = {
 const fs = require('fs'); const a = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'gh ' + a.join(' ') + '\\n');
 const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
-if (a[0] === 'api' && a[1].endsWith('/contents/wrangler.jsonc')) process.stdout.write(${JSON.stringify(wranglerJsonc)});
+if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(${JSON.stringify(wranglerJsonc)});
 else if (a[0] === 'api') {}
 else if (a[0] === 'secret' && a[1] === 'list') process.stdout.write(JSON.stringify(Object.keys(s).map((name) => ({ name }))));
 else if (a[0] === 'secret' && a[1] === 'set') { s[a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
@@ -150,6 +150,12 @@ noLeak(r2.out, '2回目');
 if (st.tokens.length !== before.tokens + 1 || st.d1.length !== before.d1 || st.resendKeys.length !== before.keys || st.prices.length !== before.prices || st.hooks.length !== before.hooks) fail('2回目に二重に作った');
 if (st.tokens.some((t) => t.name.endsWith('-tmp') && !t.deleted)) fail('2回目の一時トークンを消していない');
 if (!r2.out.includes('↷')) fail('2回目に「もうある」を出していない');
+
+// --config：リポジトリの中の別の wrangler.jsonc を読む・外を指す道は断る
+const r7 = await runIt('node', [...ARGS, '--config', 'services/x/wrangler.jsonc'], env(PARENT));
+if (r7.code !== 0 || !readFileSync(join(dir, 'args'), 'utf8').includes('contents/services/x/wrangler.jsonc')) fail(`--config の場所を読んでいない: ${r7.out}`);
+const r8 = await runIt('node', [...ARGS, '--config', '../x/wrangler.jsonc'], env(PARENT));
+if (r8.code === 0) fail('--config の .. を断らなかった');
 
 // 親の鍵が無ければ何もしない・値を引数に書いたら断る
 const r3 = await runIt('node', ARGS, env({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT }));
