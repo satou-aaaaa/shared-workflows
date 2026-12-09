@@ -150,6 +150,17 @@ async function main() {
   } });
   const t = hide(tmp.value);
   try {
+    // 作ったばかりのトークンは、すぐには通らないことがある（2026-12-09 定額評価で D1 の一覧が 10000 Authentication error）。
+    // 通るまで待つ（GET /accounts/{id}/tokens/verify。最大およそ60秒）
+    for (let i = 0; ; i++) {
+      const v = await http(CF, `/accounts/${account}/tokens/verify`, { token: t });
+      if (v.json.success && v.json.result?.status === 'active') {
+        const probe = await http(CF, `/accounts/${account}/d1/database?per_page=1`, { token: t });
+        if (probe.json.success) break;
+      }
+      if (i >= 20) die('一時トークンが60秒たっても通らない（Cloudflare の反映待ち）。しばらくしてもう一度動かす');
+      await new Promise((r) => setTimeout(r, Number(process.env.CF_PROPAGATION_WAIT_MS ?? 3000)));
+    }
     // 3. Deploy 用トークン
     if (ghHas.has('CLOUDFLARE_API_TOKEN')) report.skipped.push('CLOUDFLARE_API_TOKEN（GitHub にもうある）');
     else {
