@@ -98,7 +98,7 @@ jobs:
           now=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).result?.subdomain||"")}catch{}})')
           if [ -z "$now" ]; then
             res=$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "{\"subdomain\":\"$SUBDOMAIN\"}" "$api")
-            echo "$res" | grep -q '"success":true' || { echo "::error::workers.dev の名前 $SUBDOMAIN を作れない: $(echo "$res" | head -c 300)"; exit 1; }
+            echo "$res" | grep -Eq '"success": *true' || { echo "::error::workers.dev の名前 $SUBDOMAIN を作れない: $(echo "$res" | tr -d "\n" | head -c 400)"; exit 1; }
             echo "workers.dev の名前 $SUBDOMAIN を作った" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "workers.dev の名前は $now"
