@@ -34,7 +34,7 @@ export const KINDS = {
   design: {
     dir: 'docs/design',
     template: join(T, 'design', 'TEMPLATE.md'),
-    headings: ['概要', '背景と課題', '目標', '目標にしないこと', '使う人と場面', '設計', '検討したほかの案', '横断の心配ごと', 'テストと確かめ方', '公開と戻し方', '危ないことと未決のこと', '決めたことの記録', '出典', '変更の記録'],
+    headings: ['概要', '背景と課題', '目標', '目標にしないこと', '使う人と場面', '用語', '境界', '受け入れ条件', '設計', '検討したほかの案', '横断の心配ごと', 'テストと確かめ方', '公開と戻し方', '危ないことと未決のこと', '決めたことの記録', '出典', '変更の記録'],
     status: ['下書き', 'レビュー中', '承認', '実装中', '完了', '取り下げ'],
     early: ['下書き'],
     done: ['完了'],
@@ -58,6 +58,9 @@ export const RETIRED = ['廃止', '置き換え'];
 // あとから足した形（要約・見直しの記録・reversibility など）は求めない。新しく足す・採用する ADR は pr の検査が新しい形を求める
 // （incidents/2026-12-09-adr-format-locks-old-adrs.md の続き）
 export const NEW_ONLY_HEADINGS = ['要約', '見直しの記録'];
+// デザインドックの用語・境界・受け入れ条件は、ひな形の版2（front matter の template: 2。2026-12-09 に TDD・BDD・DDD を入れた）から。
+// template: の無い前のドックは知らせだけ
+export const DESIGN_V2_HEADINGS = ['用語', '境界', '受け入れ条件'];
 export const isLegacyAdr = (fm, status) => FROZEN.includes(status) && !RETIRED.includes(status) && !Object.hasOwn(fm || {}, 'reversibility');
 const REVERSIBILITY = ['戻しやすい', '戻しにくい'];
 const CONFIDENCE = ['高', '中', '低'];
@@ -197,7 +200,9 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
   const retired = kind === 'adr' && RETIRED.includes(status);
   const legacy = kind === 'adr' && isLegacyAdr(fm, status);
   if (legacy) notices.push(`${where}: 古い形（reversibility などが無い）の ADR。変えるときは新しい形の ADR で置き換える`);
-  for (const h of retired ? [] : k.headings.filter((h) => !legacy || !NEW_ONLY_HEADINGS.includes(h))) {
+  const oldDesign = kind === 'design' && !(Number(fm.template) >= 2);
+  if (oldDesign && DESIGN_V2_HEADINGS.some((h) => !hs.includes(h))) notices.push(`${where}: 前のひな形のドック。「用語」「境界」「受け入れ条件」を足して template: 2 にすると、テストとのつながりを Design doc が見られる`);
+  for (const h of retired ? [] : k.headings.filter((h) => (!legacy || !NEW_ONLY_HEADINGS.includes(h)) && (!oldDesign || hs.includes(h) || !DESIGN_V2_HEADINGS.includes(h)))) {
     const i = hs.indexOf(h);
     if (i < 0) errors.push(`${where}: 見出し「## ${h}」が無い（当てはまらなければ見出しは残して「なし（理由）」と書く）`);
     else if (i < last) errors.push(`${where}: 見出し「## ${h}」の順がひな形とちがう`);
@@ -208,7 +213,17 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
     if (left) errors.push(`${where}: 状態が「${status}」なのに「書く:」の注が ${left} 個残っている（書いて消す）`);
     if (subsections(section(text, k.options)).length < 2) errors.push(`${where}: 「${k.options}」に ### の案が2つ以上ない（選んだ案とほかの案）`);
     if (!/https?:\/\//.test(section(text, '出典'))) errors.push(`${where}: 「出典」に URL が無い`);
-    if (/<[^>\n]*(?:YYYY|システム・機能の名前|書いた人|選んだ案|ほかの案|案1|案2|戻しやすい か|高 か|守らせるテスト)[^>\n]*>/.test(text)) errors.push(`${where}: ひな形の <…> が残っている`);
+    if (/<[^>\n]*(?:YYYY|システム・機能の名前|書いた人|選んだ案|ほかの案|案1|案2|戻しやすい か|高 か|守らせるテスト)[^>\n]*>/.test(text) || ['<言葉>', '<意味（1行）>', '<`codeName`>', 'AC-<名前>', '<はじめの状態>', '<すること>', '<そうなる>'].some((w) => text.replace(/<!--[\s\S]*?-->/g, '').includes(w))) errors.push(`${where}: ひな形の <…> が残っている`);
+  }
+  if (kind === 'design' && !k.early.includes(status) && k.status.includes(status)) {
+    const rows = !hs.includes('用語') ? ['（古いドック）'] : section(text, '用語').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l)).slice(1);
+    if (!rows.length) errors.push(`${where}: 「用語」の表に言葉が1つも無い`);
+    const acs = subsections(section(text, '受け入れ条件'));
+    if (hs.includes('受け入れ条件') && !acs.length || acs.some((a) => !/^AC-[A-Za-z0-9-]+/.test(a))) errors.push(`${where}: 「受け入れ条件」は「### AC-<名前>-<番号>：<題>」の見出しで書く`);
+    for (const a of acs) {
+      const id = a.split(/[：:\s]/)[0];
+      if (!['前提', 'もし', 'ならば'].every((w) => new RegExp(`^- ${w}`, 'm').test(a))) errors.push(`${where}: ${id} に「- 前提」「- もし」「- ならば」の3行が無い`);
+    }
   }
   if (kind === 'adr') errors.push(...checkAdr(root, where, text, fm, status, all));
   if (k.done.includes(status) && DATE.test(fm.review_by || '') && fm.review_by < now) notices.push(`${where}: 見直す日 ${fm.review_by} を過ぎた（当たった・外れたを「${kind === 'adr' ? '見直しの記録' : '変更の記録'}」に書き、次の見直す日を入れる）`);
@@ -378,7 +393,7 @@ function selfTest() {
     writeFileSync(p, text.replace('status: 下書き', 'status: 承認'));
     ok(check(root).errors.some((e) => e.includes('書く:')), '承認で注が残っていたら落ちる');
     text = text.replace('status: 下書き', 'status: 完了').replace(/<!-- 書く:[\s\S]*?-->/g, '本文')
-      .replace(/<[^>\n]*(?:YYYY|書いた人|選んだ案|ほかの案)[^>\n]*>/g, 'x').replace('review_by: x', 'review_by: 2000-01-01')
+      .replace(/<[^>\n]*(?:YYYY|書いた人|選んだ案|ほかの案|言葉|意味（|codeName|名前>|題>|はじめの状態|すること|そうなる)[^>\n]*>/g, 'x').replace('review_by: x', 'review_by: 2000-01-01').replace('### AC-x-1', '### AC-T-1')
       .replace('## 出典\n', '## 出典\n\n- https://www.industrialempathy.com/posts/design-docs-at-google/\n');
     writeFileSync(p, text);
     let r = check(root);
@@ -388,6 +403,16 @@ function selfTest() {
     ok(check(root).errors.some((e) => e.includes('目標にしないこと')), '見出しが抜けたら落ちる');
     writeFileSync(p, text.replace(/### 案B：x\n/, ''));
     ok(check(root).errors.some((e) => e.includes('2つ以上')), 'ほかの案が無ければ落ちる');
+    writeFileSync(p, text.replace('- もし x\n', ''));
+    ok(check(root).errors.some((e) => e.includes('「- もし」')), '受け入れ条件の「もし」が無ければ落ちる');
+    writeFileSync(p, text.replace(/\| x \| x \| x \|\n/, ''));
+    ok(check(root).errors.some((e) => e.includes('用語')), '用語表が空なら落ちる');
+    const oldDoc = text.replace(/^template: .*\n/m, '').replace(/## 用語[\s\S]*?(?=## 設計)/, '');
+    writeFileSync(p, oldDoc);
+    r = check(root);
+    ok(r.errors.length === 0 && r.notices.some((n) => n.includes('受け入れ条件')), `前に作ったドックは新しい見出しが無くても知らせだけ: ${r.errors.join(' / ')}`);
+    writeFileSync(p, text.replace('## 用語\n', ''));
+    ok(check(root).errors.some((e) => e.includes('「## 用語」')), '新しいドックで用語の見出しが無ければ落ちる');
     writeFileSync(p, text);
     // ADR：作る・一覧
     const a1 = create(root, 'adr', 'use-d1', 'DB は D1 を使う');

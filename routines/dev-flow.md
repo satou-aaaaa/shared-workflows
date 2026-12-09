@@ -34,7 +34,7 @@
 ### C. デザインドックを書く
 
 4. `node <sw>/scripts/design-doc.mjs new <repo> <英小文字-ハイフンの名前> "<題>"` を実行する。`docs/design/NNNN-<名前>.md` ができる。
-5. この順に埋める：概要 → 目標・目標にしないこと → 使う人と場面 → 検討したほかの案（2つ以上。「作らない」「既製品を使う」も案にする）→ 設計 → 横断の心配ごと → テスト → 公開と戻し方 → 危ないこと → 出典。
+5. この順に埋める：概要 → 目標・目標にしないこと → 使う人と場面 → 用語・境界・受け入れ条件（H の手順）→ 検討したほかの案（2つ以上。「作らない」「既製品を使う」も案にする）→ 設計 → 横断の心配ごと → テスト → 公開と戻し方 → 危ないこと → 出典。
 6. 当てはまらない節は見出しを残して「なし（理由）」と1行書く。
 7. 長さは新しいシステムで3〜10ページ、小さな機能で1〜3ページ。超えたら、小さな問題ごとに別のドックに分ける。
 8. 大事な決めごと（DB・ログインの方式・お金の取り方・持たない個人情報など）は ADR にする（G の手順）。ドックの「決めたことの記録」にリンクを書く。
@@ -51,7 +51,7 @@
 ### E. 作る
 
 15. `status:` を「実装中」にする。
-16. 小さな PR に分けて作る（1つの PR で1つの目標）。不具合の直しには、直す前は落ちるテストを付ける。
+16. 小さな PR に分けて作る（1つの PR で1つの目標）。テストを先に書く（H の手順）。不具合の直しには、直す前は落ちるテストを付ける。
 17. 作りがドックとちがってきたら、同じ PR でドックを直し、「変更の記録」に1行足す。決めごとを変えるなら、古い ADR は書き換えず、新しい ADR で置き換える（G の手順 30）。
 18. AGENTS.md に、そのリポジトリの決まり（テストのコマンド・してはいけないこと）を足す。
 
@@ -79,6 +79,18 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 33. `review_by` を過ぎると check が知らせる（PR の Actions の知らせ。失敗にはしない）。そのときは今も正しいかを見て「見直しの記録」に1行足し、次の `review_by` を入れる。正しくなくなっていたら手順 31。
 34. 既にあるリポジトリに入れるときは、今の大事な決めごと（AGENTS.md の太字の決まりなど）を ADR にさかのぼって書く。呼び出しは最初 `mode: warn`（知らせだけ）にし、ADR が3つ以上そろったら外す（既定の fail）。
 
+### H. テストから作る（TDD・BDD・DDD）
+
+35. 用語：ドックの「用語」の表に、その仕事の言葉・意味・コードでの名前を書く。コード・画面・テストは同じ言葉を使う。言葉が文脈で変わる所（例 申請の「承認」と会社の「承認」）は「境界」に分けて書く。
+36. 受け入れ条件：`### AC-<名前>-<番号>：<題>` の下に `- 前提` `- もし` `- ならば` を1行ずつ（動きで書く。画面の部品の名前は書かない）。
+37. テストを先に：作る前に、受け入れ条件と思いつく場合を「テストの一覧」にする → 1つだけテストにする → 落ちるのを見る → 通す → 整える（通すのと整えるを同じ手でしない）→ 一覧が空になるまで繰り返す。テストの名前に AC の番号を入れる（例 `test("AC-KIGEN-1 在留期限の3か月前から知らせる", …)`）。
+38. ドメインの層：決まり・計算（期限・料金・承認の順番など）は、外（fetch・DB・画面・env・localStorage）を使わない純粋なファイルに置き、`docs/design/quality.json` の `domain` に書く。外とのつなぎは別のファイル。
+39. PR の Design doc が `scripts/dev-quality.mjs` で見る：コードを変えてテストを変えていない（本文の「テスト不要: <理由>」で通す）／「実装中」「完了」のドックの AC の番号がテストに無い／カバレッジが `coverage.lines` より低い／ドメインが外を使う／ドメインの export が用語表に無い（例外は `glossary_ignore`）。
+40. 最初は知らせだけ（呼び出しの `quality_mode` は既定 warn）。慣れた検査から quality.json の `strict` に名前（test-change・ac-trace・coverage・domain・glossary）を足して止める形にする。全部そろったら `quality_mode: fail`。
+41. 前のひな形（`template:` の行が無い）のドックは、用語・境界・受け入れ条件が無くても知らせだけ。次に直すときに3つの節を足し、`template: 2` にする。
+
+`quality.json` の例：`{"domain":["public/rules.js"],"coverage":{"lines":90,"branches":80,"include":["public/rules.js"]},"strict":["domain"]}`。間違えると実害が大きい計算（料金・期限）は、そのリポジトリの ADR でミューテーションテスト・性質のテストを足してよい（sandbox の ADR-0011 が実例。決めた理由は ADR-0004）。
+
 ### ADR が要る変更（PR の Design doc が見つけるもの）
 
 | 変更 | 見分け方 |
@@ -100,6 +112,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | 部品・方式を1つ選ぶだけ（DB・ライブラリ・ログインの方式など） | ADR だけ書く（G の手順） |
 | PR の Design doc が「ADR が要る変更」と言った | ADR を足す。決めごとでない（試しの依存・決めごとの範囲の中の変更）なら PR の本文に「ADR不要: <理由>」 |
 | 戻しにくい（データの形・外に出した約束・お金）か迷う | 戻しにくいとして扱い、ADR を先に出す |
+| 文言・見た目・設定だけでテストが無理な変更 | PR の本文に「テスト不要: <理由>」 |
 | 答えが1つしかない直し・言い回し・小さな画面の直し | どちらも書かない（PR の説明で足りる） |
 | 試してみないと分からない | 先に小さく試作し、結果を「検討したほかの案」に書いてからドックを進める |
 | 目標そのものが変わる・お金がかかる・法令の判断が要る・個人情報を新しく持つ | satou さんにカードで聞く（おすすめと理由を添える） |
@@ -116,6 +129,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 ## やってはいけないこと
 
 - コードを先に書いて、あとからドックを作る（考えをそろえる意味がなくなる）。
+- テストを通すために、確かめ（assert）を消す・弱める・テストを飛ばす。
 - 「検討したほかの案」を1つで済ませる。
 - 採用した ADR を書き換える・消す（新しい ADR で置き換えるか、廃止にする）。
 - 「ADR不要」を、決めごとを変える PR に書いて検査を通す。
@@ -133,3 +147,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 - 対象は構造・品質・依存・つなぎ口（API）・作り方（ライブラリ・道具）。採用・却下したら書き換えず、変えるときは新しい ADR。コードのレビューで ADR に反する変更を止める。[AWS Prescriptive Guidance「ADR process」](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
 - 決める前の確認 START（決める人・時・案・決め手・ひな形）と、決めた後の確認 ecADR（根拠・決め手・合意・記録・実現と見直し）。要約は Y 文。[Olaf Zimmermann「A Definition of Ready for Architectural Decisions」](https://ozimmer.ch/practices/2023/12/01/ADDefinitionOfReady.html)・[Y-Statements](https://medium.com/olzzio/y-statements-10eb07b5a177)
 - AI と作るときは、仕様 → 計画 → 作業の順に文書を先に固め、AI がそれを読んで作る（仕様駆動の開発）。[GitHub Blog「Spec-driven development with AI」](https://github.blog/ai-ml/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/)
+- TDD は「テストの一覧 → 1つテストにする → 通す → 整える → 繰り返す」。よくある誤りは、確かめを消して通す・通しながら整える・一覧を作らない。[Kent Beck「Canon TDD」](https://tidyfirst.substack.com/p/canon-tdd)・[和田卓人「TDD の精神」](https://www.slideshare.net/t_wada/osh2014-sprit-of-tdd)
+- 受け入れ条件は Given / When / Then（前提・もし・ならば）。画面の操作でなく、ふるまいで書く。[Dan North「What's in a Story?」](https://dannorth.net/whats-in-a-story/)・[Martin Fowler「GivenWhenThen」](https://martinfowler.com/bliki/GivenWhenThen.html)
+- DDD は、仕事の言葉（ユビキタス言語）をコードと会話でそろえ、言葉の意味が変わる所で境界（Bounded Context）を分ける。決まりは外の仕組みから離して置く。[Martin Fowler「BoundedContext」](https://martinfowler.com/bliki/BoundedContext.html)・[Martin Fowler「UbiquitousLanguage」](https://martinfowler.com/bliki/UbiquitousLanguage.html)
+- Node のテストは `--experimental-test-coverage` と `--test-coverage-lines` で下限を決められる（Node 22〜）。[Node.js「Collecting code coverage」](https://nodejs.org/en/learn/test-runner/collecting-code-coverage)

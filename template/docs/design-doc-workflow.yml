@@ -17,3 +17,4 @@ jobs:
   check:
     uses: satou-aaaaa/shared-workflows/.github/workflows/design-doc.yml@main
     # 入れはじめで、まだ ADR が無いリポジトリは with: mode: warn（知らせだけ）にしてよい
+    # テストから作る開発の検査（dev-quality.mjs）は既定で知らせだけ。止めたい検査は docs/design/quality.json の strict に書く（全部止めるなら with: quality_mode: fail）
