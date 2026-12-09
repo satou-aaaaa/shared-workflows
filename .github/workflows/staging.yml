@@ -20,6 +20,10 @@ on:
         description: wrangler.jsonc の場所
         type: string
         default: wrangler.jsonc
+      subdomain:
+        description: 検証のアカウントの workers.dev の名前（<名前>.workers.dev。まだ無いときだけ作る。アカウントに1つで、全サービスが同じ）
+        type: string
+        default: coedoworks-stg
 
 permissions: {}
 
@@ -38,6 +42,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DB_NAME: ${{ inputs.database }}
       CONFIG: ${{ inputs.config }}
+      SUBDOMAIN: ${{ inputs.subdomain }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,6 +88,21 @@ jobs:
       - if: steps.keys.outputs.ready == 'true'
         name: DB の形を進める
         run: npx -y wrangler@4.171.0 d1 migrations apply "$DB_NAME" --env staging --remote --config "$CONFIG"
+      - if: steps.keys.outputs.ready == 'true'
+        name: workers.dev の名前が無ければ作る
+        run: |
+          set -euo pipefail
+          # 新しいアカウントは workers.dev の名前が無く、deploy が「register a workers.dev subdomain」で落ちる（incidents/2026-12-09-staging-secrets-not-passed.md）
+          # 出典：https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/update/
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          now=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).result?.subdomain||"")}catch{}})')
+          if [ -z "$now" ]; then
+            res=$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "{\"subdomain\":\"$SUBDOMAIN\"}" "$api")
+            echo "$res" | grep -q '"success":true' || { echo "::error::workers.dev の名前 $SUBDOMAIN を作れない: $(echo "$res" | head -c 300)"; exit 1; }
+            echo "workers.dev の名前 $SUBDOMAIN を作った" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "workers.dev の名前は $now"
+          fi
       - if: steps.keys.outputs.ready == 'true'
         name: 出す
         id: deploy

@@ -14,6 +14,10 @@
 ## なぜ見つからなかったか
 - 鍵が無いときは「まだ準備前」とみなして成功で終える作りにしていた。準備前と、鍵が届かない誤りを見分けていなかった。
 
+## 続けて起きたこと
+- 鍵が届くようにした直後、deploy が「register a workers.dev subdomain」で落ちた。検証専用の新しいアカウントには workers.dev の名前がまだ無かった（本番のアカウントは画面で作ってあったので気づかなかった）。
+
 ## 対策
 - [x] 直す: `template/docs/staging-workflow.yml` に `secrets: inherit`。各サービスの staging.yml にも足す。
 - [x] 見つける: `.github/workflows/staging.yml` は、検証の D1 の ID が入っている（仮の 0 でない）のに鍵が空なら、成功にせず落とす（secrets: inherit を見るよう出す）。
+- [x] 直す: `.github/workflows/staging.yml` は、workers.dev の名前が無ければ作ってから出す（入力 subdomain、既定 coedoworks-stg）。
