@@ -21,3 +21,9 @@
 - [x] 直す: `scripts/design-doc.mjs` の frozenBody が行ごと（改行も）外すようにした。置き換え・廃止の ADR には、見出しの順と要約などの新しい形を求めない（つながり superseded_by の検査は残す）。
 - [x] 防ぐ: `scripts/design-doc.mjs` の自己テスト（`node scripts/design-doc.mjs --self-test`、Lint が回す）に「古い形の ADR を置き換える（行を足すだけは通る・本文も変えると落ちる・新しい形を求めない）」を足した。
 - [x] 見つける: `scripts/design-doc.mjs` の pr の検査で、置き換えと一緒に本文を変えると、これまでどおり落ちる（自己テストで確かめる）。
+
+## 続き（同じ日）
+- teigaku-hyoka で ADR を1本足す PR を作ったら、触っていない採用済みの ADR-0001〜0003（古い形）が新しい形を求められて落ちた。前の直しは「置き換え・廃止」だけを外していて、採用のまま残る古い ADR を見落としていた。yosoku-game にも同じ形の ADR がある。
+- [x] 直す: `scripts/design-doc.mjs` で、`reversibility` の行が無い採用・却下の ADR を古い形として扱い、要約・見直しの記録・reversibility などを求めない（知らせだけ出す）。
+- [x] 防ぐ: 古い形を許すのは、比べる元ですでに採用・却下だった ADR だけ。新しく足す・PR で採用にする ADR を古い形で書くと pr の検査が落とす（抜け道にしない）。自己テストに両方を足した。
+- [x] 見つける: `routines/dev-flow.md` の手順32 に、古い形の ADR はそのまま置いてよいことを書いた。

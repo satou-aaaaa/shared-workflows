@@ -54,6 +54,11 @@ export const KINDS = {
 export const FROZEN = ['採用', '却下', '廃止', '置き換え'];
 // 役目を終えた ADR（形の検査は、見出しとつながりだけ見る。2026-12-09 incidents/2026-12-09-adr-format-locks-old-adrs.md）
 export const RETIRED = ['廃止', '置き換え'];
+// #807（2026-12-09）より前の形の ADR：front matter に reversibility の行が無い。採用済みなら本文を直せないので、
+// あとから足した形（要約・見直しの記録・reversibility など）は求めない。新しく足す・採用する ADR は pr の検査が新しい形を求める
+// （incidents/2026-12-09-adr-format-locks-old-adrs.md の続き）
+export const NEW_ONLY_HEADINGS = ['要約', '見直しの記録'];
+export const isLegacyAdr = (fm, status) => FROZEN.includes(status) && !RETIRED.includes(status) && !Object.hasOwn(fm || {}, 'reversibility');
 const REVERSIBILITY = ['戻しやすい', '戻しにくい'];
 const CONFIDENCE = ['高', '中', '低'];
 // ADR が要る変更の見分け方（ここに足したら routines/dev-flow.md「ADR が要る変更」の表も直す）
@@ -152,6 +157,8 @@ function checkAdr(root, where, text, fm, status, all) {
   if (early || !KINDS.adr.status.includes(status)) return errors;
   // 置き換え・廃止の ADR は昔の記録。書き換えてはいけないので、あとで足した形（要約・reversibility など）は求めない
   if (RETIRED.includes(status)) return errors;
+  // 古い形のまま採用・却下した ADR も同じ（直せないので）。置き換えるときに新しい形の ADR を書く
+  if (isLegacyAdr(fm, status)) return errors;
   if (!REVERSIBILITY.includes(fm.reversibility)) errors.push(`${where}: reversibility は ${REVERSIBILITY.join('・')} のどちらか`);
   if (!CONFIDENCE.includes(fm.confidence)) errors.push(`${where}: confidence は ${CONFIDENCE.join('・')} のどれか`);
   const y = section(text, '要約');
@@ -188,7 +195,9 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
   const hs = headingsOf(text);
   let last = -1;
   const retired = kind === 'adr' && RETIRED.includes(status);
-  for (const h of retired ? [] : k.headings) {
+  const legacy = kind === 'adr' && isLegacyAdr(fm, status);
+  if (legacy) notices.push(`${where}: 古い形（reversibility などが無い）の ADR。変えるときは新しい形の ADR で置き換える`);
+  for (const h of retired ? [] : k.headings.filter((h) => !legacy || !NEW_ONLY_HEADINGS.includes(h))) {
     const i = hs.indexOf(h);
     if (i < 0) errors.push(`${where}: 見出し「## ${h}」が無い（当てはまらなければ見出しは残して「なし（理由）」と書く）`);
     else if (i < last) errors.push(`${where}: 見出し「## ${h}」の順がひな形とちがう`);
@@ -311,10 +320,25 @@ export function triggers(root, base, changed) {
   return { hits, adrTouched };
 }
 
+// 古い形を許すのは、比べる元ですでに採用・却下だった ADR だけ。新しく足す・この PR で採用にする ADR は新しい形で書く
+export function legacyAdds(root, base, changed) {
+  const errors = [];
+  for (const { st, f } of changed) {
+    if (st === 'D' || !/^docs\/decisions\/\d{4}-[^/]+\.md$/.test(f)) continue;
+    const fm = frontMatter(readFileSync(join(root, f), 'utf8'));
+    if (!isLegacyAdr(fm, statusOf(fm))) continue;
+    const before = st === 'A' ? null : atBase(root, base, f);
+    if (before && FROZEN.includes(statusOf(frontMatter(before)))) continue;
+    errors.push(`${f}: 新しく足す・採用する ADR は新しい形で書く（reversibility・confidence・要約など。ひな形は template/docs/decisions/TEMPLATE.md）`);
+  }
+  return errors;
+}
+
 export function prCheck(root, base, { body = '', labels = '', mode = 'fail', now = today() } = {}) {
   const { errors, notices } = check(root, now);
   const changed = changedFiles(root, base);
   errors.push(...frozenEdits(root, base, changed, labels));
+  errors.push(...legacyAdds(root, base, changed));
   const { hits, adrTouched } = triggers(root, base, changed);
   const waiver = (body.match(/^\s*ADR不要[:：][ \t]*(\S.{3,})$/m) || [])[1];
   if (hits.length && !adrTouched) {
@@ -440,6 +464,25 @@ function selfTest() {
       ok(pr().errors.some((e) => e.includes('本文を書き換えている')), '置き換えと一緒に本文も変えると落ちる');
       rmSync(a9); writeFileSync(a2, a2text); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
       g('add', '-A'); g('commit', '-qm', 'restore');
+    }
+    // #807 より前の形のまま採用した ADR（reversibility などが無い）は、ほかの ADR の PR を止めない。
+    // ただし新しく足す ADR を古い形で書くのは落とす（incidents/2026-12-09-adr-format-locks-old-adrs.md の続き）
+    {
+      const legacy = a2text.replace(/^(reversibility|confidence|review_by|enforced_by):.*\n/gm, '')
+        .replace(/^## 要約[\s\S]*?(?=^## )/m, '').replace(/^## 見直しの記録[\s\S]*$/m, '');
+      writeFileSync(a2, legacy); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      g('add', '-A'); g('commit', '-qm', 'legacy adr');
+      ok(check(root).errors.length === 0, `古い形の採用済み ADR は check で落ちない: ${check(root).errors.join(' / ')}`);
+      ok(check(root).notices.some((n) => n.includes('古い形')), '古い形の ADR は知らせに出る');
+      const a8 = create(root, 'adr', 'other', 'ほかの決めごと');
+      writeFileSync(a8, fillAdr(raw, {}));
+      writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      ok(pr().errors.length === 0, `古い形の ADR があっても、新しい ADR の PR は通る: ${pr().errors.join(' / ')}`);
+      writeFileSync(a8, legacy);
+      writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      ok(pr().errors.some((e) => e.includes('0008') && e.includes('新しい形')) || pr().errors.some((e) => e.includes('other') && e.includes('新しい形')), `新しく足す ADR を古い形で書くと落ちる: ${pr().errors.join(' / ')}`);
+      rmSync(a8); writeFileSync(a2, a2text); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      g('add', '-A'); g('commit', '-qm', 'restore2');
     }
     // ADR が要る変更
     writeFileSync(join(root, 'wrangler.jsonc'), '{\n  "name": "x",\n  "compatibility_date": "2026-06-01" // 上げた\n}\n');
