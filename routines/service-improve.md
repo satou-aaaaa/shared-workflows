@@ -25,7 +25,7 @@
 - GitHub（`gh api` の REST。PR・Check の結果・マージ）。
 - Web 検索（実装の前に公式の説明や専門家の記事を確かめる。日曜の見直し）。
 - Playwright（画面の確認。クラウドに入っている）。
-- 報告：`message_thread` でスレッド「有料サービスを他社並みに育てる」（thread_id `cmsg_016UVA486uC94U5oEaJWAobrK5LozXWK457byfxZsymQkU`）へ。satou さんに決めてもらうことは `request_decision` のカード。Claude 以外は `tool-map.md` の置き換え先。
+- 報告：`message_coordinator` で調整役へ（2026-12-09 から。長いスレッドを起こすとトークンが高くつくため）。satou さんに決めてもらうことは `request_decision` のカード。Claude 以外は `tool-map.md` の置き換え先。
 
 ## 手順
 1. 上の表で今日のリポジトリ `<repo>` を決める。`git clone https://github.com/satou-aaaaa/<repo> /home/claude/<repo>`（あれば `git -C /home/claude/<repo> fetch origin main`）。`AGENTS.md`・`docs/roadmap.md` を読む。`docs/roadmap.md` が無ければ、月1の見直しの 1〜2 を先にして作る。
@@ -37,7 +37,7 @@
 7. `origin/main` から `claude/grow-<日付>` を作って実装する。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。確かめる：リポジトリの `AGENTS.md`「push する前の確認」のコマンド全部。画面を変えたら `CHROME_PATH=/opt/pw-browsers/chromium node <shared-workflows>/scripts/ui-check.mjs qa/ui-check.json` も通し、Playwright でスマホ幅（390px）を開いて JS エラーが無いことを見る。
 8. PR を出す（題は `[育てる] <何が変わるか>`、本文に出典・確かめたこと・「ADR不要: 理由」か ADR・テストが無理なら「テスト不要: 理由」）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/<repo>/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
 9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
-10. 報告：マージ・質問・失敗があった回だけ、報告先スレッドへ `message_thread` で「satouさんに次の文をそのまま post_message で伝えてください（ほかの作業はしない）：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
+10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
 
 ## 月1の見直し（毎月1〜7日の回）
 1. 競合：`docs/roadmap.md`「機能差の表」の各社の値段・新機能・口コミ（ITreview・BOXIL など）を検索する。こちらに無くて小さな会社（さきよみ・コエド漫画は個人）が困るものがあれば、出典つきで表と「次にやる」に足す。
