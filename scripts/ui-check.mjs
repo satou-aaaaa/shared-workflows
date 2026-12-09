@@ -35,6 +35,13 @@
 //   それ以外（前からあるペライチ）は ::warning:: で知らせるだけ。
 //   data-screen があれば、# を順に開いて画面ごとに測る（表の行は「画面#id@幅」）。
 //   rule は page-h2・page-tall・page-nest・page-dest も使える。
+// 有料サービス・会社のサイト向けの決まり（設定ファイルで入れる。2026-12-09 satou さん「サービスのデザインを直したい・UI/UX の検査も、ゲームの仕組みを使って」）:
+//   "schemes": ["light", "dark"] … 暗い画面（prefers-color-scheme: dark）でも同じに測る（表の行は「画面@幅dark」。基準とは比べず、決まりだけ見る）
+//   "contrast": true …………………… 画面に出た字の色と、その下の地の色のコントラストを測り、4.5:1（大きな字は 3:1）に足りなければ落とす（WCAG 1.4.3。U7）
+//   "targets": "fail" ………………… 24px より小さい押す所を、基準が無くても落とす（WCAG 2.2 の 2.5.8。U5）
+//   "h1": true ……………………………… 見出し h1 がちょうど1つでなければ落とす（WCAG 1.3.1・2.4.6。U14）
+//   rule は contrast・tiny・h1 も使える。
+//   画面ごとの "subscreens": false … data-screen を自前の切り替えで使うページ（# の名前が data-screen と違う）は、# を順に開かず、測りたい # を screens に並べる
 //   許すときは設定ファイルの "allow": [{ "rule": "home-max", "screen": "home@390", "reason": "…" }]（理由の無い許しは置かない）
 // ブラウザは playwright-core と、ランナーに入っている Chrome（CHROME_PATH）を使う。
 import { chromium } from 'playwright-core';
@@ -86,7 +93,7 @@ await new Promise((r) => server.once('listening', r));
 const origin = `http://127.0.0.1:${server.address().port}/`;
 
 // ページの中で数える（scope があればその中だけ、無ければ閉じたダイアログの外）
-function measure(scopeSel) {
+function measure({ scopeSel, wantContrast }) {
   const scope = scopeSel ? document.querySelector(scopeSel) : document.body;
   if (!scope) throw new Error(`scope が見つからない（開く操作が効いていない）: ${scopeSel}`);
   const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('dialog:not([open])') && !(e.closest('details:not([open])') && !e.closest('summary'));
@@ -143,17 +150,49 @@ function measure(scopeSel) {
   // U13 遊び方のあるゲームは、ページの上の右に共通の「？ 遊び方」（game-core 版5から）
   const howto = typeof window.openHow === 'function' || !!document.getElementById('howto');
   const helpMiss = !!(window.Core && window.Core.v >= 5 && howto && !document.getElementById('core-help'));
-  return { helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
+  // U7 字と地のコントラスト（画面に出た色で測る。地は親をたどって重ねる。絵・グラデーションの上の字は測れないので数えない）
+  const low = [];
+  if (wantContrast) {
+    const rgb = (c) => { const m = String(c).match(/[\d.]+/g); if (!m) return null; const v = m.map(Number); return /^color\(srgb/.test(c) ? [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1] : [v[0], v[1], v[2], v[3] ?? 1]; };
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const under = (e) => { const layers = []; for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.backgroundImage !== 'none') return null; const c = rgb(cs.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } }
+      let r = [255, 255, 255]; if (!layers.length || layers[layers.length - 1][3] < 1) { const c = rgb(getComputedStyle(document.documentElement).backgroundColor); if (c && c[3] > 0) r = c.slice(0, 3); else if (matchMedia('(prefers-color-scheme: dark)').matches && getComputedStyle(document.documentElement).colorScheme.includes('dark')) r = [18, 18, 18]; }
+      for (const c of layers.reverse()) r = [0, 1, 2].map((i) => c[i] * c[3] + r[i] * (1 - c[3])); return r; };
+    const seen = new Set();
+    const tw2 = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let n = tw2.nextNode(); n; n = tw2.nextNode()) {
+      const e = n.parentElement;
+      if (!e || seen.has(e) || !n.textContent.trim() || /SCRIPT|STYLE|NOSCRIPT|OPTION/.test(e.tagName) || !vis(e)) continue;
+      seen.add(e);
+      // 押せない部品（disabled）は 1.4.3 の例外
+      if (e.closest('[disabled],[aria-disabled="true"]')) continue;
+      const cs = getComputedStyle(e);
+      const fg = rgb(cs.color), bg = under(e);
+      if (!fg || !bg) continue;
+      let op = fg[3];
+      for (let x = e; x; x = x.parentElement) op *= parseFloat(getComputedStyle(x).opacity);
+      const mix = [0, 1, 2].map((i) => fg[i] * op + bg[i] * (1 - op));
+      const a = lum(mix), b = lum(bg);
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
+      if (ratio < (size >= 24 || (bold && size >= 18.66) ? 3 : 4.5)) low.push(`${n.textContent.trim().replace(/\s+/g, ' ').slice(0, 14)}(${ratio.toFixed(2)})`);
+    }
+  }
+  const h1 = [...document.querySelectorAll('h1')].filter(vis).length;
+  return { low, h1, helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
 }
 
+const schemes = cfg.schemes || ['light'];
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const results = {};
 const errors = [];
 try {
   for (const s of screens) {
-    for (const w of widths) {
-      const key = `${s.name}@${w}`;
-      const ctx = await browser.newContext({ viewport: { width: w, height: w <= 500 ? 844 : 768 }, serviceWorkers: 'block' });
+    for (const scheme of schemes) for (const w of widths) {
+      // 暗い画面はスマホの幅だけ（色は幅で変わらない。時間を半分に）
+      if (scheme === 'dark' && w > 500 && widths.some((x) => x <= 500)) continue;
+      const key = `${s.name}@${w}${scheme === 'light' ? '' : scheme}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: w <= 500 ? 844 : 768 }, serviceWorkers: 'block', colorScheme: scheme });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`${key}: ${String(e.message || e).slice(0, 200)}`));
       const res = await page.goto(new URL(s.path, origin).href, { waitUntil: 'load' });
@@ -173,16 +212,16 @@ try {
         await page.click(sel, { timeout: 5000 });
         await page.waitForTimeout(300);
       }
-      results[key] = await page.evaluate(measure, s.scope || '');
+      results[key] = await page.evaluate(measure, { scopeSel: s.scope || '', wantContrast: !!cfg.contrast });
       // 画面の切り替え（data-screen）があれば、ホームのほかの画面も # で開いて測る
-      if (!s.click && !s.scope) {
+      if (!s.click && !s.scope && s.subscreens !== false) {
         const ids = await page.evaluate(() => [...document.querySelectorAll('[data-screen]')].map((e) => e.getAttribute('data-screen')).slice(1));
         for (const id of ids) {
           await page.evaluate((h) => { location.hash = h; }, id);
           await page.waitForTimeout(250);
           const shown = await page.evaluate((h) => { const e = document.querySelector(`[data-screen="${CSS.escape(h)}"]`); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
-          if (!shown) throw new Error(`${s.name}#${id}@${w}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
-          results[`${s.name}#${id}@${w}`] = await page.evaluate(measure, '');
+          if (!shown) throw new Error(`${s.name}#${id}@${w}${scheme === 'light' ? '' : scheme}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
+          results[`${s.name}#${id}@${w}${scheme === 'light' ? '' : scheme}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast });
         }
       }
       await ctx.close();
@@ -209,19 +248,22 @@ for (const [key, r] of Object.entries(results)) {
   if (r.covered.length && !allowed('covered', key)) bad.push(`固定の部品の下に隠れた押せる所 ${r.covered.length}（${r.covered.join(' / ')}。U1）`);
   if (r.helpMiss && !allowed('help', key)) bad.push('遊び方があるのに、ページの上の右の「？ 遊び方」が無い（game-core を node scripts/sync-template.mjs で写す。U13）');
   if (r.dup.length && !allowed('dup', key)) bad.push(`同じ働きの入口が二重（${r.dup.join('・')}。U2）`);
-  if (s0(key).home && Number(key.split('@')[1]) <= 500 && r.first > HOME_MAX && !allowed('home-max', key)) bad.push(`ホームで開いてすぐ見える押せる部品 ${r.first}（${HOME_MAX} まで。畳むか別の画面へ。U3）`);
+  if (s0(key).home && parseInt(key.split('@')[1], 10) <= 500 && r.first > HOME_MAX && !allowed('home-max', key)) bad.push(`ホームで開いてすぐ見える押せる部品 ${r.first}（${HOME_MAX} まで。畳むか別の画面へ。U3）`);
   if (r.unnamed.length && !allowed('unnamed', key)) bad.push(`名前の無いボタン ${r.unnamed.length}（${r.unnamed.join(' / ')}）`);
   if (r.overflow && !allowed('overflow', key)) bad.push('横にはみ出している（U4）');
+  if (r.low.length && !allowed('contrast', key)) bad.push(`字と地のコントラストが足りない ${r.low.length}（${r.low.slice(0, 8).join(' / ')}。4.5:1、大きな字は 3:1。U7）`);
+  if (cfg.targets === 'fail' && r.tiny.length && !allowed('tiny', key)) bad.push(`24px より小さい押す所 ${r.tiny.length}（${r.tiny.slice(0, 8).join(' / ')}。U5）`);
+  if (cfg.h1 && r.h1 !== 1 && !allowed('h1', key)) bad.push(`見出し h1 が ${r.h1} 個（1つにする。U14）`);
   // U10〜U12：画面を分けたページ・"pages": "fail" は落とす。前からあるペライチは知らせるだけ
   const pg = [];
-  const mobile = Number(key.split('@')[1]) <= 500;
+  const mobile = parseInt(key.split('@')[1], 10) <= 500;
   if (r.h2 > PAGE_H2 && !allowed('page-h2', key)) pg.push(`見出し ${r.h2}（${PAGE_H2} まで。画面を分ける。U10）`);
   if (mobile && r.tall > PAGE_TALL && !allowed('page-tall', key)) pg.push(`長さ 画面 ${r.tall} 個分（${PAGE_TALL} まで。画面を分けるか、拾い読みの所だけ畳む。U11）`);
   if (r.nest && !allowed('page-nest', key)) pg.push(`畳んだ中にさらに畳む ${r.nest}（1段まで。U12）`);
   if (r.dest > PAGE_DEST && !allowed('page-dest', key)) pg.push(`ホームのほかの画面 ${r.dest}（${PAGE_DEST} まで。U12）`);
   const strict = r.split || cfg.pages === 'fail';
   if (pg.length) { if (strict) bad.push(...pg); else warns.push(`${key}: ${pg.join('、')}`); }
-  if (baseline) {
+  if (baseline && !/@\d+dark$/.test(key)) {
     if (b) {
       if (r.first > b.first + 1) bad.push(`押せる部品 ${b.first}→${r.first}（基準 +1 まで。足すなら同じ画面で別のものを減らすか畳む）`);
       if (r.tiny.length > b.tiny) bad.push(`24px 未満の押す所 ${b.tiny}→${r.tiny.length}（${r.tiny.join(' / ')}）`);
@@ -229,10 +271,10 @@ for (const [key, r] of Object.entries(results)) {
     } else bad.push('基準に無い画面（--update-baseline で足す）');
   }
   if (bad.length) fails.push(`${key}: ${bad.join('、')}`);
-  rows.push(`| ${key} | ${r.first}${b ? `（基準 ${b.first}）` : ''} | ${r.tiny.length} | ${r.small} | ${r.unnamed.length} | ${r.overflow ? 'はみ出し' : '—'} | ${r.covered.length + r.dup.length || '—'} | ${r.h2} | ${r.tall || '—'} | ${bad.length ? '❌' : pg.length ? '⚠' : '✓'} |`);
+  rows.push(`| ${key} | ${r.first}${b ? `（基準 ${b.first}）` : ''} | ${r.tiny.length} | ${r.small} | ${r.unnamed.length} | ${r.overflow ? 'はみ出し' : '—'} | ${r.covered.length + r.dup.length || '—'} | ${cfg.contrast ? r.low.length : '—'} | ${r.h2} | ${r.tall || '—'} | ${bad.length ? '❌' : pg.length ? '⚠' : '✓'} |`);
 }
 
-const table = ['| 画面@幅 | 押せる部品（開いてすぐ） | 24px 未満 | 12px 未満の字 | 名前の無いボタン | 横 | 隠れ・二重 | 見出し | 長さ（画面の数） | 判定 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |', ...rows].join('\n');
+const table = ['| 画面@幅 | 押せる部品（開いてすぐ） | 24px 未満 | 12px 未満の字 | 名前の無いボタン | 横 | 隠れ・二重 | コントラスト不足 | 見出し | 長さ（画面の数） | 判定 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |', ...rows].join('\n');
 console.log(table);
 if (errors.length) console.log(`\nJavaScript のエラー（落とさない。公開後の確認が見る）:\n${errors.join('\n')}`);
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## 画面の使いやすさ（ui-check）\n\n${table}\n\n`, { flag: 'a' });
@@ -241,7 +283,7 @@ if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMA
 if (warns.length) console.log(`\n${warns.map((x) => `::warning::ページを分けるとよい（U10〜U12）: ${x}`).join('\n')}`);
 if (update) {
   if (!basePath) { console.error('設定に baseline が無いので書けません'); process.exit(2); }
-  const out = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));
+  const out = Object.fromEntries(Object.entries(results).filter(([k]) => !/@\d+dark$/.test(k)).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));
   writeFileSync(basePath, JSON.stringify(out, null, 2) + '\n');
   console.log(`\n基準を書きました: ${cfg.baseline}（上げた理由を PR 本文に書く）`);
 } else if (fails.length) {

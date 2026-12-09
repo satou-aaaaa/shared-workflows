@@ -33,6 +33,7 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U12 | 主な行き先（ホームのほかの画面）は5まで。畳む（details）のは1段まで。全部読む手順・答えは畳まない | 5・1段 | Android Layouts and navigation patterns（ナビは3〜5）・Apple HIG Tab bars・NN/g（2段を超えると迷う） | ui-check（同上） |
 | U13 | 遊び方の入口は、全ゲームで同じ所（ページのいちばん上の右の「？ 遊び方」。共通部品 game-core が置く）。浮かせない。ホームで重なるときだけ要るぶん空け、空けると1画面目のボタンが外へ出るときとほかの画面では重なるあいだ隠す（そのときはフッターの「遊び方」から開く） | 1つ | NN/g「Help and Documentation」（いつでも同じ所から開ける）・WCAG SC 3.2.3 Consistent Navigation | ui-check（落とす）・template/qa/core-check.mjs |
 | U9 | はじめての人に長い説明の窓を先に出さない。練習の1問とその場の吹き出しで教える | — | NN/g・Andersen ら CHI 2012（[game-dev-detail.md](game-dev-detail.md)「遊び方」） | drift-check `first:howto`・game-explore |
+| U14 | 1つのページに見出し h1 は1つ（ページの題）。404 などの短いページも | 1つ | WCAG SC 1.3.1 Info and Relationships・2.4.6 Headings and Labels | ui-check（`"h1": true` のとき落とす） |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -63,6 +64,24 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 4. 帳・カレンダー・実績
 5. 記録（遊んだ日・正解した数・続けた日）
 6. フッター（遊び方・このゲームについて・見やすさ・成績・引き継ぎ・共有・感想を送る・Ko-fi で応援）。「成績」は共通部品 kiroku が見やすさの後ろに足す。「共有」は `<a href="#" data-share>共有</a>`（game-core の Core.share が窓を開く。X・LINE・端末の共有・コピー。ハッシュタグは #ゲーム名 #学べる無料ゲーム）
+
+### 有料サービス・会社のサイト（2026-12-09〜）
+
+（satou さん「今あるサービスのデザインを改善したい。見た目がおかしいところがある。ゲームの仕組みを使って UI/UX の検査も」）
+
+有料サービス（Cloudflare Workers の public/）と会社のサイトは、ゲームより厳しく、次を基準が無くても落とす。`qa/ui-check.json` に書く：
+
+```json
+{ "root": "public", "widths": [390, 1280], "schemes": ["light", "dark"], "contrast": true, "targets": "fail", "h1": true,
+  "screens": [{ "name": "top", "path": "index.html" }, { "name": "404", "path": "404.html" }] }
+```
+
+- `schemes` に dark を入れると、暗い画面（`prefers-color-scheme: dark`）でもスマホの幅で測る（暗い画面だけ読めない字を見つける）。
+- `contrast`：画面に出た字の色と下の地の色で 4.5:1（大きな字 3:1）を測る（U7。CSS の色の組み合わせだけを見る各サービスの test/design.test.js で見えない、ページごとの色の付け方・opacity の重ね・暗い画面の上書き漏れを見つける）。
+- `targets: "fail"`：24px より小さい押す所を落とす（U5。フッターや 404 の文字だけのリンクも `display: inline-block; padding: 4px 0` などで 24px 以上に）。
+- `h1`：h1 が1つ（U14）。
+- 画面はログイン前に出る静的なページだけ（API は 404）。ログインのあとの画面は各サービスの `tools/ui-check.mjs`（E2E）が見る。
+- 機械の検査で見つかるのは問題の半分ほど（Deque の調べで約57%）。画面の作りを変えたら、写し（`tools/ui-check.mjs --shots`）を人か AI が目で見る。
 
 ## 手順
 
