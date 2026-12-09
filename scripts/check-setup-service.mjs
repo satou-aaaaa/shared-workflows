@@ -67,6 +67,7 @@ const server = createServer((req, res) => {
         if (!canRead) return send(403, { success: false, errors: [{ code: 9109, message: 'Unauthorized to access requested resource' }] });
         return ok(u.searchParams.get('name') === 'coedoworks.com' ? [{ id: ZONE, name: 'coedoworks.com', status: 'active' }] : []);
       }
+      if (cp === `/accounts/${ACCOUNT}/workers/subdomain`) return ok({ subdomain: 'example' });
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'GET') return ok(st.d1.filter((d) => d.name === u.searchParams.get('name')));
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'POST') { const d = { name: json().name, uuid: `d1-uuid-${seq++}` }; st.d1.push(d); return ok(d); }
       if (cp === `/accounts/${ACCOUNT}/workers/scripts/svc/secrets`) {
@@ -189,6 +190,11 @@ const newHook = st.hooks.find((h) => h.url === 'https://svc.coedoworks.com/api/s
 if (!newHook || st.worker.STRIPE_WEBHOOK_SECRET !== newHook.secret) fail('Webhook を新しい宛先に作って秘密を入れ替えていない');
 if (oldHook.status !== 'disabled') fail('前の workers.dev の Webhook を止めていない');
 if (r9.out.includes('workers.dev のまま')) fail('独自ドメインにしたのに workers.dev の知らせを出した');
+// 付け替えの後片付け（incidents/2026-12-09-old-url-after-move.md）：Google の古いリダイレクト URI を消す・古いアドレス探しを出す
+for (const want of ['https://svc.coedoworks.com/api/auth/google/callback', 'https://svc.example.workers.dev/api/auth/google/callback', 'git grep -n "svc.example.workers.dev"', 'メモリ', 'パスキー']) {
+  if (!r9.out.includes(want)) fail(`付け替えの確かめに「${want}」が無い: ${r9.out}`);
+}
+if (r1.out.includes('付け替えの確かめ')) fail('独自ドメインでない回に付け替えの確かめを出した');
 const puts = st.puts; const hooksN = st.hooks.length;
 const r10 = await runIt('node', ARGS, env(PARENT));
 if (r10.code !== 0 || st.puts !== puts || st.hooks.length !== hooksN) fail(`独自ドメインの2回目に何か変えた: ${r10.out}`);
