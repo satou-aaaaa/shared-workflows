@@ -56,6 +56,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 共通の点検 Issue（共通部品の抜け・画面の決まりの違反。全リポジトリのホームを測る） | このリポジトリ `common-check.yml`（`scripts/drift-check.mjs`・`scripts/ui-check.mjs`。決まりは [ui-rules.md](ui-rules.md)） | 毎日 7:43 JST |
 | 控えの見張り（毎朝の書き出しが止まったら Issue。Claude が止まった合図） | satou-aaaaa/ops-backup（非公開）`watch.yml` | 毎日 12:23 JST |
 | CI時間 Issue | このリポジトリ `ci-time-report.yml` | 木曜 05:29 JST |
+| 非公開リポジトリの Actions の無料枠の見張り Issue「Actions の無料枠」（60% 超え・月末に使い切る見込み。直し方は [ci-budget.md](ci-budget.md)） | このリポジトリ `actions-usage.yml`（`scripts/actions-usage.mjs`。公開リポジトリなので枠を使わない） | 毎日 09:11 JST |
 | 古くなる情報の見張り Issue（台帳 `freshness.md`、e-Gov 法令API v2 の改正履歴） | このリポジトリ `freshness.yml` | 火曜 05:43 JST |
 | 研究の週次まとめ Issue（研究リポジトリ3つのマージした PR・BACKLOG の済み/作業中/保留。前の AI の回は 2026-12-07 に無効化） | このリポジトリ `research-weekly.yml`（`scripts/research-weekly.mjs`） | 日曜 20:45 JST |
 | 外から届いた PR の見張り Issue（satou-aaaaa でも bot でもない人の開いた PR。あれば Issue「外部から届いた PR」、無くなれば閉じる。レビューは見回り（[supervisor.md](supervisor.md) の 3）が頼むスレッド。前の AI の毎日の巡回は 2026-12-07 に無効化） | このリポジトリ `external-prs.yml` | 毎日 09:47・15:13 JST |

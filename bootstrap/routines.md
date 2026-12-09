@@ -43,6 +43,7 @@
 | 12 | 探索で見つけた不具合を直す（Game explore の Issue を読む） | [game-explore.md](../routines/game-explore.md) | 単独の定期実行は作らない。6「ゲームを1本磨く」の回（水曜）が、Issue「探索で見つけた不具合」が開いていれば先に行う（[game-dev.md](../routines/game-dev.md) B 手順3） | — | 既定 |
 | 13 | 共通の点検の Issue を直す（共通部品の抜け・画面の決まりの違反） | [ui-rules.md](../routines/ui-rules.md)・[onboarding.md](../routines/onboarding.md) 手順2 | 単独の定期実行は作らない。毎日の Common check（CI）が Issue を作り、1の監督の巡回が1日以上開いていれば直すスレッドを頼む | — | 既定 |
 | 14 | 新しいシステム・大きな機能を作る（デザインドックから） | [dev-flow.md](../routines/dev-flow.md) | 定期実行は作らない。新しいシステムを作るスレッドが最初に読む（スキル design-doc） | — | 既定 |
+| 15 | 非公開リポジトリの Actions の無料枠を守る | [ci-budget.md](../routines/ci-budget.md) | 定期実行は作らない。毎日の Actions usage（CI）が Issue「Actions の無料枠」を作り、1の監督の巡回が見つけたら直すスレッドを頼む | — | 既定 |
 
 ## ほかのプロジェクトのルーティン（手順書がこのリポジトリにあるもの）
 

@@ -2,6 +2,7 @@
 
 先に `common.md` と `autonomy.md` を読むこと。（satou さんの依頼 2026-10-17「CIの実行時間を減らすための改善活動も定期的に行うようにしてください」）
 対象は `repos.txt` の game・app と shared-workflows（公開リポジトリ全部。`ci-time-report.yml` が読む）。kotlin-csv は他の人のものなので見ない。
+非公開リポジトリは時間より月の無料枠が先に効くので、[ci-budget.md](ci-budget.md) で見る。
 取り消せて、お金がかからず、検査の強さを落とさない改善は、聞かずに PR → CI 緑 → マージまで進め、結果だけ報告する。
 
 ## 考え方（調べた要点と出典）
