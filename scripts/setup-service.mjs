@@ -4,7 +4,7 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
-//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--staging] [--auth-key] [--analytics-token]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--staging] [--auth-key] [--analytics-token] [--backup-token]
 // --staging：検証サイト（coedo-kit docs/design/0002-staging-sites.md）。親の鍵は検証専用アカウントのもの。GitHub の環境 staging に Deploy 用トークンを入れ、
 //   D1 <database_name>-stg を作るだけ（Worker は <name>-staging。メール・Stripe・Turnstile・独自ドメイン・Google は検証では使わない：ADR-0007）。
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
@@ -69,6 +69,7 @@ function parseArgs(argv) {
     else if (x === '--admin-token') a.adminToken = true;
     else if (x === '--auth-key') a.authKey = true;
     else if (x === '--analytics-token') a.analytics = true;
+    else if (x === '--backup-token') a.backup = true;
     else if (x === '--no-d1') a.d1 = false;
     else if (x === '--mail-domain') a.mailDomain = rest.shift();
     else if (x === '--app-url') a.appUrl = rest.shift();
@@ -111,9 +112,10 @@ function ghSecretNames(repo, envName) {
   return new Set(JSON.parse(r.out || '[]').map((s) => s.name));
 }
 function ghSecretSet(repo, name, value, envName) {
-  const r = gh(['secret', 'set', name, '-R', repo, '-e', envName], value);
+  // envName が無ければリポジトリの秘密（ops-backup の控えなど、環境を使わないもの）
+  const r = gh(['secret', 'set', name, '-R', repo, ...(envName ? ['-e', envName] : [])], value);
   if (!r.ok) die(`GitHub の秘密 ${name} を入れられない: ${r.err.trim()}`);
-  report.done.push(`GitHub ${repo} の環境 ${envName} に ${name}`);
+  report.done.push(`GitHub ${repo} の${envName ? `環境 ${envName}` : 'リポジトリの秘密'} に ${name}`);
 }
 function workerSecretPut(cfToken, account, worker, name, value) {
   const r = run(WRANGLER[0], [...WRANGLER.slice(1), 'secret', 'put', name, '--name', worker], { input: value, shell: process.platform === 'win32', env: { CLOUDFLARE_API_TOKEN: cfToken, CLOUDFLARE_ACCOUNT_ID: account } });
@@ -165,6 +167,30 @@ async function main() {
   const account = hide(process.env.CLOUDFLARE_ACCOUNT_ID);
   hide(process.env.RESEND_FULL_KEY); hide(process.env.STRIPE_SETUP_KEY); hide(process.env.STRIPE_WORKER_KEY);
   if (!maker || !account) die('CF_TOKEN_MAKER と CLOUDFLARE_ACCOUNT_ID が要る（setup-service.sh が聞く。Actions では環境 service-setup の秘密）');
+
+  // --backup-token：Cloudflare の外へ控えを置く Actions（ops-backup の cf-backup.yml）用の読み取り専用トークン。
+  // D1 Read と、全ゾーンの Zone Read・DNS Read だけ（書けない）。<名前>-backup を作り、前のを消す。wrangler.jsonc は読まない（--repo にはリポジトリの秘密として入れる）
+  if (a.backup) {
+    const groups = await cf(`/accounts/${account}/tokens/permission_groups`, maker);
+    const gid = (name) => (groups.find((g) => g.name === name)
+      || die(`Cloudflare の権限「${name}」が見つからない。近い名前: ${groups.map((g) => g.name).filter((n) => n.includes(name.split(' ')[0])).slice(0, 8).join(' / ')}`)).id;
+    const acct = `com.cloudflare.api.account.${account}`;
+    const policies = [
+      { effect: 'allow', permission_groups: [{ id: gid('D1 Read') }], resources: { [acct]: '*' } },
+      { effect: 'allow', permission_groups: ['Zone Read', 'DNS Read'].map((n) => ({ id: gid(n) })), resources: { [acct]: { 'com.cloudflare.api.account.zone.*': '*' } } },
+    ];
+    const bname = `${a.name}-backup`;
+    const prev = (await cf(`/accounts/${account}/tokens?per_page=50`, maker)).filter((x) => x.name === bname);
+    const bt = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: bname, policies } });
+    ghSecretSet(a.repo, 'CF_BACKUP_API_TOKEN', hide(bt.value), null);
+    ghSecretSet(a.repo, 'CF_ACCOUNT_ID', account, null);
+    report.done.push(`控え用トークン ${bname}（D1 Read・DNS Read だけ）を ${a.repo} の秘密 CF_BACKUP_API_TOKEN へ`);
+    for (const o of prev) {
+      const d = await http(CF, `/accounts/${account}/tokens/${o.id}`, { method: 'DELETE', token: maker });
+      (d.json.success ? report.done : report.manual).push(`前の控え用トークンを${d.json.success ? '消した' : `消せなかった（画面で消す）: ${cfErr(d)}`}`);
+    }
+    return;
+  }
 
   // wrangler.jsonc から Worker 名・D1 名・APP_URL を読む（無ければ名前から）
   const wj = gh(['api', `repos/${a.repo}/contents/${a.config}`, '-H', 'Accept: application/vnd.github.raw']);

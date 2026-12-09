@@ -38,7 +38,7 @@ const server = createServer((req, res) => {
       const cp = p.slice(3);
       const isMaker = auth === `Bearer ${PARENT.CF_TOKEN_MAKER}`;
       const tmp = st.tokens.find((t) => t.name.endsWith('-tmp') && !t.deleted && auth === `Bearer ${t.value}`);
-      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }, { id: 'g-ts', name: 'Turnstile Sites Write' }, { id: 'g-aa', name: 'Account Analytics Read' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }, { id: 'g-ts', name: 'Turnstile Sites Write' }, { id: 'g-aa', name: 'Account Analytics Read' }, { id: 'g-d1r', name: 'D1 Read' }, { id: 'g-dnsr', name: 'DNS Read' }]);
       if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'GET' && isMaker) return ok(st.tokens.filter((t) => !t.deleted).map(({ value, ...t }) => ({ status: 'active', ...t })));
       if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'PUT' && isMaker) {
         const t = st.tokens.find((x) => x.id === cp.split('/').pop() && !x.deleted); if (!t) return send(404, { success: false, errors: [{ code: 1, message: 'no token' }] });
@@ -112,7 +112,7 @@ const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
 if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(fs.readFileSync(${JSON.stringify(wranglerFile)}, 'utf8'));
 else if (a[0] === 'api') {}
 else if (a[0] === 'secret' && a[1] === 'list') { const e = a[a.indexOf('-e') + 1]; const p = e === 'production' ? '' : e + ':'; process.stdout.write(JSON.stringify(Object.keys(s).filter((k) => (p ? k.startsWith(p) : !k.includes(':'))).map((k) => ({ name: k.slice(p.length) })))); }
-else if (a[0] === 'secret' && a[1] === 'set') { const e = a[a.indexOf('-e') + 1]; s[(e === 'production' ? '' : e + ':') + a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
+else if (a[0] === 'secret' && a[1] === 'set') { const e = a.includes('-e') ? a[a.indexOf('-e') + 1] : 'repo'; s[(e === 'production' ? '' : e + ':') + a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
 else process.exit(3);`,
   npx: `
 const fs = require('fs'); const a = process.argv.slice(2);
@@ -249,6 +249,17 @@ if (JSON.parse(readFileSync(ghState, 'utf8')).CF_ANALYTICS_TOKEN !== an1[0].valu
 const ran2 = await runIt('node', [...ARGS, '--analytics-token'], env(PARENT));
 const an2 = st.tokens.filter((t) => t.name === 'svc-analytics' && !t.deleted);
 if (ran2.code !== 0 || an2.length !== 1 || an2[0].value === an1[0].value) fail(`見張り用トークンの作り直しで前のを消していない: ${ran2.out}`);
+// --backup-token：D1 Read と DNS Read だけの読み取り用トークンを、リポジトリの秘密 CF_BACKUP_API_TOKEN・CF_ACCOUNT_ID へ。2回目は作り直して前のを消す。wrangler.jsonc は読まない
+const rb1 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--backup-token', '--repo', 'satou-aaaaa/ops-backup'], env(PARENT));
+if (rb1.code !== 0) fail(`--backup-token が失敗: ${rb1.out}`);
+noLeak(rb1.out, '--backup-token');
+const bk1 = st.tokens.filter((t) => t.name === 'svc-backup' && !t.deleted);
+if (bk1.length !== 1 || JSON.stringify(bk1[0].policies.map((x) => x.permission_groups.map((g) => g.id))) !== '[["g-d1r"],["g-zr","g-dnsr"]]') fail(`控え用トークンが読み取り専用の権限だけでない: ${JSON.stringify(bk1)}`);
+const ghb = JSON.parse(readFileSync(ghState, 'utf8'));
+if (ghb['repo:CF_BACKUP_API_TOKEN'] !== bk1[0].value || ghb['repo:CF_ACCOUNT_ID'] !== ACCOUNT) fail('控えの秘密がリポジトリの秘密に入っていない');
+const rb2 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--backup-token', '--repo', 'satou-aaaaa/ops-backup'], env(PARENT));
+const bk2 = st.tokens.filter((t) => t.name === 'svc-backup' && !t.deleted);
+if (rb2.code !== 0 || bk2.length !== 1 || bk2[0].value === bk1[0].value) fail(`控え用トークンの作り直しで前のを消していない: ${rb2.out}`);
 // --staging：検証専用アカウントの Deploy 用トークンを環境 staging に入れ、D1 <name>-stg を作るだけ（メール・Stripe・独自ドメインは触らない）
 const sb = { keys: st.resendKeys.length, hooks: st.hooks.length, widgets: st.widgets.length };
 const r17 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));

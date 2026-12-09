@@ -108,7 +108,7 @@ Chrome が使えないときは、次を /mnt/project-files/notes/todo.md に書
 satou さん「ソフト開発は手作業で止まらないようにしたい」（2026-12-09）。サービスごとの鍵づくり・秘密の登録は `scripts/setup-service.mjs` がまとめてやる。satou さんの手が要るのは、下の「最初の1回だけ」と、Stripe・Google の「サービスごとに残るもの」だけ。
 
 **会社（コエドワークス）のサービスは、会社の Google アカウント（coedoworks.com）で登録し、個人の Gmail と混ぜない**（2026-12-09 satou さん）。外のサービス（Cloudflare・Stripe・Resend・Google Cloud・死活監視など）のアカウントやメンバーも会社のアドレスで作る。
-CI に入れる Cloudflare の鍵は**アカウントのトークン**（Manage Account → Account API Tokens。Setup service が作るもの）にし、ユーザーのトークン（My Profile → API Tokens）を使わない。ユーザーのトークンは、そのユーザーをアカウントから外すと使えなくなる（https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/ ）。無料枠の見張りの鍵も Setup service（`inputs[analytics_token]=true`）で作る。
+CI に入れる Cloudflare の鍵は**アカウントのトークン**（Manage Account → Account API Tokens。Setup service が作るもの）にし、ユーザーのトークン（My Profile → API Tokens）を使わない。ユーザーのトークンは、そのユーザーをアカウントから外すと使えなくなる（https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/ ）。無料枠の見張りの鍵も Setup service（`inputs[analytics_token]=true`）で作る。Cloudflare の外へ控えを置く ops-backup の Actions（cf-backup.yml）用の鍵も Setup service（`--backup-token --repo satou-aaaaa/ops-backup`。D1 Read と DNS Read だけの読み取り専用。ops-backup のリポジトリの秘密 CF_BACKUP_API_TOKEN・CF_ACCOUNT_ID へ）で作る。Actions から起こす入口（coedo-kit の setup-service.yml の `backup_token`）は別 PR。
 
 1. リポジトリ（手順0）と wrangler.jsonc（name・database_name・APP_URL）を先に main に入れる。
    **お金をとるサービスは `<名前>.coedoworks.com` で出す**（workers.dev にしない。無料ゲームは GitHub Pages のまま。docs/decisions/0003）。
