@@ -1,0 +1,41 @@
+name: Service daily
+
+# 有料サービスの「毎朝のお知らせ」を呼ぶ（定額ワークフローの承認待ちの催促・定額評価の締切のお知らせ）。
+# Cloudflare の定期実行（アカウントで5本まで）を使わず、公開リポジトリ（ここ）の Actions から呼ぶので無料枠も使わない
+# （2026-12-09 satou さんがカードで選択。teigaku-flow ADR-0001・teigaku-hyoka ADR-0007）。
+# 呼ぶ先は認証なしの POST /api/cron/daily。同じ人へは1日1通までをサービス側の D1 で止めているので、何回呼んでも二重には送らない。
+# 1回30通まで送り、答えの more が 0 より大きければ続けて呼ぶ（最大5回）。鍵は使わない。
+on:
+  schedule:
+    # 毎日 08:13 JST（= 23:13 UTC 前日）
+    - cron: "13 23 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: service-daily
+  cancel-in-progress: false
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        url:
+          - https://flow.coedoworks.com/api/cron/daily
+          - https://hyoka.coedoworks.com/api/cron/daily
+    steps:
+      - name: 毎朝のお知らせを呼ぶ
+        env:
+          URL: ${{ matrix.url }}
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            body=$(curl -fsS --retry 3 --retry-all-errors --max-time 60 -X POST "$URL")
+            echo "$i: $body"
+            more=$(printf '%s' "$body" | jq -r '.more // 0')
+            [ "$more" -gt 0 ] || break
+          done

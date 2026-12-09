@@ -71,6 +71,7 @@
 | 不安定な検査 Issue | 3つ以上の別々の PR で落ちた検査 → 「不安定な検査: <repo>」（自動で開閉）→ 監督が担当へ1回渡す | `scripts/pr-quality.mjs`（成績表の中で動く）、supervisor.md 7b | 同上 |
 | CI時間 Issue | CI の実行時間（遅い検査） | `ci-time-report.yml`（木曜 05:29 JST）、ルーティン CI の時間短縮 | `repos.txt` |
 | Actions の無料枠 | 非公開リポジトリの Actions の使いすぎ（60% 超え・月末に使い切る見込み）。形の決まり（main への push で検査しない・下書きで回さない・定期は月100回まで・説明だけで出さない）は各サービスの `test/ci-budget.test.js` | `actions-usage.yml`（毎日 09:11 JST）・`scripts/actions-usage.mjs`、手順 [ci-budget.md](../routines/ci-budget.md)、検査は coedo-kit `testing/ci-budget.mjs` | ★ 環境 actions-usage の秘密 USAGE_TOKEN（Plan: Read） |
+| 有料サービスの毎朝のお知らせ | 定額ワークフローの承認待ちの催促・定額評価の締切のお知らせが毎朝出るか（呼ぶ先が落ちていると job が赤） | `service-daily.yml`（毎日 08:13 JST）。呼ぶ先は各サービスの `POST /api/cron/daily`（teigaku-flow ADR-0001・teigaku-hyoka ADR-0007）。サービスを足したら matrix に1行 | 鍵なし |
 | 外から届いた PR | satou-aaaaa でも bot でもない人の開いた PR → Issue「外部から届いた PR」（ラベル「外部PR」、自動で開閉）→ AI はこの Issue が開いているときだけレビューする | `external-prs.yml`（毎日 09:47・15:13 JST）。検索1回だけ | 無し（ラベルはワークフローが作る） |
 | 研究の週次まとめ | 研究リポジトリ3つの1週間の動き（マージした PR・BACKLOG の済み・作業中・保留と再開の条件）→ Issue「研究の週次まとめ」（ラベル「研究まとめ」、前の週は閉じる） | `research-weekly.yml`（日曜 20:45 JST）・`scripts/research-weekly.mjs`（`--self-test` は Lint） | 研究リポジトリが公開で、docs/BACKLOG.md が決まりの形 |
 | このリポジトリの定期実行の失敗 | 週次まとめ・CI時間・成績表・Lint が main で落ちた → ci-failure の Issue（次に成功したら6時間ごとの見回りが閉じる） | `watch-failures.yml`（中身は `ci-failure-issue.yml`） | なし |
