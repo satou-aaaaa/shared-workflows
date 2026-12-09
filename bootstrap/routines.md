@@ -54,8 +54,8 @@
 | LAST TELL ソースの控え（週1） | [last-tell-backup.md](../routines/last-tell-backup.md) | `CRON_TZ=Asia/Tokyo 52 8 * * 0` | LAST TELL |
 | 研究を毎日1件ずつ進める（毎日 14:23） | [research-loop.md](../routines/research-loop.md) | `CRON_TZ=Asia/Tokyo 23 14 * * *`（毎回新しいセッション） | カルカソンヌ（報告の届け先はスレッド「研究を継続して進める仕組みを整える」） |
 | Issue/PR定期対応 (kensetsu-kyoka-toolkit)（月曜 4:35、Sonnet・low） | [sandbox-issue-pr.md](../routines/sandbox-issue-pr.md) | `35 19 * * 0` | ドラえもん（手順の1で sandbox を自分で足す） |
-| ダンジョンボドゲ issue 自動対応（毎朝9:54） | [dungeon-issue.md](../routines/dungeon-issue.md) | `CRON_TZ=Asia/Tokyo 54 9 * * *`（毎回新しいセッション・Google ドライブのコネクタ） | ドラえもん（11/30 にボドゲのプロジェクトから統合。報告の届け先はスレッド「ダンジョンボドゲの issue に自動で対応する」） |
-| 労務の義務パックを毎日よくする（毎日14:47） | [roumu-improve.md](../routines/roumu-improve.md) | `CRON_TZ=Asia/Tokyo 47 14 * * *`（毎回新しいセッション） | ドラえもん（報告の届け先はスレッド「労務の義務パックを自動で育てる」） |
+| ダンジョンボドゲ issue 自動対応（月・木 9:54） | [dungeon-issue.md](../routines/dungeon-issue.md) | `CRON_TZ=Asia/Tokyo 54 9 * * 1,4`（毎回新しいセッション・Google ドライブのコネクタ） | ドラえもん（11/30 にボドゲのプロジェクトから統合。報告の届け先はスレッド「ダンジョンボドゲの issue に自動で対応する」） |
+| 労務の義務パックをよくする（日曜。単独の定期実行は作らない） | [roumu-improve.md](../routines/roumu-improve.md) | なし（service-improve の日曜の回が行う。12-09 トークン節約） | ドラえもん（報告の届け先はスレッド「労務の義務パックを自動で育てる」） |
 | 有料サービスを日替わりで1つずつよくする（毎日13:47） | [service-improve.md](../routines/service-improve.md) | `CRON_TZ=Asia/Tokyo 47 13 * * *`（毎回新しいセッション） | ドラえもん（報告の届け先はスレッド「有料サービスを他社並みに育てる」） |
 | 合成音声の掛け合い解説動画を作る（新しい回を作るたび） | [explainer-video.md](../routines/explainer-video.md) | 定期実行は作らない。解説の制作スレッドが新しい回ごとに読む | 小江戸ゲーム部 |
 

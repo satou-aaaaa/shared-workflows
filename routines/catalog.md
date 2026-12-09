@@ -20,9 +20,9 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | ゲームを作る・1本磨く | [game-dev.md](game-dev.md) | 磨くのは水曜 10:17 JST・新作は下の毎日の回 |
 | 新作ゲームを週3本進める（同時2本まで） | [game-factory.md](game-factory.md) | 月水金 10:37 JST（2026-12-03 トークン節約で毎日から変更） |
 | X（@coedogameclub）の運用 | [x-account.md](x-account.md) | 土曜 10:47 JST |
-| ダンジョンボドゲ issue 自動対応（てつみくんの提案は基本入れる） | [dungeon-issue.md](dungeon-issue.md) | 毎朝 9:54 JST（毎回新しい会話。2026-12-06 にこのプロジェクトで作り直した） |
-| 労務の義務パックを毎日よくする（やることの一覧の上から1つ実装・月曜は競合・値段・使いやすさの見直し） | [roumu-improve.md](roumu-improve.md) | 毎日 14:47 JST（毎回新しい会話） |
-| 有料サービス6つを日替わりで1つずつよくする（各 docs/roadmap.md の上から1つ実装・日曜は1サービスの競合の見直し） | [service-improve.md](service-improve.md) | 毎日 13:47 JST（毎回新しい会話） |
+| ダンジョンボドゲ issue 自動対応（てつみくんの提案は基本入れる） | [dungeon-issue.md](dungeon-issue.md) | 月・木 9:54 JST（毎回新しい会話。2026-12-06 にこのプロジェクトで作り直した。12-09 トークン節約で毎朝から変更） |
+| 労務の義務パックをよくする（やることの一覧の上から1つ実装・毎月1〜7日の回は見直し） | [roumu-improve.md](roumu-improve.md) | 日曜 13:47 JST（service-improve の日曜の回。12-09 トークン節約で毎日 14:47 の定期実行は止めた） |
+| 有料サービス7つを日替わりで1つずつよくする（各 docs/roadmap.md の上から1つ実装・日曜は労務・毎月1〜7日の回は競合の見直し） | [service-improve.md](service-improve.md) | 毎日 13:47 JST（毎回新しい会話） |
 | LAST TELL ソースの控え | [last-tell-backup.md](last-tell-backup.md) | 日曜 8:52 JST |
 | sandbox Issue/PR定期対応（kensetsu-kyoka-toolkit） | [sandbox-issue-pr.md](sandbox-issue-pr.md) | 月曜 4:35 JST |
 | 研究を毎日1件ずつ進める（carcassonne・gem-merchant・isle-routes の研究を日替わり） | [research-loop.md](research-loop.md) | 毎日 14:23 JST（重い計算は各リポジトリの research-run.yml） |
