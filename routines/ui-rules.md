@@ -80,6 +80,8 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 - `contrast`：画面に出た字の色と下の地の色で 4.5:1（大きな字 3:1）を測る（U7。CSS の色の組み合わせだけを見る各サービスの test/design.test.js で見えない、ページごとの色の付け方・opacity の重ね・暗い画面の上書き漏れを見つける）。
 - `targets: "fail"`：24px より小さい押す所を落とす（U5。フッターや 404 の文字だけのリンクも `display: inline-block; padding: 4px 0` などで 24px 以上に）。
 - `h1`：h1 が1つ（U14）。
+- `presets`：見やすさの設定（coedo-kit の ui/a11y.js。文字を大きく・読みやすい字・行と字の間・ふりがな・くっきり）を localStorage に入れた形でも、スマホの幅で測る（行は「画面@390+名前」。はみ出し・隠れ・コントラストなどの決まりだけ。WCAG 1.4.4・1.4.12）。サービスでは次の2つを入れる：
+  `"presets": [{ "name": "a11y", "localStorage": { "coedo-a11y-v1": "{\"fs\":2,\"font\":\"ud\",\"sp\":1,\"ruby\":1}" } }, { "name": "hc", "localStorage": { "coedo-a11y-v1": "{\"color\":\"hc\"}" } }]`
 - 画面はログイン前に出る静的なページだけ（API は 404）。ログインのあとの画面は各サービスの `tools/ui-check.mjs`（E2E）が見る。
 - 機械の検査で見つかるのは問題の半分ほど（Deque の調べで約57%）。画面の作りを変えたら、写し（`tools/ui-check.mjs --shots`）を人か AI が目で見る。
 

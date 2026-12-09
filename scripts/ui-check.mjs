@@ -40,6 +40,9 @@
 //   "contrast": true …………………… 画面に出た字の色と、その下の地の色のコントラストを測り、4.5:1（大きな字は 3:1）に足りなければ落とす（WCAG 1.4.3。U7）
 //   "targets": "fail" ………………… 24px より小さい押す所を、基準が無くても落とす（WCAG 2.2 の 2.5.8。U5）
 //   "h1": true ……………………………… 見出し h1 がちょうど1つでなければ落とす（WCAG 1.3.1・2.4.6。U14）
+//   "presets": [{ "name": "a11y", "localStorage": { "<名前>": "<値>" } }] … 見やすさの設定（文字を大きく・読みやすい字・行と字の間・ふりがな など）を
+//     localStorage に入れた形でも、スマホの幅で測る（表の行は「画面@幅+名前」。基準・ページの長さとは比べず、はみ出し・隠れ・コントラストなどの決まりだけ見る。
+//     WCAG 1.4.4・1.4.12。2026-12-09 satou さん「文字の見やすさ・ディスレクシア対応」。coedo-kit の ui/a11y.js）
 //   rule は contrast・tiny・h1 も使える。
 //   画面ごとの "subscreens": false … data-screen を自前の切り替えで使うページ（# の名前が data-screen と違う）は、# を順に開かず、測りたい # を screens に並べる
 //   許すときは設定ファイルの "allow": [{ "rule": "home-max", "screen": "home@390", "reason": "…" }]（理由の無い許しは置かない）
@@ -183,16 +186,22 @@ function measure({ scopeSel, wantContrast }) {
 }
 
 const schemes = cfg.schemes || ['light'];
+// 測る形：色（schemes）と、見やすさの設定（presets。スマホの幅だけ）
+const variants = [...schemes.map((scheme) => ({ scheme, suf: scheme === 'light' ? '' : scheme })),
+  ...(cfg.presets || []).map((p) => ({ scheme: 'light', preset: p, suf: `+${p.name}` }))];
+// 基準・ページの長さと比べない行（暗い画面・見やすさの設定）
+const extraKey = (k) => /@\d+(dark|\+[\w-]+)$/.test(k);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const results = {};
 const errors = [];
 try {
   for (const s of screens) {
-    for (const scheme of schemes) for (const w of widths) {
-      // 暗い画面はスマホの幅だけ（色は幅で変わらない。時間を半分に）
-      if (scheme === 'dark' && w > 500 && widths.some((x) => x <= 500)) continue;
-      const key = `${s.name}@${w}${scheme === 'light' ? '' : scheme}`;
+    for (const { scheme, preset, suf } of variants) for (const w of widths) {
+      // 暗い画面・見やすさの設定はスマホの幅だけ（色は幅で変わらない。時間を半分に）
+      if ((scheme === 'dark' || preset) && w > 500 && widths.some((x) => x <= 500)) continue;
+      const key = `${s.name}@${w}${suf}`;
       const ctx = await browser.newContext({ viewport: { width: w, height: w <= 500 ? 844 : 768 }, serviceWorkers: 'block', colorScheme: scheme });
+      if (preset) await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) try { localStorage.setItem(k, v); } catch { /* 保存できない */ } }, preset.localStorage || {});
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`${key}: ${String(e.message || e).slice(0, 200)}`));
       const res = await page.goto(new URL(s.path, origin).href, { waitUntil: 'load' });
@@ -220,8 +229,8 @@ try {
           await page.evaluate((h) => { location.hash = h; }, id);
           await page.waitForTimeout(250);
           const shown = await page.evaluate((h) => { const e = document.querySelector(`[data-screen="${CSS.escape(h)}"]`); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
-          if (!shown) throw new Error(`${s.name}#${id}@${w}${scheme === 'light' ? '' : scheme}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
-          results[`${s.name}#${id}@${w}${scheme === 'light' ? '' : scheme}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast });
+          if (!shown) throw new Error(`${s.name}#${id}@${w}${suf}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
+          results[`${s.name}#${id}@${w}${suf}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast });
         }
       }
       await ctx.close();
@@ -262,8 +271,8 @@ for (const [key, r] of Object.entries(results)) {
   if (r.nest && !allowed('page-nest', key)) pg.push(`畳んだ中にさらに畳む ${r.nest}（1段まで。U12）`);
   if (r.dest > PAGE_DEST && !allowed('page-dest', key)) pg.push(`ホームのほかの画面 ${r.dest}（${PAGE_DEST} まで。U12）`);
   const strict = r.split || cfg.pages === 'fail';
-  if (pg.length) { if (strict) bad.push(...pg); else warns.push(`${key}: ${pg.join('、')}`); }
-  if (baseline && !/@\d+dark$/.test(key)) {
+  if (pg.length && !/\+[\w-]+$/.test(key)) { if (strict) bad.push(...pg); else warns.push(`${key}: ${pg.join('、')}`); }
+  if (baseline && !extraKey(key)) {
     if (b) {
       if (r.first > b.first + 1) bad.push(`押せる部品 ${b.first}→${r.first}（基準 +1 まで。足すなら同じ画面で別のものを減らすか畳む）`);
       if (r.tiny.length > b.tiny) bad.push(`24px 未満の押す所 ${b.tiny}→${r.tiny.length}（${r.tiny.join(' / ')}）`);
@@ -283,7 +292,7 @@ if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMA
 if (warns.length) console.log(`\n${warns.map((x) => `::warning::ページを分けるとよい（U10〜U12）: ${x}`).join('\n')}`);
 if (update) {
   if (!basePath) { console.error('設定に baseline が無いので書けません'); process.exit(2); }
-  const out = Object.fromEntries(Object.entries(results).filter(([k]) => !/@\d+dark$/.test(k)).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));
+  const out = Object.fromEntries(Object.entries(results).filter(([k]) => !extraKey(k)).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));
   writeFileSync(basePath, JSON.stringify(out, null, 2) + '\n');
   console.log(`\n基準を書きました: ${cfg.baseline}（上げた理由を PR 本文に書く）`);
 } else if (fails.length) {
