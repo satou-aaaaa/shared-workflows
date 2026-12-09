@@ -4,7 +4,7 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
-//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…]
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
 //
 // 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
@@ -29,6 +29,8 @@
 //  5. Resend の送信だけの鍵（ドメインを限る）を作り、Worker の秘密 RESEND_API_KEY へ（https://resend.com/docs/api-reference/api-keys/create-api-key ）
 //  6. Stripe の商品・価格（lookup_key で二重に作らない）と Webhook。Webhook の秘密は作ったときしか返らないので、その場で Worker へ
 //     （https://docs.stripe.com/api/webhook_endpoints/object の secret「Only returned at creation」）
+//  6b. --turnstile なら Turnstile のウィジェット（名前は Worker 名・managed）を作り、秘密を Worker の TURNSTILE_SECRET_KEY へ、サイトキー（公開してよい）は表示する
+//     （POST /accounts/{id}/challenges/widgets、権限 Turnstile Sites Write。https://developers.cloudflare.com/turnstile/get-started/widget-management/api/ ）
 //  7. --admin-token なら ADMIN_TOKEN（ランダム48字）を GitHub の環境の秘密へ
 //  8. Google のログイン（OAuth クライアント）は API で作れない。リダイレクト URI を表示するだけ
 // 値は gh / wrangler の標準入力で渡す（put-secrets.sh と同じ）。検査は scripts/check-setup-service.mjs。
@@ -64,6 +66,7 @@ function parseArgs(argv) {
     else if (x === '--config') a.config = rest.shift();
     else if (x === '--domain') a.domain = rest.shift();
     else if (x === '--rotate-deploy-token') a.rotate = true;
+    else if (x === '--turnstile') a.turnstile = (rest.shift() || '').split(',').filter(Boolean);
     else if (x.startsWith('-')) die(`知らない指定: ${x}`);
     else if (!a.name) a.name = x;
     else die(`名前は1つだけ: ${x}`);
@@ -78,6 +81,7 @@ function parseArgs(argv) {
     return { key: m[1], product: m[2], yen: Number(m[3]) };
   });
   if (a.domain !== undefined && !/^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/.test(a.domain)) die(`--domain はサブドメインまで書く（例 hyoka.coedoworks.com）: ${a.domain}`);
+  for (const d of a.turnstile || []) if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) die(`--turnstile はドメインを , で区切る（例 coedoworks.com）: ${d}`);
   for (const [k, v] of Object.entries(process.env)) if (/KEY|TOKEN|MAKER/.test(k) && v && argv.includes(v)) die(`${k} の値を引数に書かない（履歴に残る）`);
   return a;
 }
@@ -165,7 +169,7 @@ async function main() {
   const ZONE_PERMS = ['Zone Read', 'Workers Routes Write'];
   const zonePolicy = (resources) => ({ effect: 'allow', permission_groups: ZONE_PERMS.map((n) => ({ id: gid(n) })), resources });
   // 一時トークンは、ゾーンの ID を引くためにこのアカウントのゾーンを読める（1時間で切れる・最後に消す）
-  const tmpPolicies = [...policy(DEPLOY_PERMS), ...(domain ? [zonePolicy({ [`com.cloudflare.api.account.${account}`]: { 'com.cloudflare.api.account.zone.*': '*' } })] : [])];
+  const tmpPolicies = [...policy(a.turnstile?.length ? [...DEPLOY_PERMS, 'Turnstile Sites Write'] : DEPLOY_PERMS), ...(domain ? [zonePolicy({ [`com.cloudflare.api.account.${account}`]: { 'com.cloudflare.api.account.zone.*': '*' } })] : [])];
   const tmp = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: {
     name: `setup-${a.name}-tmp`, policies: tmpPolicies, expires_on: new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'),
   } });
@@ -279,6 +283,24 @@ async function main() {
     if (workerHas.has('STRIPE_SECRET_KEY')) report.skipped.push('STRIPE_SECRET_KEY（Worker にもうある）');
     else if (process.env.STRIPE_WORKER_KEY) workerSecretPut(t, account, worker, 'STRIPE_SECRET_KEY', process.env.STRIPE_WORKER_KEY);
     else if (a.plans.length) report.manual.push('STRIPE_SECRET_KEY：Stripe の鍵は API で作れない。そのアカウントの制限付きキーを画面で作り、STRIPE_WORKER_KEY で渡す');
+
+    // 6b. Turnstile（問い合わせフォームのロボットよけ）
+    if (a.turnstile?.length) {
+      const list = await cf(`/accounts/${account}/challenges/widgets?per_page=50`, t);
+      let w = list.find((x) => x.name === worker);
+      let secret;
+      if (!w) {
+        w = await cf(`/accounts/${account}/challenges/widgets`, t, { method: 'POST', body: { name: worker, domains: a.turnstile, mode: 'managed' } });
+        secret = w.secret;
+        report.done.push(`Turnstile のウィジェット ${worker}（${a.turnstile.join('・')}）`);
+      } else report.skipped.push(`Turnstile のウィジェット ${worker}（もうある）`);
+      if (workerHas.has('TURNSTILE_SECRET_KEY')) report.skipped.push('TURNSTILE_SECRET_KEY（Worker にもうある）');
+      else {
+        secret ||= (await cf(`/accounts/${account}/challenges/widgets/${w.sitekey}`, t)).secret;
+        workerSecretPut(t, account, worker, 'TURNSTILE_SECRET_KEY', hide(secret));
+      }
+      report.info.push(`TURNSTILE_SITE_KEY = ${w.sitekey}（公開してよい値。フォームの data-sitekey に）`);
+    }
 
     // 7. 合言葉
     if (a.adminToken) {
