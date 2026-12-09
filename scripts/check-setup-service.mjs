@@ -38,7 +38,7 @@ const server = createServer((req, res) => {
       const cp = p.slice(3);
       const isMaker = auth === `Bearer ${PARENT.CF_TOKEN_MAKER}`;
       const tmp = st.tokens.find((t) => t.name.endsWith('-tmp') && !t.deleted && auth === `Bearer ${t.value}`);
-      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }, { id: 'g-ts', name: 'Turnstile Sites Write' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }, { id: 'g-ts', name: 'Turnstile Sites Write' }, { id: 'g-aa', name: 'Account Analytics Read' }]);
       if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'GET' && isMaker) return ok(st.tokens.filter((t) => !t.deleted).map(({ value, ...t }) => ({ status: 'active', ...t })));
       if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'PUT' && isMaker) {
         const t = st.tokens.find((x) => x.id === cp.split('/').pop() && !x.deleted); if (!t) return send(404, { success: false, errors: [{ code: 1, message: 'no token' }] });
@@ -235,6 +235,16 @@ delete st.worker.AUTH_ENC_KEY;
 const ra19 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
 if (ra19.code !== 0 || st.worker.AUTH_ENC_KEY || !ra19.out.includes('✋ AUTH_ENC_KEY')) fail(`GitHub に控えがあるのに新しく作った: ${ra19.out}`);
 st.worker.AUTH_ENC_KEY = ak;
+// --analytics-token：Account Analytics Read だけのアカウントのトークンを GitHub の CF_ANALYTICS_TOKEN へ。2回目は作り直して前のを消す
+const ran1 = await runIt('node', [...ARGS, '--analytics-token'], env(PARENT));
+if (ran1.code !== 0) fail(`--analytics-token が失敗: ${ran1.out}`);
+noLeak(ran1.out, '見張り用トークン');
+const an1 = st.tokens.filter((t) => t.name === 'svc-analytics' && !t.deleted);
+if (an1.length !== 1 || JSON.stringify(an1[0].policies.map((x) => x.permission_groups.map((g) => g.id))) !== '[["g-aa"]]') fail('見張り用トークンが Account Analytics Read だけの1つでない');
+if (JSON.parse(readFileSync(ghState, 'utf8')).CF_ANALYTICS_TOKEN !== an1[0].value) fail('CF_ANALYTICS_TOKEN が GitHub に届いていない');
+const ran2 = await runIt('node', [...ARGS, '--analytics-token'], env(PARENT));
+const an2 = st.tokens.filter((t) => t.name === 'svc-analytics' && !t.deleted);
+if (ran2.code !== 0 || an2.length !== 1 || an2[0].value === an1[0].value) fail(`見張り用トークンの作り直しで前のを消していない: ${ran2.out}`);
 // --staging：検証専用アカウントの Deploy 用トークンを環境 staging に入れ、D1 <name>-stg を作るだけ（メール・Stripe・独自ドメインは触らない）
 const sb = { keys: st.resendKeys.length, hooks: st.hooks.length, widgets: st.widgets.length };
 const r17 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));

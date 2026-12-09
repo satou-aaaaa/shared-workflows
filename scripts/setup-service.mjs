@@ -4,7 +4,7 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
-//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--staging] [--auth-key]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token] [--turnstile coedoworks.com,…] [--staging] [--auth-key] [--analytics-token]
 // --staging：検証サイト（coedo-kit docs/design/0002-staging-sites.md）。親の鍵は検証専用アカウントのもの。GitHub の環境 staging に Deploy 用トークンを入れ、
 //   D1 <database_name>-stg を作るだけ（Worker は <name>-staging。メール・Stripe・Turnstile・独自ドメイン・Google は検証では使わない：ADR-0007）。
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
@@ -35,6 +35,9 @@
 //     （POST /accounts/{id}/challenges/widgets、権限 Turnstile Sites Write。https://developers.cloudflare.com/turnstile/get-started/widget-management/api/ ）
 //  6c. --auth-key なら AUTH_ENC_KEY（ログインの2要素の秘密を暗号にする鍵・ランダム32バイトの base64）を作り、Worker の秘密と GitHub の環境の秘密（控え）へ。
 //     Worker にもうあれば作り直さない（変えると登録済みの認証アプリが使えなくなる。coedo-kit kit/totp.js）。
+//  6d. --analytics-token なら、無料枠の見張り（coedo-kit Usage watch）用に Account Analytics Read だけのアカウントのトークン <名前>-analytics を作り、
+//     GitHub の環境の秘密 CF_ANALYTICS_TOKEN へ。前に作った <名前>-analytics は消す。ユーザーのトークン（My Profile）はユーザーを外すと使えなくなるので、
+//     CI の鍵はアカウントのトークンにそろえる（https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/ 。2026-12-09 会社アカウントへの移行）
 //  7. --admin-token なら ADMIN_TOKEN（ランダム48字）を GitHub の環境の秘密へ
 //  8. Google のログイン（OAuth クライアント）は API で作れない。リダイレクト URI を表示するだけ
 // 値は gh / wrangler の標準入力で渡す（put-secrets.sh と同じ）。検査は scripts/check-setup-service.mjs。
@@ -65,6 +68,7 @@ function parseArgs(argv) {
     else if (x === '--plan') a.plans.push(rest.shift());
     else if (x === '--admin-token') a.adminToken = true;
     else if (x === '--auth-key') a.authKey = true;
+    else if (x === '--analytics-token') a.analytics = true;
     else if (x === '--no-d1') a.d1 = false;
     else if (x === '--mail-domain') a.mailDomain = rest.shift();
     else if (x === '--app-url') a.appUrl = rest.shift();
@@ -238,6 +242,20 @@ async function main() {
     }
     if (ghHas.has('CLOUDFLARE_ACCOUNT_ID')) report.skipped.push('CLOUDFLARE_ACCOUNT_ID（GitHub にもうある）');
     else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account, a.ghEnv);
+
+    // 3b. 無料枠の見張り用（Account Analytics Read だけ）。作り直すたびに前のものを消す
+    if (a.analytics) {
+      const aname = `${a.name}-analytics`;
+      const prev = (await cf(`/accounts/${account}/tokens?per_page=50`, maker)).filter((x) => x.name === aname);
+      const at = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: aname, policies: policy(['Account Analytics Read']) } });
+      ghSecretSet(a.repo, 'CF_ANALYTICS_TOKEN', hide(at.value), a.ghEnv);
+      report.done.push(`見張り用トークン ${aname}（Account Analytics Read だけ）を GitHub の環境の秘密 CF_ANALYTICS_TOKEN へ`);
+      for (const o of prev) {
+        const d = await http(CF, `/accounts/${account}/tokens/${o.id}`, { method: 'DELETE', token: maker });
+        (d.json.success ? report.done : report.manual).push(`前の見張り用トークンを${d.json.success ? '消した' : `消せなかった（画面で消す）: ${cfErr(d)}`}`);
+      }
+      report.info.push('ユーザーのトークン（My Profile）で作った前の見張り用トークンがあれば、Cloudflare の画面で消す');
+    }
 
     // 4. D1
     // wrangler.jsonc に d1_databases が無い Worker（静的ページだけ）には作らない（2026-12-09 zairyu-kigen で作りかけた）
