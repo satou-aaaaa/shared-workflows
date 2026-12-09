@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // setup-service.mjs / setup-service.sh を、偽の Cloudflare・Resend・Stripe（この中の HTTP サーバー）と偽の gh・npx で確かめる。
 // 見ること：鍵の値が画面・引数に出ない／値が標準入力でそのまま届く／2回目は何も作らない／一時トークンを消す／権限は Deploy に要る2つだけ。
+// 独自ドメイン：Deploy 用トークンにそのゾーンだけの権限を足す／Webhook を新しい宛先へ移し、前の workers.dev の宛先を止める。
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, chmodSync, rmSync, existsSync } from 'node:fs';
@@ -18,7 +19,8 @@ const PARENT = { CF_TOKEN_MAKER: 'cf_MAKER_DO_NOT_SHOW_1', CLOUDFLARE_ACCOUNT_ID
 let seq = 0;
 const issued = []; // サーバーが出した秘密の値
 const make = (p) => { const v = `${p}_ISSUED_${++seq}_DO_NOT_SHOW`; issued.push(v); return v; };
-const st = { tokens: [], d1: [], resendKeys: [], products: [], prices: [], hooks: [], worker: {} };
+const st = { tokens: [], d1: [], resendKeys: [], products: [], prices: [], hooks: [], worker: {}, puts: 0 };
+const ZONE = 'z'.repeat(32);
 
 const server = createServer((req, res) => {
   let body = '';
@@ -36,7 +38,12 @@ const server = createServer((req, res) => {
       const cp = p.slice(3);
       const isMaker = auth === `Bearer ${PARENT.CF_TOKEN_MAKER}`;
       const tmp = st.tokens.find((t) => t.name.endsWith('-tmp') && !t.deleted && auth === `Bearer ${t.value}`);
-      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }, { id: 'g-zr', name: 'Zone Read' }, { id: 'g-wr', name: 'Workers Routes Write' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'GET' && isMaker) return ok(st.tokens.filter((t) => !t.deleted).map(({ value, ...t }) => ({ status: 'active', ...t })));
+      if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'PUT' && isMaker) {
+        const t = st.tokens.find((x) => x.id === cp.split('/').pop() && !x.deleted); if (!t) return send(404, { success: false, errors: [{ code: 1, message: 'no token' }] });
+        Object.assign(t, json()); st.puts++; return ok({ id: t.id });
+      }
       if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'POST' && isMaker) {
         const t = { id: `tok${seq}`, ...json(), value: make('cftoken') }; st.tokens.push(t); return ok({ id: t.id, value: t.value });
       }
@@ -48,6 +55,11 @@ const server = createServer((req, res) => {
       if (cp === `/accounts/${ACCOUNT}/tokens/verify` && tmp) return ok({ id: tmp.id, status: 'active' });
       if (!tmp) return send(403, { success: false, errors: [{ code: 10000, message: 'Authentication error' }] });
       if (cp === `/accounts/${ACCOUNT}/d1/database` && u.searchParams.get('per_page')) return ok([]);
+      if (cp === '/zones') {
+        const canRead = tmp.policies.some((x) => x.permission_groups.some((g) => g.id === 'g-zr') && x.resources[`com.cloudflare.api.account.${ACCOUNT}`]?.['com.cloudflare.api.account.zone.*']);
+        if (!canRead) return send(403, { success: false, errors: [{ code: 9109, message: 'Unauthorized to access requested resource' }] });
+        return ok(u.searchParams.get('name') === 'coedoworks.com' ? [{ id: ZONE, name: 'coedoworks.com', status: 'active' }] : []);
+      }
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'GET') return ok(st.d1.filter((d) => d.name === u.searchParams.get('name')));
       if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'POST') { const d = { name: json().name, uuid: `d1-uuid-${seq++}` }; st.d1.push(d); return ok(d); }
       if (cp === `/accounts/${ACCOUNT}/workers/scripts/svc/secrets`) {
@@ -67,7 +79,8 @@ const server = createServer((req, res) => {
       if (sp === '/prices' && req.method === 'GET') return send(200, { data: st.prices.filter((x) => x.lookup_key === u.searchParams.get('lookup_keys[]')) });
       if (sp === '/products') { const x = { id: `prod_${seq++}`, ...form() }; st.products.push(x); return send(200, x); }
       if (sp === '/prices') { const x = { id: `price_${seq++}`, livemode: false, ...form() }; st.prices.push(x); return send(200, x); }
-      if (sp === '/webhook_endpoints' && req.method === 'GET') return send(200, { data: st.hooks.map(({ secret, ...h }) => h) });
+      if (sp === '/webhook_endpoints' && req.method === 'GET') return send(200, { data: st.hooks.map(({ secret, ...h }) => ({ status: 'enabled', ...h })) });
+      if (sp.startsWith('/webhook_endpoints/')) { const h = st.hooks.find((x) => x.id === sp.split('/').pop()); if (form().disabled === 'true') h.status = 'disabled'; return send(200, h); }
       if (sp === '/webhook_endpoints') { const h = { id: `we_${seq++}`, ...form(), secret: make('whsec') }; st.hooks.push(h); return send(200, h); }
     }
     send(404, { error: { message: `no route ${p}` } });
@@ -80,13 +93,15 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const bin = join(dir, 'bin');
 const ghState = join(dir, 'gh-secrets.json');
 writeFileSync(ghState, '{}');
-const wranglerJsonc = '{ "name": "svc", "d1_databases": [{ "database_name": "svc", "database_id": "00000000-0000-0000-0000-000000000000" }], "vars": { "APP_URL": "https://svc.example.workers.dev" } }';
+const wranglerFile = join(dir, 'wrangler.jsonc');
+const setWrangler = (extra) => writeFileSync(wranglerFile, `{ "name": "svc", ${extra} "d1_databases": [{ "database_name": "svc", "database_id": "00000000-0000-0000-0000-000000000000" }], "vars": { "APP_URL": "${extra ? 'https://svc.coedoworks.com' : 'https://svc.example.workers.dev'}" } }`);
+setWrangler('');
 const fake = {
   gh: `
 const fs = require('fs'); const a = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'gh ' + a.join(' ') + '\\n');
 const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
-if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(${JSON.stringify(wranglerJsonc)});
+if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(fs.readFileSync(${JSON.stringify(wranglerFile)}, 'utf8'));
 else if (a[0] === 'api') {}
 else if (a[0] === 'secret' && a[1] === 'list') process.stdout.write(JSON.stringify(Object.keys(s).map((name) => ({ name }))));
 else if (a[0] === 'secret' && a[1] === 'set') { s[a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
@@ -141,6 +156,8 @@ if (st.prices[0].unit_amount !== '1980' || st.prices[0].currency !== 'jpy' || st
 if (!r1.out.includes(`STRIPE_PRICE_FLAT = ${st.prices[0].id}`)) fail('価格 ID を表示していない');
 if (!r1.out.includes(st.d1[0].uuid)) fail('D1 の ID を表示していない');
 if (!r1.out.includes('/api/auth/google/callback')) fail('Google のリダイレクト URI を表示していない');
+if (!r1.out.includes('workers.dev のまま')) fail('有料サービスが workers.dev のままなのに知らせていない');
+if (st.tokens.find((t) => t.name === 'setup-svc-tmp').policies.length !== 1) fail('独自ドメインが無いのに一時トークンにゾーンの権限を付けた');
 
 // 2回目：何も新しく作らない（一時トークンだけ）
 const before = { tokens: st.tokens.length, d1: st.d1.length, keys: st.resendKeys.length, prices: st.prices.length, hooks: st.hooks.length };
@@ -150,6 +167,33 @@ noLeak(r2.out, '2回目');
 if (st.tokens.length !== before.tokens + 1 || st.d1.length !== before.d1 || st.resendKeys.length !== before.keys || st.prices.length !== before.prices || st.hooks.length !== before.hooks) fail('2回目に二重に作った');
 if (st.tokens.some((t) => t.name.endsWith('-tmp') && !t.deleted)) fail('2回目の一時トークンを消していない');
 if (!r2.out.includes('↷')) fail('2回目に「もうある」を出していない');
+
+// 独自ドメイン：wrangler.jsonc に routes の custom_domain を入れて APP_URL を変えたあと
+setWrangler('"routes": [{ "pattern": "svc.coedoworks.com", "custom_domain": true }],');
+const oldHook = st.hooks[0]; const deployValue = deploy.value;
+const r9 = await runIt('node', ARGS, env(PARENT));
+if (r9.code !== 0) fail(`独自ドメインの回が失敗: ${r9.out}`);
+noLeak(r9.out, '独自ドメインの回');
+const dep2 = st.tokens.find((t) => t.name === 'svc-deploy' && !t.deleted);
+if (dep2.value !== deployValue || JSON.parse(readFileSync(ghState, 'utf8')).CLOUDFLARE_API_TOKEN !== deployValue) fail('権限を足すだけのはずが、Deploy 用トークンが変わった');
+const zp = dep2.policies.find((x) => x.resources[`com.cloudflare.api.account.zone.${ZONE}`]);
+if (!zp || JSON.stringify(zp.permission_groups.map((g) => g.id)) !== '["g-zr","g-wr"]' || dep2.policies.length !== 2) fail(`Deploy 用トークンに、そのゾーンだけの Zone Read と Workers Routes Write が付いていない: ${JSON.stringify(dep2.policies)}`);
+const newHook = st.hooks.find((h) => h.url === 'https://svc.coedoworks.com/api/stripe/webhook');
+if (!newHook || st.worker.STRIPE_WEBHOOK_SECRET !== newHook.secret) fail('Webhook を新しい宛先に作って秘密を入れ替えていない');
+if (oldHook.status !== 'disabled') fail('前の workers.dev の Webhook を止めていない');
+if (r9.out.includes('workers.dev のまま')) fail('独自ドメインにしたのに workers.dev の知らせを出した');
+const puts = st.puts; const hooksN = st.hooks.length;
+const r10 = await runIt('node', ARGS, env(PARENT));
+if (r10.code !== 0 || st.puts !== puts || st.hooks.length !== hooksN) fail(`独自ドメインの2回目に何か変えた: ${r10.out}`);
+// 作り直し：新しいトークンを入れ、前のを消す
+const r11 = await runIt('node', [...ARGS, '--rotate-deploy-token'], env(PARENT));
+if (r11.code !== 0) fail(`--rotate-deploy-token が失敗: ${r11.out}`);
+noLeak(r11.out, '作り直し');
+const dep3 = st.tokens.filter((t) => t.name === 'svc-deploy' && !t.deleted);
+if (dep3.length !== 1 || dep3[0].value === deployValue || JSON.parse(readFileSync(ghState, 'utf8')).CLOUDFLARE_API_TOKEN !== dep3[0].value) fail('作り直しで、新しいトークンだけが残って GitHub に入っていない');
+const r12 = await runIt('node', [...ARGS, '--domain', 'bad'], env(PARENT));
+if (r12.code === 0) fail('--domain にサブドメインでないものを受けた');
+setWrangler('');
 
 // --config：リポジトリの中の別の wrangler.jsonc を読む・外を指す道は断る
 const r7 = await runIt('node', [...ARGS, '--config', 'services/x/wrangler.jsonc'], env(PARENT));
