@@ -53,6 +53,7 @@
 | 仕組み | 見つけるもの | どこ | 立ち上げで要るもの |
 | --- | --- | --- | --- |
 | Post-deploy check（自動の差し戻し） | 公開したページの 404・JavaScript エラー → タグ last-good の版に戻す PR を自動マージ（点検の要るファイルは hold_paths で人へ。必須チェックがあれば recheck で検査を起こして待つ） | `post-deploy.yml`・`scripts/smoke.mjs` | 呼び出し側。最初の公開で last-good ができる |
+| Staging（検証サイト） | 検証サイトへ出すときの、テストの失敗・検証の DB 以外を指す設定（名前が -stg で終わらない・env.staging が無い）・出したあと /api/health が答えない。毎週 DB を空にする | `staging.yml`・呼び出しは `template/docs/staging-workflow.yml`・鍵は `scripts/setup-service.mjs --staging`（`check-setup-service.mjs`） | 検証専用の Cloudflare アカウントの親の鍵（coedo-kit の環境 service-setup の `CF_STG_TOKEN_MAKER`・`CF_STG_ACCOUNT_ID`）。設計は coedo-kit の docs/design/0002-staging-sites.md |
 | Site watch | 公開ページが 200 で開けない | `site-watch.yml` | 呼び出し側の `paths` |
 | Lighthouse | 速さ・使いやすさの点数の低下 | `lighthouse.yml` | 公開後に1回測って `baseline` を置く |
 | Link check | リンク切れ | `link-check.yml` | 呼び出し側の `files` |
