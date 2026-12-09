@@ -57,4 +57,5 @@ if grep -rn 'gh issue list.*-[-]search' .github/workflows template/.github/workf
 # 半端な状態で apt まで止まる（incidents/2026-11-27-qa-apt-keep-breaks-order.md）
 if grep -rnE 'sudo[[:space:]]+dpkg[[:space:]]+-i[[:space:]]' .github/workflows template/.github/workflows | grep -v -- '--auto-deconfigure'; then echo "✗ dpkg -i には --auto-deconfigure を付ける（取り置きの .deb の入れる順で止まらないように）" >&2; exit 1; fi
 bash scripts/check-setup-template.sh
+bash scripts/check-put-secrets.sh
 echo "✓ 確認が通った"
