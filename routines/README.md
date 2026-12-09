@@ -28,6 +28,7 @@
 | [game-dev.md](game-dev.md) | ゲームを作る・1本磨く（要点。表・研究・詳しい注意は [game-dev-detail.md](game-dev-detail.md)） | 磨くのは週1（水曜 10:17 JST）・新作は game-factory.md の毎日の回 |
 | [game-factory.md](game-factory.md) | 新作ゲームを毎日1本ずつ進める（候補の列・同時2本まで・最新のひな形から） | 毎日 10:37 JST |
 | [research-loop.md](research-loop.md) | 研究を毎日1件ずつ進める（ボードゲーム AI の研究リポジトリ3つを日替わり・一覧 docs/BACKLOG.md・重い計算は research-run.yml） | 毎日 14:23 JST |
+| [service-improve.md](service-improve.md) | 有料サービス6つを日替わりで1つずつよくする（各 docs/roadmap.md の上から1つ・日曜は競合の見直し。労務は roumu-improve.md） | 毎日 13:47 JST |
 | [freshness.md](freshness.md) | ゲームの古くなる情報の見直し（台帳は ../freshness.md、見張りは Freshness が火曜 05:43 JST に Issue へ） | 週1（火曜 10:43 JST） |
 | [game-fun.md](game-fun.md) | ゲームのおもしろさの見直し（AI が2本遊び、簡単すぎ・単調な所を直す。台帳は ../fun-review.md） | 週1（月曜 15:47 JST） |
 | [ci-speedup.md](ci-speedup.md) | CI の時間短縮（集計は CI time report が木曜 05:29 JST に Issue「CI時間」へ） | 週1（木曜 10:26 JST） |
