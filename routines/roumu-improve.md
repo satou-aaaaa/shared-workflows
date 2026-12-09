@@ -11,7 +11,7 @@
 - GitHub（`gh api` の REST。PR・Check の結果・マージ）。
 - Web 検索（実装の前に公式の説明や専門家の記事を確かめる。月1の見直し）。
 - Playwright（画面の確認。クラウドに入っている）。
-- 報告：`message_thread` でスレッド「労務の義務パックを自動で育てる」（thread_id `cmsg_016UVA486uC94U5oEaJWAobrDQxpCKvwnossWAbvotEGwE`）へ。satou さんに決めてもらうことは `request_decision` のカード。Claude 以外は `tool-map.md` の置き換え先。
+- 報告：`message_coordinator` で調整役へ（2026-12-09 から。長いスレッドを起こすとトークンが高くつくため）。satou さんに決めてもらうことは `request_decision` のカード。Claude 以外は `tool-map.md` の置き換え先。
 
 ## 手順
 1. `git clone https://github.com/satou-aaaaa/roumu-gimu-pack /home/claude/roumu`（あれば `git -C /home/claude/roumu fetch origin main`）。リポジトリの `AGENTS.md` と `docs/roadmap.md` を読む。
@@ -23,7 +23,7 @@
 7. 確かめる：`npm test`、`node tools/site.mjs --check`（ページを足したら先に `node tools/site.mjs`）、`npx -y wrangler@4.171.0 deploy --dry-run --outdir dist`。画面を変えたら Playwright でスマホ幅（390px）を開き、JS エラーが無いことを見る。
 8. PR を出す（題は `[自動改善] <何が変わるか>`、本文に出典と確かめたこと）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/roumu-gimu-pack/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
 9. マージ後、Actions「Deploy」が ✅ か見る（`gh api "repos/satou-aaaaa/roumu-gimu-pack/actions/runs?branch=main&per_page=3"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
-10. 報告：マージ・質問・失敗があった回だけ、報告先スレッドへ `message_thread` で「satouさんに次の文をそのまま post_message で伝えてください（ほかの作業はしない）：〈文〉」。文は1件1行（やったこと・PR リンク）。何も無い回は送らない。
+10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（やったこと・PR リンク）。何も無い回は送らない。
 
 ## 月1の見直し（毎月1〜7日の回）
 1. 競合：「義務と期限」を扱うサービス（SmartHR・freee 人事労務・マネーフォワード クラウド・ストレスチェックの外部サービス）と社労士の顧問料の、値段と新機能を検索する。こちらに無くて50人未満の会社が困るものがあれば、出典つきで `docs/roadmap.md` に1行足す。
