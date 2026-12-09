@@ -222,6 +222,19 @@ if (r16.code !== 0 || st.widgets.length !== 1 || st.worker.TURNSTILE_SECRET_KEY 
 noLeak(r16.out, 'Turnstile 2回目');
 if (st.tokens.find((t) => t.name === 'svc-deploy' && !t.deleted).policies.some((x) => x.permission_groups.some((g) => g.id === 'g-ts'))) fail('Deploy 用トークンに Turnstile の権限が付いた（一時トークンだけでよい）');
 
+// --auth-key：32バイトの base64 を Worker と GitHub（控え）へ同じ値で。2回目は作り直さない
+const ra17 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra17.code !== 0) fail(`--auth-key が失敗: ${ra17.out}`);
+const ak = st.worker.AUTH_ENC_KEY;
+if (!ak || Buffer.from(ak, 'base64').length !== 32) fail('AUTH_ENC_KEY が32バイトの base64 でない');
+if (JSON.parse(readFileSync(ghState, 'utf8')).AUTH_ENC_KEY !== ak) fail('AUTH_ENC_KEY の控えが GitHub に同じ値で入っていない');
+if (ra17.out.includes(ak)) fail('AUTH_ENC_KEY の値が画面に出た');
+const ra18 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra18.code !== 0 || st.worker.AUTH_ENC_KEY !== ak || !ra18.out.includes('AUTH_ENC_KEY（Worker にもうある')) fail(`--auth-key の2回目に作り直した: ${ra18.out}`);
+delete st.worker.AUTH_ENC_KEY;
+const ra19 = await runIt('node', [...ARGS, '--auth-key'], env(PARENT));
+if (ra19.code !== 0 || st.worker.AUTH_ENC_KEY || !ra19.out.includes('✋ AUTH_ENC_KEY')) fail(`GitHub に控えがあるのに新しく作った: ${ra19.out}`);
+st.worker.AUTH_ENC_KEY = ak;
 // --staging：検証専用アカウントの Deploy 用トークンを環境 staging に入れ、D1 <name>-stg を作るだけ（メール・Stripe・独自ドメインは触らない）
 const sb = { keys: st.resendKeys.length, hooks: st.hooks.length, widgets: st.widgets.length };
 const r17 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));
