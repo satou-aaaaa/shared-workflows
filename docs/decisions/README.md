@@ -1,0 +1,10 @@
+# 決めたことの記録（ADR）の一覧
+
+<!-- node <shared-workflows>/scripts/design-doc.mjs index . で作り直す。手で直さない（Design doc の検査が古さを見る） -->
+
+採用した ADR の本文は書き換えない。変えるときは新しい ADR を作って置き換える（shared-workflows の routines/dev-flow.md「ADR」）。
+
+| 番号 | 決めたこと | 状態 | 日付 | 取り消しやすさ | 見直す日 |
+| --- | --- | --- | --- | --- | --- |
+| [ADR-0001](0001-call-parts-at-main.md) | 共通部品は SHA でなく @main で呼ぶ | 採用 | 2026-11-07 | 戻しやすい | 2027-06-01 |
+| [ADR-0002](0002-design-docs-and-adr.md) | 新しいシステムはデザインドックから始め、大事な決めごとは ADR に残す | 採用 | 2026-12-09 | 戻しやすい | 2027-06-09 |
