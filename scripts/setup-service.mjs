@@ -178,8 +178,9 @@ async function main() {
   const appUrl = a.staging ? '' : (a.appUrl || pick(/"APP_URL"\s*:\s*"([^"]+)"/) || '').replace(/\/$/, '');
   const domain = a.staging ? '' : (a.domain || pick(/"pattern"\s*:\s*"([^"/*]+)"\s*,\s*"custom_domain"\s*:\s*true/) || '');
   const zoneName = domain.split('.').slice(-2).join('.');
-  if (/\.workers\.dev$/.test(new URL(appUrl || 'https://x.invalid').hostname) && a.plans.length) {
-    report.manual.push('APP_URL が workers.dev のまま。有料サービスは coedoworks.com のサブドメインで出す（shared-workflows の docs/decisions/0003）。wrangler.jsonc に routes の custom_domain と APP_URL を入れる PR のあと、もう一度動かす');
+  // 値段（--plan）が無い自社用の画面（帳簿など）も、人が開くアドレス（APP_URL）があれば同じ（incidents/2026-12-09-books-on-workers-dev.md）
+  if (/\.workers\.dev$/.test(new URL(appUrl || 'https://x.invalid').hostname)) {
+    report.manual.push('APP_URL が workers.dev のまま。会社のサービス（有料も自社用も）は coedoworks.com のサブドメインで出す（shared-workflows の docs/decisions/0003）。wrangler.jsonc に routes の custom_domain と APP_URL を入れる PR のあと、もう一度動かす。パスキーを登録する前に');
   }
   log(`▶ ${a.repo}（Worker ${worker}${appUrl ? `・${appUrl}` : ''}）`);
 
