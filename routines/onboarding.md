@@ -103,6 +103,27 @@ Chrome が使えないときは、次を /mnt/project-files/notes/todo.md に書
 4. CI が自分で PR を作るリポジトリ（main が PR 必須で、定期実行の生成物を `merge_via_pr.sh` などで入れるもの）だけ: `…/settings/actions` → Workflow permissions →「Allow GitHub Actions to create and approve pull requests」に ✓ → Save（切れていると `GitHub Actions is not permitted to create or approve pull requests` で落ちる。2026-10-24 carcassonne-research）
 5. CodeRabbit のアプリの対象にそのリポジトリを加える（https://github.com/apps/coderabbitai → Configure。公開リポジトリなら無料）
 
+## 6. 本番の準備（Cloudflare Workers＋D1＋Resend＋Stripe の非公開サービス）
+
+satou さん「ソフト開発は手作業で止まらないようにしたい」（2026-12-09）。サービスごとの鍵づくり・秘密の登録は `scripts/setup-service.mjs` がまとめてやる。satou さんの手が要るのは、下の「最初の1回だけ」と、Stripe・Google の「サービスごとに残るもの」だけ。
+
+1. リポジトリ（手順0）と wrangler.jsonc（name・database_name・APP_URL）を先に main に入れる。
+2. coedo-kit の Actions「Setup service」を起こす：`gh api -X POST repos/satou-aaaaa/coedo-kit/actions/workflows/setup-service.yml/dispatches -f ref=main -f "inputs[name]=<名前>" -f "inputs[plans]=<key>:<商品名>:<円>"`（親の鍵は環境 service-setup の秘密。AI は値を見ない）。
+   親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token]`（隠した入力欄で聞く）。
+3. 出力の「→」の行（D1 の ID・`STRIPE_PRICE_<KEY>` の価格 ID）を、AI が PR で wrangler.jsonc に入れる。「✋」の行が satou さんに頼むこと。
+4. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。
+5. 値を画面・引数・ログに出さないこと、2回目に二重に作らないことは `scripts/check-setup-service.mjs`（check.sh）が偽の API で見る。
+
+最初の1回だけ（satou さん本人。AI ではできない理由つき）:
+- Cloudflare の「鍵を作る鍵」：ダッシュボードの Manage Account → Account API Tokens → Create Token → Custom。権限は Account「Account API Tokens: Edit」だけ（ほかの権限を付けない）。API でトークンを作るには、この権限を持つトークンが先に要る（https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）。名前 `CF_TOKEN_MAKER`。
+- Resend の Full access の鍵（https://resend.com/api-keys ）。名前 `RESEND_FULL_KEY`。サービス用の鍵は、これで「送信だけ・send.coedoworks.com だけ」に絞って作る（https://resend.com/docs/api-reference/api-keys/create-api-key ）。
+- GitHub の fine-grained PAT（All repositories・Administration と Environments を Read and write・Contents を Read）。名前 `SETUP_GH_TOKEN`。環境づくりは Administration、環境の秘密は Environments の書き込みが要る（GitHub REST の各ページ）。
+- 入れ方：`bash scripts/put-secrets.sh -R satou-aaaaa/coedo-kit -e service-setup CF_TOKEN_MAKER CLOUDFLARE_ACCOUNT_ID RESEND_FULL_KEY SETUP_GH_TOKEN`（環境 service-setup は main だけが読めるようにする）。
+
+サービスごとに残るもの（API が無い・決まりで分けている）:
+- Stripe：サービスごとにアカウントを分ける決まり（2026-12-08）。アカウントの作成・本人確認・口座は画面だけ。API の鍵も API では作れず、画面で作る（https://docs.stripe.com/keys ）。組織の鍵（sk_org_・`STRIPE_CONTEXT=acct_…`）があれば、商品・価格・Webhook は自動（https://docs.stripe.com/keys/organization-api-keys ）。Webhook の秘密は作ったときしか返らないので、スクリプトがその場で Worker に入れる。
+- Google ログイン：ふつうの Web 用 OAuth クライアントを作る公開 API は無い（IAP 用の API も 2026-03-19 に終了。https://docs.cloud.google.com/iap/docs/programmatic-oauth-clients ）。リダイレクト URI を足すのは Google Cloud の画面。スクリプトは足す URI を表示する。
+
 ## つまずいたところ（2026-10-18）
 
 - `git clone --depth 1` のあとに `git push -u` しても追跡ブランチが作られず、終わりの確認で「push していない」と出る。
