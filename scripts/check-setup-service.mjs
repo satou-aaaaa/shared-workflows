@@ -191,8 +191,16 @@ if (r11.code !== 0) fail(`--rotate-deploy-token が失敗: ${r11.out}`);
 noLeak(r11.out, '作り直し');
 const dep3 = st.tokens.filter((t) => t.name === 'svc-deploy' && !t.deleted);
 if (dep3.length !== 1 || dep3[0].value === deployValue || JSON.parse(readFileSync(ghState, 'utf8')).CLOUDFLARE_API_TOKEN !== dep3[0].value) fail('作り直しで、新しいトークンだけが残って GitHub に入っていない');
+// 組織の鍵で相手のアカウントの指定が無ければ Stripe を飛ばす（止まらない）
+const r13 = await runIt('node', ARGS, env({ ...PARENT, STRIPE_SETUP_KEY: 'sk_org_ORG_DO_NOT_SHOW_5' }));
+if (r13.code !== 0 || !r13.out.includes('stripe_account')) fail(`組織の鍵で相手が無いときに Stripe を飛ばさなかった: ${r13.out}`);
 const r12 = await runIt('node', [...ARGS, '--domain', 'bad'], env(PARENT));
 if (r12.code === 0) fail('--domain にサブドメインでないものを受けた');
+// d1_databases の無い Worker には D1 を作らない
+const d1n = st.d1.length;
+writeFileSync(wranglerFile, '{ "name": "svc", "assets": { "directory": "./public" } }');
+const r14 = await runIt('node', ['scripts/setup-service.mjs', 'nodb'], env(PARENT));
+if (r14.code !== 0 || st.d1.length !== d1n) fail(`d1_databases が無いのに D1 を作った: ${r14.out}`);
 setWrangler('');
 
 // --config：リポジトリの中の別の wrangler.jsonc を読む・外を指す道は断る

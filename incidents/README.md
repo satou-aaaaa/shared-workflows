@@ -81,6 +81,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 日付 | 種類 | 何が起きたか | 状態 |
 | 2026-12-09 | 手順の抜け | [satou さんに渡した鍵づくりのコマンドが2回失敗した（無いドライブ・Git Bash のパス書き換え）](2026-12-09-pc-command-wrong-drive.md) | 対策済み |
 | 2026-12-09 | 動作 | [Setup service が、作ったばかりの一時トークンで D1 を読めず止まった](2026-12-09-setup-service-token-propagation.md) | 対策済み |
+| 2026-12-09 | 動作 | [Setup service が、指定の無い Stripe で止まり、D1 の無い Worker に D1 を作りかけた](2026-12-09-setup-service-optional-steps.md) | 対策済み |
 | --- | --- | --- | --- |
 | 2026-12-09 | 動作 | [ADR の形を厳しくしたら、採用済みの ADR が直せずに PR が止まった](2026-12-09-adr-format-locks-old-adrs.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [別のスレッドの Create repo の実行を、自分の作成の成功と読み違えた](2026-12-09-create-repo-read-other-run.md) | 対策済み |
