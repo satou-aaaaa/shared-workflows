@@ -5,6 +5,8 @@ name: Design doc (共通部品)
 #   採用した ADR の本文を書き換えていないか・ADR が要る変更（依存の追加・Cloudflare の設定・DB の形・CSP）なのに ADR が無いか を見る。
 #   ADR が要らないときは PR の本文に「ADR不要: <理由>」の1行。採用した ADR の誤字だけ直すときはラベル「ADRの誤字直し」。
 # PR 以外（手で動かしたときなど）は形だけ（check）。
+# あわせて scripts/dev-quality.mjs（テストから作る開発の機械で見られる所）：コードを変えてテストを変えていない・受け入れ条件の番号がテストに無い・
+#   カバレッジの下限・ドメインが外側を使う・用語表に無い名前。既定は知らせだけ（quality_mode: warn）。docs/design/quality.json の strict に書いた検査は止める。
 # 呼び出し側の例は template/docs/design-doc-workflow.yml。
 on:
   workflow_call:
@@ -13,6 +15,10 @@ on:
         description: 'ADR が要る変更に ADR が無いとき：fail（落とす）か warn（知らせだけ。入れはじめのリポジトリ向け）'
         type: string
         default: fail
+      quality_mode:
+        description: 'テストから作る開発の検査（dev-quality.mjs）：warn（知らせだけ。既定）か fail（止める）'
+        type: string
+        default: warn
 
 permissions:
   contents: read
@@ -35,7 +41,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/design-doc.mjs
+            scripts/dev-quality.mjs
             template/docs
+      # カバレッジを測るのに、リポジトリの版の Node を使う（--test-coverage-* は Node 22 から）
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: hashFiles('.nvmrc') != ''
+        with:
+          node-version-file: .nvmrc
       - name: デザインドックと ADR（PR）
         if: github.event_name == 'pull_request'
         env:
@@ -50,3 +62,12 @@ jobs:
       - name: デザインドックと ADR の形
         if: github.event_name != 'pull_request'
         run: node .shared-workflows/scripts/design-doc.mjs check .
+      - name: テストから作る開発（TDD・BDD・DDD）
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          QUALITY_MODE: ${{ inputs.quality_mode }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          grep -qx ".shared-workflows/" .git/info/exclude || echo ".shared-workflows/" >> .git/info/exclude
+          if [ -n "$BASE_REF" ]; then base=(--base "origin/$BASE_REF"); else base=(); fi
+          node .shared-workflows/scripts/dev-quality.mjs check . "${base[@]}" --mode "$QUALITY_MODE"
