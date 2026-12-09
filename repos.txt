@@ -25,6 +25,7 @@ chintai-kimari game
 chizu-kigo game
 chosakuken game
 chusha-kyori game
+coedo-kit private # 会社サービスの共通部品・問い合わせ窓口・お金の台帳
 coedoworks-site private # 会社のサイト（Cloudflare Workers）
 dairi-kimari game
 dare-bensho game
