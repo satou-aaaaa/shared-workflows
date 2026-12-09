@@ -3,7 +3,7 @@ name: Staging (共通部品)
 # 検証サイト（人が触って試す環境）へ出す：テスト → （消すとき）検証の DB を空にする → DB の形を進める → wrangler の環境 staging で出す → 生きているか。
 # 置き場所は検証専用の無料 Cloudflare アカウント（coedo-kit の docs/design/0002-staging-sites.md・ADR-0006）。本番（環境 production）には触れない。
 # 鍵は呼ぶ側のリポジトリの環境 staging の秘密 CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID（coedo-kit の Actions「Setup service」を staging で起こすと入る）。
-# 鍵が無いあいだは何もしない。呼び出しのひな形は template/staging-workflow.yml。
+# 環境の秘密は呼ぶ側が secrets: inherit を書いたときだけ届く。鍵が無いあいだは何もしない。呼び出しのひな形は template/docs/staging-workflow.yml。
 # 出典：https://developers.cloudflare.com/workers/wrangler/environments/ ・ https://developers.cloudflare.com/d1/wrangler-commands/
 on:
   workflow_call:
@@ -20,6 +20,10 @@ on:
         description: wrangler.jsonc の場所
         type: string
         default: wrangler.jsonc
+      subdomain:
+        description: 検証のアカウントの workers.dev の名前（<名前>.workers.dev。まだ無いときだけ作る。アカウントに1つで、全サービスが同じ）
+        type: string
+        default: coedoworks-stg
 
 permissions: {}
 
@@ -38,21 +42,26 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DB_NAME: ${{ inputs.database }}
       CONFIG: ${{ inputs.config }}
+      SUBDOMAIN: ${{ inputs.subdomain }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: 鍵があるか
         id: keys
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            # D1 の ID が入っている＝Setup service は済んでいる。なのに鍵が空なら、呼び出しが秘密を渡していない
+            # （環境の秘密は、呼ぶ側が secrets: inherit を書かないと共通部品に届かない。incidents/2026-12-09-staging-secrets-not-passed.md）
+            if [ -f "$CONFIG" ] && grep -q '"database_name"[[:space:]]*:[[:space:]]*"'"$DB_NAME"'"' "$CONFIG" && ! grep -q '00000000-0000-0000-0000-000000000000' "$CONFIG"; then
+              echo "::error::検証の D1 の ID は入っているのに鍵が届いていない。呼ぶ側の .github/workflows/staging.yml に secrets: inherit があるか見る（template/docs/staging-workflow.yml）"; exit 1
+            fi
             echo "::notice::検証の鍵がまだ無いので出さない（coedo-kit の Actions「Setup service」を staging で起こす）"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
           case "$DB_NAME" in *-stg) ;; *) echo "::error::検証の D1 の名前は -stg で終える（本番の DB を指さないため）: $DB_NAME"; exit 1 ;; esac
-      - if: steps.keys.outputs.ready == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - if: steps.keys.outputs.ready == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -79,6 +88,21 @@ jobs:
       - if: steps.keys.outputs.ready == 'true'
         name: DB の形を進める
         run: npx -y wrangler@4.171.0 d1 migrations apply "$DB_NAME" --env staging --remote --config "$CONFIG"
+      - if: steps.keys.outputs.ready == 'true'
+        name: workers.dev の名前が無ければ作る
+        run: |
+          set -euo pipefail
+          # 新しいアカウントは workers.dev の名前が無く、deploy が「register a workers.dev subdomain」で落ちる（incidents/2026-12-09-staging-secrets-not-passed.md）
+          # 出典：https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/update/
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          now=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).result?.subdomain||"")}catch{}})')
+          if [ -z "$now" ]; then
+            res=$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "{\"subdomain\":\"$SUBDOMAIN\"}" "$api")
+            echo "$res" | grep -q '"success":true' || { echo "::error::workers.dev の名前 $SUBDOMAIN を作れない: $(echo "$res" | head -c 300)"; exit 1; }
+            echo "workers.dev の名前 $SUBDOMAIN を作った" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "workers.dev の名前は $now"
+          fi
       - if: steps.keys.outputs.ready == 'true'
         name: 出す
         id: deploy

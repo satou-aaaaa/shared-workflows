@@ -3,7 +3,7 @@ name: Staging
 # 検証サイト（人が触って試す環境）へ出す。中身は共通部品 satou-aaaaa/shared-workflows の staging.yml。
 # このファイルを、お金をとるサービスのリポジトリの .github/workflows/staging.yml に写し、database を <本番の D1 の名前>-stg にする。
 # 設計：coedo-kit の docs/design/0002-staging-sites.md。鍵は環境 staging（coedo-kit の Actions「Setup service」を staging で起こすと入る）。
-# 環境の秘密は共通部品の job の environment: staging から読まれるので、secrets: は渡さない。
+# 環境 staging の秘密は、呼ぶ側が secrets: inherit を書かないと共通部品に届かない（書かないと鍵が空になる。incidents/2026-12-09-staging-secrets-not-passed.md）。
 # - main に入ったら出す
 # - 毎週月曜 6:00（日本時間）に検証の DB を空にして出し直す
 # - 手で：Actions → Staging → Run workflow でブランチを選ぶと、そのブランチを出す（reset で DB も空に）
@@ -28,3 +28,4 @@ jobs:
     with:
       database: <名前>-stg
       reset: ${{ github.event_name == 'schedule' || inputs.reset == true }}
+    secrets: inherit
