@@ -7,6 +7,8 @@ name: Design doc (共通部品)
 # PR 以外（手で動かしたときなど）は形だけ（check）。
 # あわせて scripts/dev-quality.mjs（テストから作る開発の機械で見られる所）：コードを変えてテストを変えていない・受け入れ条件の番号がテストに無い・
 #   カバレッジの下限・ドメインが外側を使う・用語表に無い名前。既定は知らせだけ（quality_mode: warn）。docs/design/quality.json の strict に書いた検査は止める。
+# あわせて、呼んだリポジトリが repos.txt に載っているかを見る（無ければ落とす。監督・巡回・週次まとめは repos.txt しか読まない。
+#   2026-12-09 新しい商用アプリが2回続けて載らず点検から漏れた。incidents/2026-12-09-new-services-missing-from-repos-txt-again.md）。
 # 呼び出し側の例は template/docs/design-doc-workflow.yml。
 on:
   workflow_call:
@@ -43,6 +45,7 @@ jobs:
             scripts/design-doc.mjs
             scripts/dev-quality.mjs
             template/docs
+            repos.txt
       # カバレッジを測るのに、リポジトリの版の Node を使う（--test-coverage-* は Node 22 から）
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: hashFiles('.nvmrc') != ''
@@ -71,3 +74,14 @@ jobs:
           grep -qx ".shared-workflows/" .git/info/exclude || echo ".shared-workflows/" >> .git/info/exclude
           if [ -n "$BASE_REF" ]; then base=(--base "origin/$BASE_REF"); else base=(); fi
           node .shared-workflows/scripts/dev-quality.mjs check . "${base[@]}" --mode "$QUALITY_MODE"
+      # 新しいリポジトリの最初の PR で気づけるように、ほかの検査が落ちても毎回見る
+      - name: repos.txt に載っているか
+        if: always()
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          owner="${REPO%%/*}"; name="${REPO#*/}"
+          if [ "$owner" != satou-aaaaa ] || [ "$name" = shared-workflows ]; then exit 0; fi
+          if awk -v n="$name" '!/^#/ && $1 == n { f = 1 } END { exit !f }' .shared-workflows/repos.txt; then echo "repos.txt に $name がある"; exit 0; fi
+          echo "::error::shared-workflows の repos.txt に $name が無い。名前の ABC 順の位置に「$name private」（公開なら game・app）の1行を足す PR を出す（routines/onboarding.md 手順3）。監督・巡回・週次まとめは repos.txt しか読まないので、無いと CI の赤や本番の止まりに誰も気づかない"
+          exit 1
