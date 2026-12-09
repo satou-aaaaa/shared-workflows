@@ -79,6 +79,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-09 | 表示 | [会社のサイトのお問い合わせで、埋め込んだ Google フォームが出ないことがあった](2026-12-09-contact-form-embed-blank.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [satou さんに渡した鍵づくりのコマンドが2回失敗した（無いドライブ・Git Bash のパス書き換え）](2026-12-09-pc-command-wrong-drive.md) | 対策済み |
 | 2026-12-09 | 動作 | [Setup service が、作ったばかりの一時トークンで D1 を読めず止まった](2026-12-09-setup-service-token-propagation.md) | 対策済み |
 | 2026-12-09 | 動作 | [Setup service が、指定の無い Stripe で止まり、D1 の無い Worker に D1 を作りかけた](2026-12-09-setup-service-optional-steps.md) | 対策済み |
