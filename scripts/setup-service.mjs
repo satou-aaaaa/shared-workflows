@@ -211,7 +211,9 @@ async function main() {
     else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account);
 
     // 4. D1
-    if (a.d1) {
+    // wrangler.jsonc に d1_databases が無い Worker（静的ページだけ）には作らない（2026-12-09 zairyu-kigen で作りかけた）
+    if (a.d1 && !/"d1_databases"/.test(wj.out)) report.skipped.push('D1（wrangler.jsonc に d1_databases が無い）');
+    else if (a.d1) {
       const found = (await cf(`/accounts/${account}/d1/database?name=${encodeURIComponent(dbName)}`, t)).find((d) => d.name === dbName);
       const db = found || await cf(`/accounts/${account}/d1/database`, t, { method: 'POST', body: { name: dbName } });
       (found ? report.skipped : report.done).push(`D1 ${dbName}${found ? '（もうある）' : ''}`);
@@ -236,6 +238,8 @@ async function main() {
 
     // 6. Stripe
     if (!process.env.STRIPE_SETUP_KEY) { if (a.plans.length) report.manual.push('Stripe：STRIPE_SETUP_KEY を渡せば商品・価格・Webhook を作る'); }
+    // 組織の鍵（sk_org_）は相手のアカウント（Stripe-Context）が無いと何もできない。指定が無ければ Stripe は飛ばす（2026-12-09 独自ドメインだけの回で止まった）
+    else if (process.env.STRIPE_SETUP_KEY.startsWith('sk_org_') && !process.env.STRIPE_CONTEXT) report.skipped.push('Stripe（組織の鍵の相手のアカウント stripe_account の指定が無い）');
     else {
       for (const p of a.plans) {
         const lookup = `${a.name}-${p.key}`;
