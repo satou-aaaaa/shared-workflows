@@ -132,6 +132,20 @@ async function stripe(path, opt = {}) {
   return r.json;
 }
 
+// 独自ドメインへ付け替えたあと、外のサービスに残る古いアドレス（shared-workflows routines/onboarding.md 手順6-4）。
+// API で直せないものだけ。Stripe の Webhook はこのスクリプトが移す。
+function moveChecklist(oldHost, newHost, a = { googlePath: '/api/auth/google/callback' }) {
+  return [
+    `付け替えの確かめ（古い ${oldHost} → ${newHost}）。外に登録したアドレスを1つずつ直す：`,
+    `  Google OAuth：承認済みのリダイレクト URI に https://${newHost}${a.googlePath} を足し、https://${oldHost}${a.googlePath} を消す（Google Cloud の「クライアント」）`,
+    `  Stripe：Webhook は移した（↑）。ダッシュボードのカスタマーポータル・ブランドのリンクに古いアドレスがあれば直す`,
+    `  メールのリンク・Checkout の戻り先は APP_URL から作る。コードや public/ に https://${oldHost} を直書きしていないか（test/domain.test.js）`,
+    `  パスキーは登録したドメインでしか使えない。古いアドレスで登録した人には作り直してもらう`,
+    `  そのほか：Search Console・死活監視（UptimeRobot など）・AI 用の MCP の接続先・会社のサイト（coedoworks-site の tools/services.mjs）`,
+    `古いアドレス探し：各リポジトリで git grep -n "${oldHost}"、プロジェクトのメモリを「workers.dev」で探し、新しいアドレスに直す（記録の過去の行は「→ 移した」と足す）`,
+  ];
+}
+
 // ---- 手順 ----
 async function main() {
   const a = parseArgs(process.argv.slice(2));
@@ -310,6 +324,13 @@ async function main() {
 
     // 8. Google
     if (appUrl) report.manual.push(`Google ログインを使うなら：OAuth クライアントは API で作れない。Google Cloud の「クライアント」で、承認済みのリダイレクト URI に ${appUrl}${a.googlePath} を足す`);
+
+    // 9. 付け替えの後片付け：外に登録した古いアドレスと、メモリ・docs に残る古いアドレス（incidents/2026-12-09-old-url-after-move.md）
+    if (domain) {
+      const sub = await http(CF, `/accounts/${account}/workers/subdomain`, { token: t });
+      const oldHost = `${worker}.${sub.json.success && sub.json.result?.subdomain ? sub.json.result.subdomain : '<アカウント>'}.workers.dev`;
+      for (const s of moveChecklist(oldHost, domain, a)) report.manual.push(s);
+    }
   } finally {
     const del = await http(CF, `/accounts/${account}/tokens/${tmp.id}`, { method: 'DELETE', token: maker });
     if (!del.json.success) report.manual.push(`一時トークン setup-${a.name}-tmp を消せなかった（1時間で切れる）: ${cfErr(del)}`);

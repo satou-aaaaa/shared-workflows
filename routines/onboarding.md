@@ -115,6 +115,9 @@ satou さん「ソフト開発は手作業で止まらないようにしたい�
    親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token]`（隠した入力欄で聞く）。
 3. 出力の「→」の行（D1 の ID・`STRIPE_PRICE_<KEY>` の価格 ID）を、AI が PR で wrangler.jsonc に入れる。「✋」の行が satou さんに頼むこと。
 4. 今あるサービスを付け替えるとき：routes と APP_URL の PR を作る → Setup service を `inputs[domain]=<名前>.coedoworks.com` を付けて起こす（main の wrangler.jsonc はまだ古いので domain で渡す。Deploy 用トークンに権限が付く）→ PR をマージして Deploy → Setup service をもう一度起こす（main の APP_URL を読み、Webhook を新しい宛先へ移して前のを止める）→ 新しいアドレスが開けたら `workers_dev: false` の PR。手で作った Deploy 用トークンで権限が足りなければ `rotate_deploy_token` を付けて起こす。
+   付け替えたら、続けて2つ直す（Setup service が「付け替えの確かめ」の ✋ に、古いアドレスと新しいアドレスを入れて出す）：
+   - **外のサービスに登録したアドレス**：Google OAuth の承認済みリダイレクト URI（新しい `https://<名前>.coedoworks.com/api/auth/google/callback` を足し、古い workers.dev のものを消す）、Stripe（Webhook は Setup service が移す。カスタマーポータルのリンク）、メールのリンクと Checkout の戻り先（APP_URL から作る。直書きは test/domain.test.js が止める）、パスキー（登録したドメインでしか使えないので作り直し）、Search Console・死活監視・AI 用の MCP の接続先・会社のサイト（coedoworks-site の tools/services.mjs）。
+   - **メモリと docs に残る古いアドレス**：各リポジトリで `git grep -n "<Worker 名>.<アカウント>.workers.dev"`、プロジェクトのメモリを「workers.dev」で探して直す（過去の記録の行は消さず「→ 移した」と足す）。古いアドレスを読んだ別のスレッドが、外のサービスに入れてしまうため（incidents/2026-12-09-old-url-after-move.md）。
 5. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。
 6. 値を画面・引数・ログに出さないこと、2回目に二重に作らないことは `scripts/check-setup-service.mjs`（check.sh）が偽の API で見る。
 
