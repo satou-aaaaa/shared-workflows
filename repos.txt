@@ -161,6 +161,7 @@ menzei-ikura game
 mezame-omote game
 mizu-mamoru game
 moraisugi-kimari game
+mukashi-jikoku game
 mukashi-narabe game
 musekitsui-nakama game
 naitei-no-michi app # ゲーム一覧に載せない：ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう。載せるなら game にする
