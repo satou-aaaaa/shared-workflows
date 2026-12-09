@@ -111,8 +111,8 @@ fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'gh ' + a.join(' ') + '\
 const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
 if (a[0] === 'api' && a[1].includes('/contents/')) process.stdout.write(fs.readFileSync(${JSON.stringify(wranglerFile)}, 'utf8'));
 else if (a[0] === 'api') {}
-else if (a[0] === 'secret' && a[1] === 'list') process.stdout.write(JSON.stringify(Object.keys(s).map((name) => ({ name }))));
-else if (a[0] === 'secret' && a[1] === 'set') { s[a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
+else if (a[0] === 'secret' && a[1] === 'list') { const e = a[a.indexOf('-e') + 1]; const p = e === 'production' ? '' : e + ':'; process.stdout.write(JSON.stringify(Object.keys(s).filter((k) => (p ? k.startsWith(p) : !k.includes(':'))).map((k) => ({ name: k.slice(p.length) })))); }
+else if (a[0] === 'secret' && a[1] === 'set') { const e = a[a.indexOf('-e') + 1]; s[(e === 'production' ? '' : e + ':') + a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
 else process.exit(3);`,
   npx: `
 const fs = require('fs'); const a = process.argv.slice(2);
@@ -221,6 +221,23 @@ const r16 = await runIt('node', [...ARGS, '--turnstile', 'coedoworks.com'], env(
 if (r16.code !== 0 || st.widgets.length !== 1 || st.worker.TURNSTILE_SECRET_KEY !== st.widgets[0].secret) fail(`Turnstile の2回目に二重に作ったか、秘密を入れ直していない: ${r16.out}`);
 noLeak(r16.out, 'Turnstile 2回目');
 if (st.tokens.find((t) => t.name === 'svc-deploy' && !t.deleted).policies.some((x) => x.permission_groups.some((g) => g.id === 'g-ts'))) fail('Deploy 用トークンに Turnstile の権限が付いた（一時トークンだけでよい）');
+
+// --staging：検証専用アカウントの Deploy 用トークンを環境 staging に入れ、D1 <name>-stg を作るだけ（メール・Stripe・独自ドメインは触らない）
+const sb = { keys: st.resendKeys.length, hooks: st.hooks.length, widgets: st.widgets.length };
+const r17 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));
+if (r17.code !== 0) fail(`--staging が失敗: ${r17.out}`);
+noLeak(r17.out, '--staging');
+const sdep = st.tokens.find((t) => t.name === 'svc-staging-deploy' && !t.deleted);
+const ghs2 = JSON.parse(readFileSync(ghState, 'utf8'));
+if (!sdep || ghs2['staging:CLOUDFLARE_API_TOKEN'] !== sdep.value || ghs2['staging:CLOUDFLARE_ACCOUNT_ID'] !== ACCOUNT) fail('検証の Deploy 用トークンが環境 staging に入っていない');
+if (JSON.stringify(sdep.policies.map((x) => x.permission_groups.map((g) => g.id))) !== '[["g-ws","g-d1"]]') fail(`検証の Deploy 用トークンに Deploy の2つ以外の権限が付いた: ${JSON.stringify(sdep.policies)}`);
+if (!st.d1.some((d) => d.name === 'svc-stg')) fail('検証の D1 svc-stg を作っていない');
+if (st.resendKeys.length !== sb.keys || st.hooks.length !== sb.hooks || st.widgets.length !== sb.widgets) fail('検証で Resend・Stripe・Turnstile を触った');
+if (!r17.out.includes('env.staging の database_id')) fail('検証の D1 の ID の入れ場所を知らせていない');
+const r18 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging'], env(PARENT));
+if (r18.code !== 0 || st.tokens.filter((t) => t.name === 'svc-staging-deploy' && !t.deleted).length !== 1 || st.d1.filter((d) => d.name === 'svc-stg').length !== 1) fail(`--staging の2回目に二重に作った: ${r18.out}`);
+const r19 = await runIt('node', ['scripts/setup-service.mjs', 'svc', '--staging', '--plan', 'flat:x:1'], env(PARENT));
+if (r19.code === 0) fail('--staging に --plan を受けた');
 
 // d1_databases の無い Worker には D1 を作らない
 const d1n = st.d1.length;

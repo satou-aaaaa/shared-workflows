@@ -121,11 +121,14 @@ satou さん「ソフト開発は手作業で止まらないようにしたい�
 5. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。
 6. 値を画面・引数・ログに出さないこと、2回目に二重に作らないことは `scripts/check-setup-service.mjs`（check.sh）が偽の API で見る。
 
+7. **検証サイト**（人が触って試す環境。coedo-kit の docs/design/0002-staging-sites.md）：wrangler.jsonc に `env.staging`（routes 空・workers_dev true・crons 空・`STAGING="1"`・`MAIL_DRY_RUN="1"`・D1 `<名前>-stg`）と `test/staging.test.js`（労務の義務パックのものを写す）、`template/docs/staging-workflow.yml` を `.github/workflows/staging.yml` に写す PR を出す → Setup service を `inputs[staging]=true` で起こす（検証専用アカウントに環境 staging の鍵と D1 を作る）→ 出力の D1 の ID を env.staging に入れる PR をマージすると、Actions「Staging」が出す。URL は Staging の Summary。
+
 最初の1回だけ（satou さん本人。AI ではできない理由つき）:
 - Cloudflare の「鍵を作る鍵」：ダッシュボードの Manage Account → Account API Tokens → Create Token → Custom。権限は Account「Account API Tokens: Edit」だけ（ほかの権限を付けない）。API でトークンを作るには、この権限を持つトークンが先に要る（https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）。名前 `CF_TOKEN_MAKER`。
 - Resend の Full access の鍵（https://resend.com/api-keys ）。名前 `RESEND_FULL_KEY`。サービス用の鍵は、これで「送信だけ・send.coedoworks.com だけ」に絞って作る（https://resend.com/docs/api-reference/api-keys/create-api-key ）。
 - GitHub の fine-grained PAT（All repositories・Administration と Environments を Read and write・Contents を Read）。名前 `SETUP_GH_TOKEN`。環境づくりは Administration、環境の秘密は Environments の書き込みが要る（GitHub REST の各ページ）。
 - 入れ方：`bash scripts/put-secrets.sh -R satou-aaaaa/coedo-kit -e service-setup CF_TOKEN_MAKER CLOUDFLARE_ACCOUNT_ID RESEND_FULL_KEY SETUP_GH_TOKEN`（環境 service-setup は main だけが読めるようにする）。
+- 検証サイト用：検証専用の無料アカウント（Cloudflare の Create Account。ユーザー登録から7日後から・5つまで）で同じ「鍵を作る鍵」を作り、`CF_STG_TOKEN_MAKER` と、そのアカウント ID `CF_STG_ACCOUNT_ID` を同じ環境 service-setup に入れる。
 
 サービスごとに残るもの（API が無い・決まりで分けている）:
 - Stripe：サービスごとにアカウントを分ける決まり（2026-12-08）。アカウントの作成・本人確認・口座は画面だけ。API の鍵も API では作れず、画面で作る（https://docs.stripe.com/keys ）。組織の鍵（sk_org_・`STRIPE_CONTEXT=acct_…`）があれば、商品・価格・Webhook は自動（https://docs.stripe.com/keys/organization-api-keys ）。Webhook の秘密は作ったときしか返らないので、スクリプトがその場で Worker に入れる。
