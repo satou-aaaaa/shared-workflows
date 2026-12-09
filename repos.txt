@@ -3,6 +3,7 @@
 # 種類: game＝公開のゲーム（磨く対象）／app＝公開のゲーム以外／private＝非公開（GITHUB_TOKEN で読めないので集計に入れない）／ignore＝公開だが見ない（理由を # で書く）
 # shared-workflows 自身は書かない（要るワークフローが足す）
 # 足し方: 名前の順の位置に1行足すだけ（routines/onboarding.md 手順3）。incidents/2026-11-07-repo-list-conflicts.md
+ai-manga-shi private # 商用アプリ（Cloudflare Workers）
 akashi-lang app
 akushitsu-miyaburi game
 ame-pool game
@@ -241,6 +242,7 @@ tani-kankaku game
 tanpo-kimari game
 teate-junban game
 teigaku-flow private # 商用アプリ（Cloudflare Workers）
+teigaku-hyoka private # 商用アプリ（Cloudflare Workers）
 teko-tsuriai game
 tenbin game
 tenji-yomi game
@@ -268,6 +270,7 @@ yarikuri-shotengai game
 yatai-negasen game
 yohou-kotoba game
 yohouen-naka game
+yosoku-game private # 商用アプリ（Cloudflare Workers）
 youto-chiiki game
 yume-kikai game
 zairyu-kigen private # 商用アプリ（Cloudflare Workers）

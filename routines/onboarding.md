@@ -160,7 +160,7 @@ satou-aaaaa は GitHub の無料プラン。非公開リポジトリでは次が
 - CodeRabbit は非公開でもレビューが付いた（2026-10-22、アプリが「All repositories」）。`.coderabbit.yaml` は無くても既定の設定で動く
 - fork PR: 非公開では「フォークからの PR でワークフローを動かす」が最初から Off。API（actions/permissions）はプロキシで読めないので、Chrome が使えるときだけ `…/settings/actions` で Off を確かめる
 - Actions は月の無料枠がある（Windows は2倍で数える。使い切ると止まり、支払い方法があれば課金）。重い検査を増やさない
-- `repos.txt` には種類 `private` で入れる（週次まとめ・成績表・CI 時間は private を読まない。shared-workflows の GITHUB_TOKEN では非公開リポジトリを読めない）
+- `repos.txt` には種類 `private` で入れる（週次まとめ・成績表・CI 時間は private を読まない。shared-workflows の GITHUB_TOKEN では非公開リポジトリを読めない）。作った日のうちに足す PR を出す。足していないと、共通部品の Design doc（design-doc.yml）がそのリポジトリの PR を落とす（2026-12-09 incidents/2026-12-09-new-services-missing-from-repos-txt-again.md）
 
 ## つまずいたところ（2026-10-28 security-toolkit：CI を置かない非公開リポジトリ）
 
