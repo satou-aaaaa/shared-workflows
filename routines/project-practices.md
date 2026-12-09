@@ -24,6 +24,7 @@
 | セキュリティ（防御の資料・道具） | 資料は一次の指針（NIST・IPA・OWASP など）を出典にし、調べた日を書いて定期的に古さを見直す。道具は防御用だけにし、秘密を作らない・混ぜない（push 前に検査） | [NIST SP 800-218 SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)・[OWASP DevSecOps Guideline: Secrets Management](https://owasp.org/www-project-devsecops-guideline/latest/01a-Secrets-Management) |
 | 研究（ゲームAI） | 強くなったかは対戦数を決め打ちせず、逐次検定（SPRT）で「強い・変わらない」が決まるまで打つ。誤りの率を先に決める | [Fishtest FAQ（Stockfish）](https://github.com/official-stockfish/fishtest/wiki/Fishtest-faq)・[SPRT（Chess Programming Wiki）](https://chessprogramming.org/Sequential_Probability_Ratio_Test) |
 | 研究（ゲームAI） | 学習の結果は複数のシードで回し、ばらつき（信頼区間）と再現のコマンドを必ず添える。条件をそろえた比較だけを比べる | [Deep Reinforcement Learning that Matters（Henderson ら）](https://arxiv.org/abs/1709.06560) |
+| 業務ツール | 新しいシステム・大きな機能は、コードより先にデザインドック（目標・目標にしないこと・ほかの案・横断の心配ごと）を書き、大事な決めごとは ADR に残す（[dev-flow.md](dev-flow.md)） | [Design Docs at Google（Malte Ubl）](https://www.industrialempathy.com/posts/design-docs-at-google/)・[MADR](https://adr.github.io/madr/) |
 | 業務ツール | 作る人が自分で使う（ドッグフーディング）。実際の案件の流れ（ダミーデータ）で端から端まで通して、詰まった所を次の作業にする | [Dogfooding（GitLab Handbook）](https://handbook.gitlab.com/handbook/product/product-processes/dogfooding-for-r-d) |
 | 業務ツール | 小さく出して早く戻す。変更の量・失敗の率・直すまでの時間を見る | [DORA](https://dora.dev/) |
 | 言語設計（AI 向け） | 型と約束（requires・ensures・example）の検査を必須にし、エラーには決まった番号と具体的な直し方を付けて、AI が自分で直せるようにする。どれだけ間違えにくいかは同じ課題を複数のモデルに解かせて測る | [Type-Constrained Code Generation（Mündler ら, PLDI 2025）](https://arxiv.org/abs/2504.09246)・[Anka（arXiv 2512.23214）](https://arxiv.org/abs/2512.23214)・[Vera](https://github.com/aallan/vera) |

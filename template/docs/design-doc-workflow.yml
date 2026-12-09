@@ -1,0 +1,18 @@
+name: Design doc
+
+# デザインドック（docs/design/）と ADR（docs/decisions/）の形を PR で調べる（Claude は使わない）。
+# このファイルを、作るシステムのリポジトリの .github/workflows/design-doc.yml に写す（ゲームには写さない。scripts/new-game.mjs の SKIP）。
+# 中身は共通部品 satou-aaaaa/shared-workflows にある。手順は shared-workflows の routines/dev-flow.md。
+on:
+  pull_request:
+    paths:
+      - "docs/design/**"
+      - "docs/decisions/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: satou-aaaaa/shared-workflows/.github/workflows/design-doc.yml@main
