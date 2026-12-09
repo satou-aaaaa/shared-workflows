@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 
 | 日付 | 種類 | 何が起きたか | 状態 |
 | --- | --- | --- | --- |
+| 2026-12-09 | 手順の抜け | [別のスレッドの Create repo の実行を、自分の作成の成功と読み違えた](2026-12-09-create-repo-read-other-run.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [非公開の商用アプリ6つが repos.txt に無く、監督の点検から漏れていた](2026-12-09-private-apps-missing-from-repos-txt.md) | 対策済み |
 | 2026-12-08 | 手順の抜け | [非公開の商用アプリのリポジトリを、satou さんに作成ボタンを押してもらった](2026-12-08-private-repo-create-by-hand.md) | 対策済み |
 | 2026-12-08 | 公開・CI | [新しい Cloudflare Worker の初回の Deploy が、workers.dev を有効にする所で落ちた（code 10007）](2026-12-08-workers-first-deploy-10007.md) | 対策済み |
