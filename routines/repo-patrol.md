@@ -11,6 +11,7 @@ A. **新しい対象の自動検出**（毎回。軽い比較だけ）: チー�
    (2) repo-patrol の既知一覧に追記し、
    (3) 監督スレッドの担当セッション（「監督エージェントの巡回」trigger の persistent_session_id）に send_message で「新しいリポジトリ／プロジェクト <名前・chan/リポジトリ・担当セッション> を巡回対象に加えた。監督の点検対象にも加えてほしい」と1回だけ伝え、
    (4) 今回の巡回で初回の読み取りを行い、reply の先頭に「新規対象：…」と1行書く。
+   (5) list_repos にあって shared-workflows の [repos.txt](../repos.txt) に無いリポジトリ（非公開も含む）は、メモリで既知でも、コーディネーターに「repos.txt に <名前> <種類> の1行を足す PR」を頼む（監督・週次まとめは repos.txt だけを読むので、メモリに足しただけでは監督の点検に入らない。2026-12-09 incidents/2026-12-09-private-apps-missing-from-repos-txt.md）。
    新しいリポジトリが satou-aaaaa のもの（フォークでない）で、CI の共通部品（shared-workflows の `template/`）や main の保護が入っていなければ、提案で止めず、
    このプロジェクトのコーディネーター（mcp__hearthbot__get_channel_session_id）に send_message で「<リポジトリ> の受け入れスレッドを始めてほしい：shared-workflows の `routines/onboarding.md` の手順どおりに」と1回だけ頼む（2026-10-16 satou さん承認。手順は 2026-10-18 に onboarding.md へまとめた）。他の人のリポジトリには何もしない。
    個人情報中心のプロジェクト（転職など）は中身を読まず、ルーティンの失敗・滞留・重複・CI で済む作業という運用面だけを見る。

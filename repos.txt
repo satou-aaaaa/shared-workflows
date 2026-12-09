@@ -25,6 +25,7 @@ chintai-kimari game
 chizu-kigo game
 chosakuken game
 chusha-kyori game
+coedoworks-site private # 会社のサイト（Cloudflare Workers）
 dairi-kimari game
 dare-bensho game
 dashisugi-check game
@@ -185,6 +186,7 @@ risoku-jogen game
 rokuyo-yomi game
 rosai-shikumi game
 rosen-hitofude game
+roumu-gimu-pack private # 商用アプリ（Cloudflare Workers）
 ryusei-yomi game
 sagi-minuki game
 saiban-kigen game
@@ -220,6 +222,7 @@ shokuhin-hyoji game
 shotokuzei-ikura game
 shukujitsu-yurai game
 shukushaku-yomi game
+skill-saiyo private # 商用アプリ（Cloudflare Workers）
 sokuho-maniau game
 souzoku-kihon game
 suii-yomi game
@@ -235,6 +238,7 @@ tamatama-atari game
 tani-kankaku game
 tanpo-kimari game
 teate-junban game
+teigaku-flow private # 商用アプリ（Cloudflare Workers）
 teko-tsuriai game
 tenbin game
 tenji-yomi game
@@ -257,12 +261,14 @@ usotsuki-roppo game
 wagamama-burger game
 wareki-yomi game
 wazato-hantei game
+yado-yoyaku private # README だけ。2026-12-08「作らない」と決めた
 yarikuri-shotengai game
 yatai-negasen game
 yohou-kotoba game
 yohouen-naka game
 youto-chiiki game
 yume-kikai game
+zairyu-kigen private # 商用アプリ（Cloudflare Workers）
 zassetsu-yomi game
 zeikin-nanizei game
 zeimu-kigen game
