@@ -108,11 +108,15 @@ Chrome が使えないときは、次を /mnt/project-files/notes/todo.md に書
 satou さん「ソフト開発は手作業で止まらないようにしたい」（2026-12-09）。サービスごとの鍵づくり・秘密の登録は `scripts/setup-service.mjs` がまとめてやる。satou さんの手が要るのは、下の「最初の1回だけ」と、Stripe・Google の「サービスごとに残るもの」だけ。
 
 1. リポジトリ（手順0）と wrangler.jsonc（name・database_name・APP_URL）を先に main に入れる。
+   **お金をとるサービスは `<名前>.coedoworks.com` で出す**（workers.dev にしない。無料ゲームは GitHub Pages のまま。docs/decisions/0003）。
+   wrangler.jsonc に `"routes": [{ "pattern": "<名前>.coedoworks.com", "custom_domain": true }]` と `"APP_URL": "https://<名前>.coedoworks.com"`、`test/domain.test.js`（労務の義務パックのものを写す）を入れる。
+   Setup service が Deploy 用トークンにゾーンの権限を足してから Deploy する（先に Deploy すると権限で落ちる）。
 2. coedo-kit の Actions「Setup service」を起こす：`gh api -X POST repos/satou-aaaaa/coedo-kit/actions/workflows/setup-service.yml/dispatches -f ref=main -f "inputs[name]=<名前>" -f "inputs[plans]=<key>:<商品名>:<円>"`（親の鍵は環境 service-setup の秘密。AI は値を見ない）。
    親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token]`（隠した入力欄で聞く）。
 3. 出力の「→」の行（D1 の ID・`STRIPE_PRICE_<KEY>` の価格 ID）を、AI が PR で wrangler.jsonc に入れる。「✋」の行が satou さんに頼むこと。
-4. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。
-5. 値を画面・引数・ログに出さないこと、2回目に二重に作らないことは `scripts/check-setup-service.mjs`（check.sh）が偽の API で見る。
+4. 今あるサービスを付け替えるとき：routes と APP_URL の PR を作る → Setup service を `inputs[domain]=<名前>.coedoworks.com` を付けて起こす（main の wrangler.jsonc はまだ古いので domain で渡す。Deploy 用トークンに権限が付く）→ PR をマージして Deploy → Setup service をもう一度起こす（main の APP_URL を読み、Webhook を新しい宛先へ移して前のを止める）→ 新しいアドレスが開けたら `workers_dev: false` の PR。手で作った Deploy 用トークンで権限が足りなければ `rotate_deploy_token` を付けて起こす。
+5. 何度動かしてもよい。済んだものは「↷」で飛ばす。途中で止まったら直してもう一度動かす。
+6. 値を画面・引数・ログに出さないこと、2回目に二重に作らないことは `scripts/check-setup-service.mjs`（check.sh）が偽の API で見る。
 
 最初の1回だけ（satou さん本人。AI ではできない理由つき）:
 - Cloudflare の「鍵を作る鍵」：ダッシュボードの Manage Account → Account API Tokens → Create Token → Custom。権限は Account「Account API Tokens: Edit」だけ（ほかの権限を付けない）。API でトークンを作るには、この権限を持つトークンが先に要る（https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）。名前 `CF_TOKEN_MAKER`。

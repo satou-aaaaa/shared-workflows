@@ -4,6 +4,7 @@
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
 //                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
+//                                  [--domain <名前>.coedoworks.com] [--rotate-deploy-token]
 // 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
 //
 // 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
@@ -20,6 +21,10 @@
 //     （POST /accounts/{id}/tokens。https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）
 //  3. Deploy 用トークン（Workers Scripts と D1 の Edit だけ）を作り、GitHub の環境の秘密 CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID へ
 //     （権限は https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/ ）
+//     独自ドメイン（wrangler.jsonc の routes の custom_domain か --domain）があれば、そのゾーンだけの Zone Read と Workers Routes Write も足す。
+//     前に作った <名前>-deploy に無ければ付け足す（値は変わらない）。手で作ったトークンは --rotate-deploy-token で作り直す
+//     （「Zone > Workers Routes > Write, scoped to each affected zone」https://developers.cloudflare.com/workers/authorization/workers/ 。
+//       有料サービスは coedoworks.com のサブドメインで出す：docs/decisions/0003-paid-services-on-coedoworks.md）
 //  4. D1 を作る（無ければ）。ID は秘密ではないので表示し、AI が PR で wrangler.jsonc に入れる
 //  5. Resend の送信だけの鍵（ドメインを限る）を作り、Worker の秘密 RESEND_API_KEY へ（https://resend.com/docs/api-reference/api-keys/create-api-key ）
 //  6. Stripe の商品・価格（lookup_key で二重に作らない）と Webhook。Webhook の秘密は作ったときしか返らないので、その場で Worker へ
@@ -57,6 +62,8 @@ function parseArgs(argv) {
     else if (x === '--mail-domain') a.mailDomain = rest.shift();
     else if (x === '--app-url') a.appUrl = rest.shift();
     else if (x === '--config') a.config = rest.shift();
+    else if (x === '--domain') a.domain = rest.shift();
+    else if (x === '--rotate-deploy-token') a.rotate = true;
     else if (x.startsWith('-')) die(`知らない指定: ${x}`);
     else if (!a.name) a.name = x;
     else die(`名前は1つだけ: ${x}`);
@@ -70,6 +77,7 @@ function parseArgs(argv) {
     if (!m) die(`--plan は <key>:<商品名>:<月の円（税込）> の形: ${p}`);
     return { key: m[1], product: m[2], yen: Number(m[3]) };
   });
+  if (a.domain !== undefined && !/^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/.test(a.domain)) die(`--domain はサブドメインまで書く（例 hyoka.coedoworks.com）: ${a.domain}`);
   for (const [k, v] of Object.entries(process.env)) if (/KEY|TOKEN|MAKER/.test(k) && v && argv.includes(v)) die(`${k} の値を引数に書かない（履歴に残る）`);
   return a;
 }
@@ -136,6 +144,11 @@ async function main() {
   const dbName = pick(/"database_name"\s*:\s*"([^"]+)"/) || a.name;
   const dbIdNow = pick(/"database_id"\s*:\s*"([^"]+)"/) || '';
   const appUrl = (a.appUrl || pick(/"APP_URL"\s*:\s*"([^"]+)"/) || '').replace(/\/$/, '');
+  const domain = a.domain || pick(/"pattern"\s*:\s*"([^"/*]+)"\s*,\s*"custom_domain"\s*:\s*true/) || '';
+  const zoneName = domain.split('.').slice(-2).join('.');
+  if (/\.workers\.dev$/.test(new URL(appUrl || 'https://x.invalid').hostname) && a.plans.length) {
+    report.manual.push('APP_URL が workers.dev のまま。有料サービスは coedoworks.com のサブドメインで出す（shared-workflows の docs/decisions/0003）。wrangler.jsonc に routes の custom_domain と APP_URL を入れる PR のあと、もう一度動かす');
+  }
   log(`▶ ${a.repo}（Worker ${worker}${appUrl ? `・${appUrl}` : ''}）`);
 
   // 1. GitHub の環境
@@ -149,8 +162,12 @@ async function main() {
     || die(`Cloudflare の権限「${name}」が見つからない。近い名前: ${groups.map((g) => g.name).filter((n) => n.includes(name.split(' ')[0])).slice(0, 8).join(' / ')}`)).id;
   const policy = (names) => [{ effect: 'allow', permission_groups: names.map((n) => ({ id: gid(n) })), resources: { [`com.cloudflare.api.account.${account}`]: '*' } }];
   const DEPLOY_PERMS = ['Workers Scripts Write', 'D1 Write'];
+  const ZONE_PERMS = ['Zone Read', 'Workers Routes Write'];
+  const zonePolicy = (resources) => ({ effect: 'allow', permission_groups: ZONE_PERMS.map((n) => ({ id: gid(n) })), resources });
+  // 一時トークンは、ゾーンの ID を引くためにこのアカウントのゾーンを読める（1時間で切れる・最後に消す）
+  const tmpPolicies = [...policy(DEPLOY_PERMS), ...(domain ? [zonePolicy({ [`com.cloudflare.api.account.${account}`]: { 'com.cloudflare.api.account.zone.*': '*' } })] : [])];
   const tmp = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: {
-    name: `setup-${a.name}-tmp`, policies: policy(DEPLOY_PERMS), expires_on: new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'),
+    name: `setup-${a.name}-tmp`, policies: tmpPolicies, expires_on: new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'),
   } });
   const t = hide(tmp.value);
   try {
@@ -165,11 +182,30 @@ async function main() {
       if (i >= 20) die('一時トークンが60秒たっても通らない（Cloudflare の反映待ち）。しばらくしてもう一度動かす');
       await new Promise((r) => setTimeout(r, Number(process.env.CF_PROPAGATION_WAIT_MS ?? 3000)));
     }
-    // 3. Deploy 用トークン
-    if (ghHas.has('CLOUDFLARE_API_TOKEN')) report.skipped.push('CLOUDFLARE_API_TOKEN（GitHub にもうある）');
-    else {
-      const dep = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: `${a.name}-deploy`, policies: policy(DEPLOY_PERMS) } });
+    // 3. Deploy 用トークン（独自ドメインがあれば、そのゾーンだけの権限も）
+    let deployPolicies = policy(DEPLOY_PERMS);
+    if (domain) {
+      const zone = (await cf(`/zones?name=${encodeURIComponent(zoneName)}`, t))[0] || die(`Cloudflare にゾーン ${zoneName} が無い（${domain} を付けられない）`);
+      if (zone.status !== 'active') die(`ゾーン ${zoneName} がまだ Active でない（${zone.status}）`);
+      deployPolicies = [...deployPolicies, zonePolicy({ [`com.cloudflare.api.account.zone.${zone.id}`]: '*' })];
+      report.info.push(`独自ドメイン ${domain}（ゾーン ${zoneName}）。Deploy で wrangler が付ける`);
+    }
+    const zoneIds = (ps) => (ps || []).flatMap((x) => Object.keys(x.resources || {})).filter((k) => k.startsWith('com.cloudflare.api.account.zone.')).sort().join(',');
+    const ours = (await cf(`/accounts/${account}/tokens?per_page=50`, maker)).find((x) => x.name === `${a.name}-deploy`);
+    if (ghHas.has('CLOUDFLARE_API_TOKEN') && !a.rotate) {
+      if (ours && zoneIds(ours.policies) !== zoneIds(deployPolicies)) {
+        await cf(`/accounts/${account}/tokens/${ours.id}`, maker, { method: 'PUT', body: { name: ours.name, status: ours.status || 'active', policies: deployPolicies } });
+        report.done.push(`Deploy 用トークン ${ours.name} の権限を付け直した${domain ? `（${zoneName} の Workers Routes）` : ''}`);
+      } else report.skipped.push('CLOUDFLARE_API_TOKEN（GitHub にもうある）');
+      if (!ours && domain) report.info.push('CLOUDFLARE_API_TOKEN は手で作ったトークン。独自ドメインで Deploy が権限で落ちたら --rotate-deploy-token で作り直す');
+    } else {
+      const dep = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: `${a.name}-deploy`, policies: deployPolicies } });
       ghSecretSet(a.repo, 'CLOUDFLARE_API_TOKEN', hide(dep.value));
+      if (ours) {
+        const d = await http(CF, `/accounts/${account}/tokens/${ours.id}`, { method: 'DELETE', token: maker });
+        (d.json.success ? report.done : report.manual).push(`前の Deploy 用トークン ${ours.name} を${d.json.success ? '消した' : `消せなかった（画面で消す）: ${cfErr(d)}`}`);
+      }
+      if (a.rotate && !ours) report.info.push('手で作った前のトークンは Cloudflare の画面（API トークン）で消す');
     }
     if (ghHas.has('CLOUDFLARE_ACCOUNT_ID')) report.skipped.push('CLOUDFLARE_ACCOUNT_ID（GitHub にもうある）');
     else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account);
@@ -216,6 +252,10 @@ async function main() {
       else {
         const url = appUrl + a.webhookPath;
         const hooks = (await stripe('/webhook_endpoints?limit=100')).data;
+        // 同じサービスの前の宛先（workers.dev など）は、新しい宛先ができたら止める（消さない。Stripe の画面で戻せる）
+        const isOwnWorkersDev = (u) => { const x = new URL(u); return x.hostname.startsWith(`${worker}.`) && x.hostname.endsWith('.workers.dev') && x.pathname === a.webhookPath; };
+        const old = hooks.filter((h) => h.url !== url && h.status !== 'disabled'
+          && (h.metadata?.app === a.name || isOwnWorkersDev(h.url)));
         if (hooks.some((h) => h.url === url)) {
           report.skipped.push(`Stripe の Webhook ${url}（もうある）`);
           if (!workerHas.has('STRIPE_WEBHOOK_SECRET')) report.manual.push('STRIPE_WEBHOOK_SECRET：Webhook はあるが Worker に秘密が無い。秘密は作ったときしか返らないので、Stripe の画面で「署名シークレット」を表示して put-secrets.sh -w で入れる');
@@ -225,6 +265,10 @@ async function main() {
           const hook = await stripe('/webhook_endpoints', { method: 'POST', form });
           workerSecretPut(t, account, worker, 'STRIPE_WEBHOOK_SECRET', hide(hook.secret));
           report.done.push(`Stripe の Webhook ${url}（4つの知らせ）`);
+        }
+        for (const h of old) {
+          await stripe(`/webhook_endpoints/${h.id}`, { method: 'POST', form: { disabled: 'true' } });
+          report.done.push(`前の Webhook ${h.url} を止めた`);
         }
       }
     }
