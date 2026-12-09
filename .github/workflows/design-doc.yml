@@ -1,11 +1,18 @@
 name: Design doc (共通部品)
 
-# デザインドック（docs/design/）と ADR（docs/decisions/）の形を調べる（Claude は使わない）。
-# 見るのは scripts/design-doc.mjs check：見出しの抜け・状態の値・「下書き」から進めたのに書き残しがある・番号の重なり。
-# 手順は routines/dev-flow.md。新しいシステムのリポジトリは、最初の PR でデザインドックとこの呼び出しを入れる。
+# デザインドック（docs/design/）と ADR（docs/decisions/）を調べる（Claude は使わない）。手順は routines/dev-flow.md。
+# PR では scripts/design-doc.mjs pr：形（見出し・状態・書き残し・番号・一覧）に加えて、
+#   採用した ADR の本文を書き換えていないか・ADR が要る変更（依存の追加・Cloudflare の設定・DB の形・CSP）なのに ADR が無いか を見る。
+#   ADR が要らないときは PR の本文に「ADR不要: <理由>」の1行。採用した ADR の誤字だけ直すときはラベル「ADRの誤字直し」。
+# PR 以外（手で動かしたときなど）は形だけ（check）。
 # 呼び出し側の例は template/docs/design-doc-workflow.yml。
 on:
   workflow_call:
+    inputs:
+      mode:
+        description: 'ADR が要る変更に ADR が無いとき：fail（落とす）か warn（知らせだけ。入れはじめのリポジトリ向け）'
+        type: string
+        default: fail
 
 permissions:
   contents: read
@@ -19,8 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            docs
+          fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: satou-aaaaa/shared-workflows
@@ -30,5 +36,17 @@ jobs:
           sparse-checkout: |
             scripts/design-doc.mjs
             template/docs
+      - name: デザインドックと ADR（PR）
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MODE: ${{ inputs.mode }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          # .shared-workflows を変更に数えないよう、git の外し札に足す
+          echo ".shared-workflows/" >> .git/info/exclude
+          node .shared-workflows/scripts/design-doc.mjs pr . --base "origin/$BASE_REF" --mode "$MODE"
       - name: デザインドックと ADR の形
+        if: github.event_name != 'pull_request'
         run: node .shared-workflows/scripts/design-doc.mjs check .

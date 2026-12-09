@@ -11,7 +11,7 @@
 
 ## 使う道具
 
-- `scripts/design-doc.mjs`（このリポジトリ）：デザインドック・ADR をひな形から作る（`new`・`adr`）、形を調べる（`check`）。
+- `scripts/design-doc.mjs`（このリポジトリ）：デザインドック・ADR をひな形から作る（`new`・`adr`）、ADR の一覧を作り直す（`index`）、形を調べる（`check`）、PR で守る（`pr`）。
 - ひな形：`template/docs/design/TEMPLATE.md`（デザインドック）・`template/docs/decisions/TEMPLATE.md`（ADR）。
 - CI の部品 `.github/workflows/design-doc.yml`。呼び出し側は `template/docs/design-doc-workflow.yml` を `.github/workflows/design-doc.yml` に写す。
 - 調べもの：WebSearch・WebFetch（ほかの AI は自分の検索。[tool-map.md](tool-map.md)）。
@@ -37,7 +37,7 @@
 5. この順に埋める：概要 → 目標・目標にしないこと → 使う人と場面 → 検討したほかの案（2つ以上。「作らない」「既製品を使う」も案にする）→ 設計 → 横断の心配ごと → テスト → 公開と戻し方 → 危ないこと → 出典。
 6. 当てはまらない節は見出しを残して「なし（理由）」と1行書く。
 7. 長さは新しいシステムで3〜10ページ、小さな機能で1〜3ページ。超えたら、小さな問題ごとに別のドックに分ける。
-8. 大事な決めごと（DB・ログインの方式・お金の取り方・持たない個人情報など）は ADR にする：`node <sw>/scripts/design-doc.mjs adr <repo> "<題>" <英小文字-ハイフンの名前>`。ドックの「決めたことの記録」にリンクを書く。
+8. 大事な決めごと（DB・ログインの方式・お金の取り方・持たない個人情報など）は ADR にする（G の手順）。ドックの「決めたことの記録」にリンクを書く。
 9. `node <sw>/scripts/design-doc.mjs check <repo>` を通す。
 10. 先頭の `status:` を「レビュー中」にする。「書く:」の注を全部消し、もう一度 check を通す。
 
@@ -52,7 +52,7 @@
 
 15. `status:` を「実装中」にする。
 16. 小さな PR に分けて作る（1つの PR で1つの目標）。不具合の直しには、直す前は落ちるテストを付ける。
-17. 作りがドックとちがってきたら、同じ PR でドックを直し、「変更の記録」に1行足す。決めごとを変えるなら、古い ADR は書き換えず、新しい ADR を作って古い方を `status: 置き換え：ADR-NNNN` にする。
+17. 作りがドックとちがってきたら、同じ PR でドックを直し、「変更の記録」に1行足す。決めごとを変えるなら、古い ADR は書き換えず、新しい ADR で置き換える（G の手順 30）。
 18. AGENTS.md に、そのリポジトリの決まり（テストのコマンド・してはいけないこと）を足す。
 
 ### F. 出す・見直す
@@ -60,13 +60,46 @@
 19. 公開したら `status:` を「完了」にし、`review_by:` に1年後の日付を入れる。
 20. `review_by` を過ぎると check が知らせる。そのときは、当たったこと・外れたことを「変更の記録」に書き、次の見直す日を入れる。
 
+### G. ADR（決めたことの記録）
+
+ADR はデザインドックがあってもなくても書く。PR の Design doc が「ADR が要る変更」を見つけると、ADR を足すまで止める（下の「ADR が要る変更」の表）。
+
+21. 書く前の確認（START）：決める人（satou さんか AI か。「迷ったとき」の表）・決める時（これより遅いと戻しにくくなる時）・案が2つ以上・決め手・ひな形 の5つがそろっているか見る。そろわなければ、先に調べるか試作する。
+22. `node <sw>/scripts/design-doc.mjs adr <repo> "<題>" <英小文字-ハイフンの名前>` を実行する。`docs/decisions/NNNN-<名前>.md` ができ、一覧 `docs/decisions/README.md` も作り直される。
+23. 前の書き方（front matter）を埋める：`reversibility`（戻しやすい／戻しにくい）・`confidence`（高／中／低）・`review_by`（戻しにくいものは半年後、ほかは1年後）・`enforced_by`（守らせるテスト・検査のファイル）。
+24. `enforced_by` に書けるテストが無ければ、先にテストを書く（例：有料の部品を止める test/billing.test.js）。どうしても書けないときだけ「なし（理由）」。
+25. 本文を埋める。要約は Y 文の1〜2文：「<状況>で、<困りごと>に対して、<選んだ案>を選び、<選ばなかった案>は選ばなかった。<よくなること>のためで、<悪くなること>は受け入れる。」
+26. 検討した案は2つ以上、それぞれに「- よい点：」「- 悪い点：」。決め手は箇条書き。
+27. 書き終えたら終わりの確認（ecADR）：うまくいく根拠（試した結果・数）・決め手・合意（satou さんに聞いたならそのカード）・書いた記録・守らせる検査と見直す日 の5つがあるか見る。
+28. `status:` を「採用」にする（聞くものはカードの答えのあと）。`node <sw>/scripts/design-doc.mjs index <repo>` で一覧を作り直し、`check` を通す。
+29. ADR はコードと同じ PR に入れてよい。ADR だけ先に出すのは、デザインドックがあるときと、戻しにくい決めごとのとき。
+30. 採用した ADR の本文は書き換えない（PR の Design doc が止める）。変えてよいのは `status`・`superseded_by`・`review_by` と「見直しの記録」への追記だけ。誤字だけ直すときは PR にラベル「ADRの誤字直し」。
+31. 決めごとを変えるときは新しい ADR を作る。新しい方に `supersedes: ADR-NNNN`、古い方に `status: 置き換え` と `superseded_by: ADR-<新しい番号>` を書く（両側がつながっていないと check が落とす）。
+32. やめるだけ（代わりが無い）なら、古い方を `status: 廃止` にし、「見直しの記録」に理由を1行足す。
+33. `review_by` を過ぎると check が知らせる（PR の Actions の知らせ。失敗にはしない）。そのときは今も正しいかを見て「見直しの記録」に1行足し、次の `review_by` を入れる。正しくなくなっていたら手順 31。
+34. 既にあるリポジトリに入れるときは、今の大事な決めごと（AGENTS.md の太字の決まりなど）を ADR にさかのぼって書く。呼び出しは最初 `mode: warn`（知らせだけ）にし、ADR が3つ以上そろったら外す（既定の fail）。
+
+### ADR が要る変更（PR の Design doc が見つけるもの）
+
+| 変更 | 見分け方 |
+| --- | --- |
+| 依存（ライブラリ）を足した | package.json の dependencies などに新しい名前（版を上げるだけは対象外）。requirements*.txt・pyproject.toml の変更 |
+| Cloudflare の設定を変えた | wrangler.jsonc・wrangler.json・wrangler.toml の変更（compatibility_date とコメントだけの変更は対象外） |
+| DB の形を変えた | migrations/ に .sql を足した |
+| 読み込んでよい外の場所を変えた | _headers の Content-Security-Policy の行の変更 |
+| リポジトリが決めたもの | docs/decisions/triggers.json の `paths`（例 `src/billing/**`）。外すものは `ignore` |
+
+要らないときは、PR の本文に「ADR不要: <理由>」の1行を書く（理由は4文字以上。Actions の知らせに残る）。
+
 ## 迷ったとき
 
 | もし | すること |
 | --- | --- |
 | 新しいリポジトリ・新しいシステム（ゲーム以外） | デザインドックを書く（C から） |
 | 既にあるシステムに、画面・API・DB の形が2つ以上変わる機能を足す | デザインドックを書く（1〜3ページでよい） |
-| 部品・方式を1つ選ぶだけ（DB・ライブラリ・ログインの方式など） | ADR だけ書く（手順 8） |
+| 部品・方式を1つ選ぶだけ（DB・ライブラリ・ログインの方式など） | ADR だけ書く（G の手順） |
+| PR の Design doc が「ADR が要る変更」と言った | ADR を足す。決めごとでない（試しの依存・決めごとの範囲の中の変更）なら PR の本文に「ADR不要: <理由>」 |
+| 戻しにくい（データの形・外に出した約束・お金）か迷う | 戻しにくいとして扱い、ADR を先に出す |
 | 答えが1つしかない直し・言い回し・小さな画面の直し | どちらも書かない（PR の説明で足りる） |
 | 試してみないと分からない | 先に小さく試作し、結果を「検討したほかの案」に書いてからドックを進める |
 | 目標そのものが変わる・お金がかかる・法令の判断が要る・個人情報を新しく持つ | satou さんにカードで聞く（おすすめと理由を添える） |
@@ -84,7 +117,9 @@
 
 - コードを先に書いて、あとからドックを作る（考えをそろえる意味がなくなる）。
 - 「検討したほかの案」を1つで済ませる。
-- 採用した ADR を書き換える（新しい ADR で置き換える）。
+- 採用した ADR を書き換える・消す（新しい ADR で置き換えるか、廃止にする）。
+- 「ADR不要」を、決めごとを変える PR に書いて検査を通す。
+- 一覧 docs/decisions/README.md を手で直す（`index` で作り直す）。
 - ドックに鍵・パスワード・個人情報を書く。
 - 申請書・届出書の代わりを作る設計にする（行政書士法・社労士法。各リポジトリの AGENTS.md）。
 - 有料の部品をドックの中だけで決める（satou さんにカードで金額を聞く）。
@@ -94,4 +129,7 @@
 - デザインドックは「背景と範囲・目標と目標にしないこと・設計・検討したほかの案・横断の心配ごと（セキュリティ・個人情報・監視）」が骨組み。ほかの案が一番大事な節の1つ。答えが1つしかないときは書かない。書く→レビュー→作りながら直す→1〜2年後に見直す、の一生がある。[Malte Ubl「Design Docs at Google」](https://www.industrialempathy.com/posts/design-docs-at-google/)
 - 多くの会社のひな形は、上に「危ないこと・未決のこと・テストと公開・監視」と、状態・決める人・見直す日を足している。小さな決めごとは軽い ADR に。[Gergely Orosz「Companies Using RFCs or Design Docs」](https://blog.pragmaticengineer.com/rfcs-and-design-docs/)
 - ADR は MADR 4.0（2024-09）の形：背景と問題・決め手・検討した案・決めたこと（結果・確かめ方）。`docs/decisions/NNNN-title.md`、状態は proposed / accepted / rejected / deprecated / superseded。[MADR](https://adr.github.io/madr/)・[adr/madr（GitHub）](https://github.com/adr/madr)
+- ADR は大事な（構造・品質・戻しにくさに効く）決めごとだけを、足すだけの記録として残す。採用したものは書き換えず、新しい ADR で置き換えて両方をつなぐ。確信の度合いと、隠さない悪い結果も書く。[Microsoft Azure Well-Architected「Architecture decision record」](https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record)
+- 対象は構造・品質・依存・つなぎ口（API）・作り方（ライブラリ・道具）。採用・却下したら書き換えず、変えるときは新しい ADR。コードのレビューで ADR に反する変更を止める。[AWS Prescriptive Guidance「ADR process」](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
+- 決める前の確認 START（決める人・時・案・決め手・ひな形）と、決めた後の確認 ecADR（根拠・決め手・合意・記録・実現と見直し）。要約は Y 文。[Olaf Zimmermann「A Definition of Ready for Architectural Decisions」](https://ozimmer.ch/practices/2023/12/01/ADDefinitionOfReady.html)・[Y-Statements](https://medium.com/olzzio/y-statements-10eb07b5a177)
 - AI と作るときは、仕様 → 計画 → 作業の順に文書を先に固め、AI がそれを読んで作る（仕様駆動の開発）。[GitHub Blog「Spec-driven development with AI」](https://github.blog/ai-ml/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/)

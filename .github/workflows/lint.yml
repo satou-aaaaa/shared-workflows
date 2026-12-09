@@ -78,7 +78,9 @@ jobs:
           node scripts/freshness.mjs --lint
       # デザインドック・ADR を作る・調べる道具が、ひな形の見出しとそろい、抜け・書き残し・番号の重なりを見分けられるか（routines/dev-flow.md）
       - name: デザインドックの道具
-        run: node scripts/design-doc.mjs --self-test
+        run: |
+          node scripts/design-doc.mjs --self-test
+          node scripts/design-doc.mjs check .
       # 全リポジトリを読む定期のワークフローが、本数が増えても予算で止まって Issue を出す形か（incidents/2026-11-09-weekly-jobs-timeout.md）
       - name: 全リポジトリを読む検査の予算
         run: |
