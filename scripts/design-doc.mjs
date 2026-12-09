@@ -52,6 +52,8 @@ export const KINDS = {
 };
 // 本文を書き換えてはいけない ADR の状態（追記だけ）
 export const FROZEN = ['採用', '却下', '廃止', '置き換え'];
+// 役目を終えた ADR（形の検査は、見出しとつながりだけ見る。2026-12-09 incidents/2026-12-09-adr-format-locks-old-adrs.md）
+export const RETIRED = ['廃止', '置き換え'];
 const REVERSIBILITY = ['戻しやすい', '戻しにくい'];
 const CONFIDENCE = ['高', '中', '低'];
 // ADR が要る変更の見分け方（ここに足したら routines/dev-flow.md「ADR が要る変更」の表も直す）
@@ -148,6 +150,8 @@ function checkAdr(root, where, text, fm, status, all) {
   }
   if (status === '置き換え' && !adrRef(fm.superseded_by)) errors.push(`${where}: status が「置き換え」なら superseded_by: ADR-NNNN を書く`);
   if (early || !KINDS.adr.status.includes(status)) return errors;
+  // 置き換え・廃止の ADR は昔の記録。書き換えてはいけないので、あとで足した形（要約・reversibility など）は求めない
+  if (RETIRED.includes(status)) return errors;
   if (!REVERSIBILITY.includes(fm.reversibility)) errors.push(`${where}: reversibility は ${REVERSIBILITY.join('・')} のどちらか`);
   if (!CONFIDENCE.includes(fm.confidence)) errors.push(`${where}: confidence は ${CONFIDENCE.join('・')} のどれか`);
   const y = section(text, '要約');
@@ -183,7 +187,8 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
   if (!k.status.includes(status)) errors.push(`${where}: status は ${k.status.join('・')} のどれか（いま「${fm.status || ''}」）`);
   const hs = headingsOf(text);
   let last = -1;
-  for (const h of k.headings) {
+  const retired = kind === 'adr' && RETIRED.includes(status);
+  for (const h of retired ? [] : k.headings) {
     const i = hs.indexOf(h);
     if (i < 0) errors.push(`${where}: 見出し「## ${h}」が無い（当てはまらなければ見出しは残して「なし（理由）」と書く）`);
     else if (i < last) errors.push(`${where}: 見出し「## ${h}」の順がひな形とちがう`);
@@ -243,7 +248,7 @@ export function changedFiles(root, base) {
   return [...tracked, ...untracked];
 }
 // 本文の比べ方：status・superseded_by・review_by の行と「見直しの記録」から下を外す
-const frozenBody = (text) => text.replace(/^(status|superseded_by|review_by):.*$/gm, '').replace(/^## 見直しの記録[\s\S]*$/m, '').trim();
+const frozenBody = (text) => text.replace(/^(status|superseded_by|review_by):.*(?:\n|$)/gm, '').replace(/^## 見直しの記録[\s\S]*$/m, '').trim();
 const logOf = (text) => ((text.match(/^## 見直しの記録[\s\S]*$/m) || [''])[0]).trim();
 
 export function frozenEdits(root, base, changed, labels = '') {
@@ -418,6 +423,24 @@ function selfTest() {
     rmSync(a2);
     ok(pr().errors.some((e) => e.includes('消している')), '採用した ADR を消すと落ちる');
     writeFileSync(a2, a2text);
+    // 置き換え：古い ADR に status と superseded_by の行を足すだけなら書き換えではない（行がもとから無くても）。
+    // 古い形のまま（要約などが無い）でも、置き換えの ADR は形の検査に落ちない
+    {
+      const oldText = a2text.replace(/^superseded_by:.*\n/m, '').replace(/^## 要約[\s\S]*?(?=^## )/m, '');
+      writeFileSync(a2, oldText); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      g('add', '-A'); g('commit', '-qm', 'old-form adr');
+      const a9 = join(root, 'docs/decisions/0009-new.md');
+      writeFileSync(a9, fillAdr(raw, { supersedes: 'ADR-0002' }));
+      writeFileSync(a2, oldText.replace(/^status:.*$/m, 'status: 置き換え\nsuperseded_by: ADR-0009'));
+      writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      const r = pr();
+      ok(!r.errors.some((e) => e.includes('本文を書き換えている')), `置き換えの行を足すのは書き換えではない: ${r.errors.join(' / ')}`);
+      ok(!r.errors.some((e) => e.includes('0002') && e.includes('要約')), `置き換えの古い ADR に新しい形を求めない: ${r.errors.join(' / ')}`);
+      writeFileSync(a2, oldText.replace(/^status:.*$/m, 'status: 置き換え\nsuperseded_by: ADR-0009').replace('- 無料枠', '- 速さ'));
+      ok(pr().errors.some((e) => e.includes('本文を書き換えている')), '置き換えと一緒に本文も変えると落ちる');
+      rmSync(a9); writeFileSync(a2, a2text); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      g('add', '-A'); g('commit', '-qm', 'restore');
+    }
     // ADR が要る変更
     writeFileSync(join(root, 'wrangler.jsonc'), '{\n  "name": "x",\n  "compatibility_date": "2026-06-01" // 上げた\n}\n');
     ok(pr().hits.length === 0, '版の日付だけの変更は ADR 不要');
