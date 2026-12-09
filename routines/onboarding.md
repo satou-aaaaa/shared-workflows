@@ -30,6 +30,7 @@ satou さんは「リポジトリの作成も AI に任せる。今後も新作�
 4. その環境の Environment secrets → Add secret。名前 `REPO_CREATE_TOKEN`、値に 2 の鍵を貼る。
 - 根拠（GitHub Docs）：リポジトリの作成とルールセットは「Administration」(write)、Pages は「Pages」と「Administration」(write)（REST API の各ページの Fine-grained access tokens の欄）。環境の秘密は「その環境を使うジョブだけが読める」（Deployments and environments）。
 - 期限が近づいたら（1年後）、同じ手順で作り直して秘密を上書きする（subscriptions/list.md の「期限」と同じ扱いで、共有フォルダの todo に日付を書く）。
+- 秘密を入れるのは、ブラウザの Add secret のほかに、satou さんの PC で `scripts/put-secrets.sh` も使える（AI を通さない・画面とログに値を出さない・合言葉は `NAME=random` でその場で作る）。例：`bash put-secrets.sh -R satou-aaaaa/<repo> CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ADMIN_TOKEN=random`。Worker の秘密は `-w <worker 名>`。値を引数に書かない・標準入力だけで渡すことは `scripts/check-put-secrets.sh` が見る。
 
 ### B. Chrome で作る（A が使えないとき）
 
