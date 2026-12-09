@@ -3,7 +3,8 @@
 // 何度動かしてもよい（済んだものは飛ばす）。鍵の値は画面・ログ・ファイル・コマンドの引数に出さない。
 //
 //   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
-//                                  [--mail-domain send.coedoworks.com] [--no-d1]
+//                                  [--mail-domain send.coedoworks.com] [--no-d1] [--config services/<名前>/wrangler.jsonc]
+// 1つのリポジトリに Worker が複数あるとき（coedo-kit の窓口と台帳）は --config で1つずつ。Deploy 用トークンはリポジトリに1つで、2回目からは飛ばす。
 //
 // 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
 //   CF_TOKEN_MAKER         Cloudflare のアカウントの API トークン。権限は「Account API Tokens: Edit」だけ（必須）
@@ -55,12 +56,15 @@ function parseArgs(argv) {
     else if (x === '--no-d1') a.d1 = false;
     else if (x === '--mail-domain') a.mailDomain = rest.shift();
     else if (x === '--app-url') a.appUrl = rest.shift();
+    else if (x === '--config') a.config = rest.shift();
     else if (x.startsWith('-')) die(`知らない指定: ${x}`);
     else if (!a.name) a.name = x;
     else die(`名前は1つだけ: ${x}`);
   }
   if (!a.name || !/^[a-z][a-z0-9-]{1,62}$/.test(a.name)) die('使い方: node scripts/setup-service.mjs <名前（英小文字とハイフン）> [--plan key:商品名:円] [--admin-token]');
   a.repo ||= `satou-aaaaa/${a.name}`;
+  a.config ||= 'wrangler.jsonc';
+  if (!/^[A-Za-z0-9._/-]+\.jsonc?$/.test(a.config) || a.config.includes('..')) die(`--config はリポジトリの中の wrangler.jsonc の場所: ${a.config}`);
   a.plans = a.plans.map((p) => {
     const m = /^([a-z0-9_]+):(.+):(\d+)$/.exec(p || '');
     if (!m) die(`--plan は <key>:<商品名>:<月の円（税込）> の形: ${p}`);
@@ -125,8 +129,8 @@ async function main() {
   if (!maker || !account) die('CF_TOKEN_MAKER と CLOUDFLARE_ACCOUNT_ID が要る（setup-service.sh が聞く。Actions では環境 service-setup の秘密）');
 
   // wrangler.jsonc から Worker 名・D1 名・APP_URL を読む（無ければ名前から）
-  const wj = gh(['api', `repos/${a.repo}/contents/wrangler.jsonc`, '-H', 'Accept: application/vnd.github.raw']);
-  if (!wj.ok) die(`${a.repo} の wrangler.jsonc が読めない（リポジトリが先。shared-workflows の scripts/create-repo.sh）: ${wj.err.trim()}`);
+  const wj = gh(['api', `repos/${a.repo}/contents/${a.config}`, '-H', 'Accept: application/vnd.github.raw']);
+  if (!wj.ok) die(`${a.repo} の ${a.config} が読めない（リポジトリが先。shared-workflows の scripts/create-repo.sh）: ${wj.err.trim()}`);
   const pick = (re) => (re.exec(wj.out) || [])[1];
   const worker = pick(/"name"\s*:\s*"([^"]+)"/) || a.name;
   const dbName = pick(/"database_name"\s*:\s*"([^"]+)"/) || a.name;
@@ -189,7 +193,7 @@ async function main() {
     else {
       const ds = await http(RESEND, '/domains', { token: process.env.RESEND_FULL_KEY });
       const dom = (ds.json.data || []).find((d) => d.name === a.mailDomain) || die(`Resend にドメイン ${a.mailDomain} が無い（${ds.status}）`);
-      const k = await http(RESEND, '/api-keys', { method: 'POST', token: process.env.RESEND_FULL_KEY, body: { name: a.name.slice(0, 50), permission: 'sending_access', domain_id: dom.id } });
+      const k = await http(RESEND, '/api-keys', { method: 'POST', token: process.env.RESEND_FULL_KEY, body: { name: worker.slice(0, 50), permission: 'sending_access', domain_id: dom.id } });
       if (!k.json.token) die(`Resend の鍵を作れない: ${k.json.message || k.status}`);
       workerSecretPut(t, account, worker, 'RESEND_API_KEY', hide(k.json.token));
     }
