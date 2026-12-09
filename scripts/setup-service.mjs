@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+// 新しいサービス（Cloudflare Workers＋D1＋Resend＋Stripe の非公開 repo）を本番に出す準備を、まとめて行う。
+// 何度動かしてもよい（済んだものは飛ばす）。鍵の値は画面・ログ・ファイル・コマンドの引数に出さない。
+//
+//   node scripts/setup-service.mjs <名前> [--repo satou-aaaaa/<名前>] [--plan <key>:<商品名>:<円> ...] [--admin-token]
+//                                  [--mail-domain send.coedoworks.com] [--no-d1]
+//
+// 親の鍵は環境変数で渡す（引数に書かない。satou さんの PC では setup-service.sh が隠した入力欄で聞く。Actions では環境の秘密）:
+//   CF_TOKEN_MAKER         Cloudflare のアカウントの API トークン。権限は「Account API Tokens: Edit」だけ（必須）
+//   CLOUDFLARE_ACCOUNT_ID  Cloudflare のアカウント ID（必須）
+//   RESEND_FULL_KEY        Resend の Full access の鍵（あればサービス用の送信だけの鍵を作る）
+//   STRIPE_SETUP_KEY       Stripe の鍵（あれば商品・価格・Webhook を作る）。組織の鍵 sk_org_ なら STRIPE_CONTEXT=acct_… も
+//   STRIPE_WORKER_KEY      Worker に入れる Stripe の鍵（あれば。Worker にまだ STRIPE_SECRET_KEY が無いときだけ入れる）
+//   GitHub は gh の認証を使う（Actions では GH_TOKEN）。
+//
+// することと、それぞれの出典:
+//  1. GitHub の環境 production を作る（REST「Create or update an environment」）
+//  2. 一時トークン（1時間で切れる・最後に消す）を親トークンで作り、以降の Cloudflare の操作に使う
+//     （POST /accounts/{id}/tokens。https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）
+//  3. Deploy 用トークン（Workers Scripts と D1 の Edit だけ）を作り、GitHub の環境の秘密 CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID へ
+//     （権限は https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/ ）
+//  4. D1 を作る（無ければ）。ID は秘密ではないので表示し、AI が PR で wrangler.jsonc に入れる
+//  5. Resend の送信だけの鍵（ドメインを限る）を作り、Worker の秘密 RESEND_API_KEY へ（https://resend.com/docs/api-reference/api-keys/create-api-key ）
+//  6. Stripe の商品・価格（lookup_key で二重に作らない）と Webhook。Webhook の秘密は作ったときしか返らないので、その場で Worker へ
+//     （https://docs.stripe.com/api/webhook_endpoints/object の secret「Only returned at creation」）
+//  7. --admin-token なら ADMIN_TOKEN（ランダム48字）を GitHub の環境の秘密へ
+//  8. Google のログイン（OAuth クライアント）は API で作れない。リダイレクト URI を表示するだけ
+// 値は gh / wrangler の標準入力で渡す（put-secrets.sh と同じ）。検査は scripts/check-setup-service.mjs。
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+
+const CF = process.env.CF_API_BASE || 'https://api.cloudflare.com/client/v4';
+const RESEND = process.env.RESEND_API_BASE || 'https://api.resend.com';
+const STRIPE = process.env.STRIPE_API_BASE || 'https://api.stripe.com/v1';
+const STRIPE_VERSION = process.env.STRIPE_VERSION || '2025-03-31.basil';
+const WRANGLER = (process.env.WRANGLER || 'npx -y wrangler@4.171.0').split(' ');
+const STRIPE_EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
+
+const report = { done: [], skipped: [], manual: [], info: [] };
+const secrets = new Set(); // 出力に混ざったら伏せる（念のため）
+const hide = (v) => { if (v) { secrets.add(v); if (process.env.GITHUB_ACTIONS === 'true') process.stdout.write(`::add-mask::${v}\n`); } return v; };
+const scrub = (s) => { let t = String(s); for (const v of secrets) t = t.split(v).join('***'); return t; };
+const log = (s) => process.stderr.write(scrub(s) + '\n');
+class Stop extends Error {}
+const die = (s) => { throw new Stop(s); };
+
+function parseArgs(argv) {
+  const a = { plans: [], adminToken: false, d1: true, mailDomain: 'send.coedoworks.com', webhookPath: '/api/stripe/webhook', googlePath: '/api/auth/google/callback' };
+  const rest = [...argv];
+  while (rest.length) {
+    const x = rest.shift();
+    if (x === '--repo') a.repo = rest.shift();
+    else if (x === '--plan') a.plans.push(rest.shift());
+    else if (x === '--admin-token') a.adminToken = true;
+    else if (x === '--no-d1') a.d1 = false;
+    else if (x === '--mail-domain') a.mailDomain = rest.shift();
+    else if (x === '--app-url') a.appUrl = rest.shift();
+    else if (x.startsWith('-')) die(`知らない指定: ${x}`);
+    else if (!a.name) a.name = x;
+    else die(`名前は1つだけ: ${x}`);
+  }
+  if (!a.name || !/^[a-z][a-z0-9-]{1,62}$/.test(a.name)) die('使い方: node scripts/setup-service.mjs <名前（英小文字とハイフン）> [--plan key:商品名:円] [--admin-token]');
+  a.repo ||= `satou-aaaaa/${a.name}`;
+  a.plans = a.plans.map((p) => {
+    const m = /^([a-z0-9_]+):(.+):(\d+)$/.exec(p || '');
+    if (!m) die(`--plan は <key>:<商品名>:<月の円（税込）> の形: ${p}`);
+    return { key: m[1], product: m[2], yen: Number(m[3]) };
+  });
+  for (const [k, v] of Object.entries(process.env)) if (/KEY|TOKEN|MAKER/.test(k) && v && argv.includes(v)) die(`${k} の値を引数に書かない（履歴に残る）`);
+  return a;
+}
+
+// ---- 外の道具（値は標準入力だけ） ----
+function run(cmd, args, { input, env, shell = false } = {}) {
+  // Windows の npx は npx.cmd で、shell なしでは起こせない（wrangler の引数は空白を含まない）。gh は gh.exe なので shell なし
+  const r = spawnSync(cmd, args, { input, env: { ...process.env, ...env }, encoding: 'utf8', shell });
+  return { ok: r.status === 0, out: r.stdout || '', err: (r.stderr || '') + (r.error ? String(r.error) : '') };
+}
+const gh = (args, input) => run('gh', args, { input });
+function ghSecretNames(repo) {
+  const r = gh(['secret', 'list', '-R', repo, '-e', 'production', '--json', 'name']);
+  if (!r.ok) die(`GitHub の秘密の一覧が読めない（gh auth login・権限 Environments）: ${r.err.trim()}`);
+  return new Set(JSON.parse(r.out || '[]').map((s) => s.name));
+}
+function ghSecretSet(repo, name, value) {
+  const r = gh(['secret', 'set', name, '-R', repo, '-e', 'production'], value);
+  if (!r.ok) die(`GitHub の秘密 ${name} を入れられない: ${r.err.trim()}`);
+  report.done.push(`GitHub ${repo} の環境 production に ${name}`);
+}
+function workerSecretPut(cfToken, account, worker, name, value) {
+  const r = run(WRANGLER[0], [...WRANGLER.slice(1), 'secret', 'put', name, '--name', worker], { input: value, shell: process.platform === 'win32', env: { CLOUDFLARE_API_TOKEN: cfToken, CLOUDFLARE_ACCOUNT_ID: account } });
+  if (!r.ok) die(`Worker ${worker} に ${name} を入れられない: ${r.err.trim().split('\n').slice(-3).join(' ')}`);
+  report.done.push(`Worker ${worker} の秘密 ${name}`);
+}
+
+async function http(base, path, { method = 'GET', token, body, form, headers = {} } = {}) {
+  const h = { Authorization: `Bearer ${token}`, ...headers };
+  let payload;
+  if (body) { h['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
+  if (form) { h['Content-Type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams(form).toString(); }
+  const res = await fetch(base + path, { method, headers: h, body: payload });
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
+  return { status: res.status, json };
+}
+const cfErr = (r) => (r.json.errors || []).map((e) => `${e.code} ${e.message}`).join('; ') || `HTTP ${r.status}`;
+async function cf(path, token, opt = {}) {
+  const r = await http(CF, path, { token, ...opt });
+  if (!r.json.success) die(`Cloudflare ${opt.method || 'GET'} ${path.replace(/[0-9a-f]{32}/g, '<account>')}: ${cfErr(r)}`);
+  return r.json.result;
+}
+const stripeHeaders = () => ({ 'Stripe-Version': STRIPE_VERSION, ...(process.env.STRIPE_CONTEXT ? { 'Stripe-Context': process.env.STRIPE_CONTEXT } : {}) });
+async function stripe(path, opt = {}) {
+  const r = await http(STRIPE, path, { token: process.env.STRIPE_SETUP_KEY, headers: stripeHeaders(), ...opt });
+  if (r.status >= 300) die(`Stripe ${opt.method || 'GET'} ${path.split('?')[0]}: ${r.json.error?.message || `HTTP ${r.status}`}`);
+  return r.json;
+}
+
+// ---- 手順 ----
+async function main() {
+  const a = parseArgs(process.argv.slice(2));
+  const maker = hide(process.env.CF_TOKEN_MAKER);
+  const account = hide(process.env.CLOUDFLARE_ACCOUNT_ID);
+  hide(process.env.RESEND_FULL_KEY); hide(process.env.STRIPE_SETUP_KEY); hide(process.env.STRIPE_WORKER_KEY);
+  if (!maker || !account) die('CF_TOKEN_MAKER と CLOUDFLARE_ACCOUNT_ID が要る（setup-service.sh が聞く。Actions では環境 service-setup の秘密）');
+
+  // wrangler.jsonc から Worker 名・D1 名・APP_URL を読む（無ければ名前から）
+  const wj = gh(['api', `repos/${a.repo}/contents/wrangler.jsonc`, '-H', 'Accept: application/vnd.github.raw']);
+  if (!wj.ok) die(`${a.repo} の wrangler.jsonc が読めない（リポジトリが先。shared-workflows の scripts/create-repo.sh）: ${wj.err.trim()}`);
+  const pick = (re) => (re.exec(wj.out) || [])[1];
+  const worker = pick(/"name"\s*:\s*"([^"]+)"/) || a.name;
+  const dbName = pick(/"database_name"\s*:\s*"([^"]+)"/) || a.name;
+  const dbIdNow = pick(/"database_id"\s*:\s*"([^"]+)"/) || '';
+  const appUrl = (a.appUrl || pick(/"APP_URL"\s*:\s*"([^"]+)"/) || '').replace(/\/$/, '');
+  log(`▶ ${a.repo}（Worker ${worker}${appUrl ? `・${appUrl}` : ''}）`);
+
+  // 1. GitHub の環境
+  const env = gh(['api', '-X', 'PUT', `repos/${a.repo}/environments/production`, '--silent']);
+  if (!env.ok) die(`GitHub の環境 production を作れない（権限 Administration）: ${env.err.trim()}`);
+  const ghHas = ghSecretNames(a.repo);
+
+  // 2. 一時トークン
+  const groups = await cf(`/accounts/${account}/tokens/permission_groups`, maker);
+  const gid = (name) => (groups.find((g) => g.name === name)
+    || die(`Cloudflare の権限「${name}」が見つからない。近い名前: ${groups.map((g) => g.name).filter((n) => n.includes(name.split(' ')[0])).slice(0, 8).join(' / ')}`)).id;
+  const policy = (names) => [{ effect: 'allow', permission_groups: names.map((n) => ({ id: gid(n) })), resources: { [`com.cloudflare.api.account.${account}`]: '*' } }];
+  const DEPLOY_PERMS = ['Workers Scripts Write', 'D1 Write'];
+  const tmp = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: {
+    name: `setup-${a.name}-tmp`, policies: policy(DEPLOY_PERMS), expires_on: new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'),
+  } });
+  const t = hide(tmp.value);
+  try {
+    // 3. Deploy 用トークン
+    if (ghHas.has('CLOUDFLARE_API_TOKEN')) report.skipped.push('CLOUDFLARE_API_TOKEN（GitHub にもうある）');
+    else {
+      const dep = await cf(`/accounts/${account}/tokens`, maker, { method: 'POST', body: { name: `${a.name}-deploy`, policies: policy(DEPLOY_PERMS) } });
+      ghSecretSet(a.repo, 'CLOUDFLARE_API_TOKEN', hide(dep.value));
+    }
+    if (ghHas.has('CLOUDFLARE_ACCOUNT_ID')) report.skipped.push('CLOUDFLARE_ACCOUNT_ID（GitHub にもうある）');
+    else ghSecretSet(a.repo, 'CLOUDFLARE_ACCOUNT_ID', account);
+
+    // 4. D1
+    if (a.d1) {
+      const found = (await cf(`/accounts/${account}/d1/database?name=${encodeURIComponent(dbName)}`, t)).find((d) => d.name === dbName);
+      const db = found || await cf(`/accounts/${account}/d1/database`, t, { method: 'POST', body: { name: dbName } });
+      (found ? report.skipped : report.done).push(`D1 ${dbName}${found ? '（もうある）' : ''}`);
+      if (db.uuid !== dbIdNow) report.info.push(`wrangler.jsonc の database_id を ${db.uuid} に（AI が PR で）`);
+    }
+
+    // Worker にある秘密の名前（Worker がまだ無ければ空）
+    const ws = await http(CF, `/accounts/${account}/workers/scripts/${worker}/secrets`, { token: t });
+    const workerHas = new Set(ws.json.success ? ws.json.result.map((s) => s.name) : []);
+    if (!ws.json.success && ws.status !== 404) die(`Worker の秘密の一覧が読めない: ${cfErr(ws)}`);
+
+    // 5. Resend
+    if (workerHas.has('RESEND_API_KEY')) report.skipped.push('RESEND_API_KEY（Worker にもうある）');
+    else if (!process.env.RESEND_FULL_KEY) report.manual.push('RESEND_API_KEY：RESEND_FULL_KEY を渡せば自動で作る');
+    else {
+      const ds = await http(RESEND, '/domains', { token: process.env.RESEND_FULL_KEY });
+      const dom = (ds.json.data || []).find((d) => d.name === a.mailDomain) || die(`Resend にドメイン ${a.mailDomain} が無い（${ds.status}）`);
+      const k = await http(RESEND, '/api-keys', { method: 'POST', token: process.env.RESEND_FULL_KEY, body: { name: a.name.slice(0, 50), permission: 'sending_access', domain_id: dom.id } });
+      if (!k.json.token) die(`Resend の鍵を作れない: ${k.json.message || k.status}`);
+      workerSecretPut(t, account, worker, 'RESEND_API_KEY', hide(k.json.token));
+    }
+
+    // 6. Stripe
+    if (!process.env.STRIPE_SETUP_KEY) { if (a.plans.length) report.manual.push('Stripe：STRIPE_SETUP_KEY を渡せば商品・価格・Webhook を作る'); }
+    else {
+      for (const p of a.plans) {
+        const lookup = `${a.name}-${p.key}`;
+        const have = (await stripe(`/prices?active=true&lookup_keys[]=${encodeURIComponent(lookup)}`)).data[0];
+        let price = have;
+        if (!have) {
+          const prod = await stripe('/products', { method: 'POST', form: { name: p.product, 'metadata[app]': a.name } });
+          price = await stripe('/prices', { method: 'POST', form: { product: prod.id, currency: 'jpy', unit_amount: String(p.yen), 'recurring[interval]': 'month', tax_behavior: 'inclusive', lookup_key: lookup } });
+          report.done.push(`Stripe の商品「${p.product}」月${p.yen}円`);
+        } else report.skipped.push(`Stripe の価格 ${lookup}（もうある）`);
+        report.info.push(`STRIPE_PRICE_${p.key.toUpperCase()} = ${price.id}（${price.livemode ? '本番' : 'サンドボックス'}。AI が PR で wrangler.jsonc に）`);
+      }
+      if (!appUrl) report.manual.push('Stripe の Webhook：wrangler.jsonc に APP_URL が無いので作れない（--app-url で指定）');
+      else {
+        const url = appUrl + a.webhookPath;
+        const hooks = (await stripe('/webhook_endpoints?limit=100')).data;
+        if (hooks.some((h) => h.url === url)) {
+          report.skipped.push(`Stripe の Webhook ${url}（もうある）`);
+          if (!workerHas.has('STRIPE_WEBHOOK_SECRET')) report.manual.push('STRIPE_WEBHOOK_SECRET：Webhook はあるが Worker に秘密が無い。秘密は作ったときしか返らないので、Stripe の画面で「署名シークレット」を表示して put-secrets.sh -w で入れる');
+        } else {
+          const form = { url, 'metadata[app]': a.name };
+          STRIPE_EVENTS.forEach((e, i) => { form[`enabled_events[${i}]`] = e; });
+          const hook = await stripe('/webhook_endpoints', { method: 'POST', form });
+          workerSecretPut(t, account, worker, 'STRIPE_WEBHOOK_SECRET', hide(hook.secret));
+          report.done.push(`Stripe の Webhook ${url}（4つの知らせ）`);
+        }
+      }
+    }
+    if (workerHas.has('STRIPE_SECRET_KEY')) report.skipped.push('STRIPE_SECRET_KEY（Worker にもうある）');
+    else if (process.env.STRIPE_WORKER_KEY) workerSecretPut(t, account, worker, 'STRIPE_SECRET_KEY', process.env.STRIPE_WORKER_KEY);
+    else if (a.plans.length) report.manual.push('STRIPE_SECRET_KEY：Stripe の鍵は API で作れない。そのアカウントの制限付きキーを画面で作り、STRIPE_WORKER_KEY で渡す');
+
+    // 7. 合言葉
+    if (a.adminToken) {
+      if (ghHas.has('ADMIN_TOKEN')) report.skipped.push('ADMIN_TOKEN（GitHub にもうある）');
+      else ghSecretSet(a.repo, 'ADMIN_TOKEN', hide(randomBytes(36).toString('base64url').slice(0, 48)));
+    }
+
+    // 8. Google
+    if (appUrl) report.manual.push(`Google ログインを使うなら：OAuth クライアントは API で作れない。Google Cloud の「クライアント」で、承認済みのリダイレクト URI に ${appUrl}${a.googlePath} を足す`);
+  } finally {
+    const del = await http(CF, `/accounts/${account}/tokens/${tmp.id}`, { method: 'DELETE', token: maker });
+    if (!del.json.success) report.manual.push(`一時トークン setup-${a.name}-tmp を消せなかった（1時間で切れる）: ${cfErr(del)}`);
+  }
+}
+
+main().then(() => {
+  const out = [];
+  for (const s of report.done) out.push(`✓ ${s}`);
+  for (const s of report.skipped) out.push(`↷ ${s}`);
+  for (const s of report.info) out.push(`→ ${s}`);
+  for (const s of report.manual) out.push(`✋ ${s}`);
+  process.stdout.write(scrub(out.join('\n')) + '\n');
+  if (process.env.GITHUB_STEP_SUMMARY) spawnSync('sh', ['-c', 'cat >> "$GITHUB_STEP_SUMMARY"'], { input: scrub(out.map((l) => `- ${l}`).join('\n')) + '\n' });
+}, (e) => {
+  log(`✗ ${e instanceof Stop ? e.message : e.stack}`);
+  if (report.done.length) log(`（ここまでに済んだもの：${report.done.join('、')}。もう一度動かせば続きから）`);
+  process.exit(1);
+});

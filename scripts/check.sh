@@ -59,4 +59,5 @@ if grep -rn 'gh issue list.*-[-]search' .github/workflows template/.github/workf
 if grep -rnE 'sudo[[:space:]]+dpkg[[:space:]]+-i[[:space:]]' .github/workflows template/.github/workflows | grep -v -- '--auto-deconfigure'; then echo "✗ dpkg -i には --auto-deconfigure を付ける（取り置きの .deb の入れる順で止まらないように）" >&2; exit 1; fi
 bash scripts/check-setup-template.sh
 bash scripts/check-put-secrets.sh
+node scripts/check-setup-service.mjs
 echo "✓ 確認が通った"

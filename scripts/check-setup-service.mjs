@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// setup-service.mjs / setup-service.sh を、偽の Cloudflare・Resend・Stripe（この中の HTTP サーバー）と偽の gh・npx で確かめる。
+// 見ること：鍵の値が画面・引数に出ない／値が標準入力でそのまま届く／2回目は何も作らない／一時トークンを消す／権限は Deploy に要る2つだけ。
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, chmodSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const fail = (m) => { console.error(`✗ check-setup-service: ${m}`); process.exit(1); };
+const dir = mkdtempSync(join(tmpdir(), 'setup-svc-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+
+const ACCOUNT = 'a'.repeat(32);
+const PARENT = { CF_TOKEN_MAKER: 'cf_MAKER_DO_NOT_SHOW_1', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, RESEND_FULL_KEY: 're_FULL_DO_NOT_SHOW_2', STRIPE_SETUP_KEY: 'sk_test_SETUP_DO_NOT_SHOW_3', STRIPE_WORKER_KEY: 'rk_test_WORKER_DO_NOT_SHOW_4' };
+let seq = 0;
+const issued = []; // サーバーが出した秘密の値
+const make = (p) => { const v = `${p}_ISSUED_${++seq}_DO_NOT_SHOW`; issued.push(v); return v; };
+const st = { tokens: [], d1: [], resendKeys: [], products: [], prices: [], hooks: [], worker: {} };
+
+const server = createServer((req, res) => {
+  let body = '';
+  req.on('data', (c) => { body += c; });
+  req.on('end', () => {
+    const u = new URL(req.url, 'http://x');
+    const p = u.pathname; const auth = req.headers.authorization || '';
+    const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    const ok = (result) => send(200, { success: true, errors: [], result });
+    const json = () => (body ? JSON.parse(body) : {});
+    const form = () => Object.fromEntries(new URLSearchParams(body));
+    // 偽 wrangler が値を置く口
+    if (p === '/__worker') { st.worker[u.searchParams.get('name')] = body; return send(200, {}); }
+    if (p.startsWith('/cf/')) {
+      const cp = p.slice(3);
+      const isMaker = auth === `Bearer ${PARENT.CF_TOKEN_MAKER}`;
+      const tmp = st.tokens.find((t) => t.name.endsWith('-tmp') && !t.deleted && auth === `Bearer ${t.value}`);
+      if (cp === `/accounts/${ACCOUNT}/tokens/permission_groups` && isMaker) return ok([{ id: 'g-ws', name: 'Workers Scripts Write' }, { id: 'g-d1', name: 'D1 Write' }, { id: 'g-dns', name: 'DNS Write' }]);
+      if (cp === `/accounts/${ACCOUNT}/tokens` && req.method === 'POST' && isMaker) {
+        const t = { id: `tok${seq}`, ...json(), value: make('cftoken') }; st.tokens.push(t); return ok({ id: t.id, value: t.value });
+      }
+      if (cp.startsWith(`/accounts/${ACCOUNT}/tokens/`) && req.method === 'DELETE' && isMaker) {
+        const t = st.tokens.find((x) => x.id === cp.split('/').pop()); if (t) t.deleted = true; return ok({});
+      }
+      if (!tmp) return send(403, { success: false, errors: [{ code: 10000, message: 'Authentication error' }] });
+      if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'GET') return ok(st.d1.filter((d) => d.name === u.searchParams.get('name')));
+      if (cp === `/accounts/${ACCOUNT}/d1/database` && req.method === 'POST') { const d = { name: json().name, uuid: `d1-uuid-${seq++}` }; st.d1.push(d); return ok(d); }
+      if (cp === `/accounts/${ACCOUNT}/workers/scripts/svc/secrets`) {
+        if (!Object.keys(st.worker).length) return send(404, { success: false, errors: [{ code: 10007, message: 'This Worker does not exist' }] });
+        return ok(Object.keys(st.worker).map((name) => ({ name, type: 'secret_text' })));
+      }
+      return send(404, { success: false, errors: [{ code: 7003, message: `no route ${cp}` }] });
+    }
+    if (p.startsWith('/resend/')) {
+      if (auth !== `Bearer ${PARENT.RESEND_FULL_KEY}`) return send(401, { message: 'bad key' });
+      if (p === '/resend/domains') return send(200, { data: [{ id: 'dom-1', name: 'send.coedoworks.com' }] });
+      if (p === '/resend/api-keys') { const k = { ...json(), token: make('re') }; st.resendKeys.push(k); return send(200, { id: 'k1', token: k.token }); }
+    }
+    if (p.startsWith('/stripe/')) {
+      if (auth !== `Bearer ${PARENT.STRIPE_SETUP_KEY}` || !req.headers['stripe-version']) return send(401, { error: { message: 'bad key' } });
+      const sp = p.slice(7);
+      if (sp === '/prices' && req.method === 'GET') return send(200, { data: st.prices.filter((x) => x.lookup_key === u.searchParams.get('lookup_keys[]')) });
+      if (sp === '/products') { const x = { id: `prod_${seq++}`, ...form() }; st.products.push(x); return send(200, x); }
+      if (sp === '/prices') { const x = { id: `price_${seq++}`, livemode: false, ...form() }; st.prices.push(x); return send(200, x); }
+      if (sp === '/webhook_endpoints' && req.method === 'GET') return send(200, { data: st.hooks.map(({ secret, ...h }) => h) });
+      if (sp === '/webhook_endpoints') { const h = { id: `we_${seq++}`, ...form(), secret: make('whsec') }; st.hooks.push(h); return send(200, h); }
+    }
+    send(404, { error: { message: `no route ${p}` } });
+  });
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+// 偽の gh と npx（引数を args に書く・秘密は gh-secrets.json と偽サーバーへ）
+const bin = join(dir, 'bin');
+const ghState = join(dir, 'gh-secrets.json');
+writeFileSync(ghState, '{}');
+const wranglerJsonc = '{ "name": "svc", "d1_databases": [{ "database_name": "svc", "database_id": "00000000-0000-0000-0000-000000000000" }], "vars": { "APP_URL": "https://svc.example.workers.dev" } }';
+const fake = {
+  gh: `
+const fs = require('fs'); const a = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'gh ' + a.join(' ') + '\\n');
+const s = JSON.parse(fs.readFileSync(${JSON.stringify(ghState)}, 'utf8'));
+if (a[0] === 'api' && a[1].endsWith('/contents/wrangler.jsonc')) process.stdout.write(${JSON.stringify(wranglerJsonc)});
+else if (a[0] === 'api') {}
+else if (a[0] === 'secret' && a[1] === 'list') process.stdout.write(JSON.stringify(Object.keys(s).map((name) => ({ name }))));
+else if (a[0] === 'secret' && a[1] === 'set') { s[a[2]] = fs.readFileSync(0, 'utf8'); fs.writeFileSync(${JSON.stringify(ghState)}, JSON.stringify(s)); }
+else process.exit(3);`,
+  npx: `
+const fs = require('fs'); const a = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(join(dir, 'args'))}, 'npx ' + a.join(' ') + '\\n');
+const i = a.indexOf('put'); const name = a[i + 1]; const v = fs.readFileSync(0, 'utf8');
+if (!process.env.CLOUDFLARE_API_TOKEN) process.exit(4);
+fetch(${JSON.stringify(base)} + '/__worker?name=' + name, { method: 'POST', body: v }).then(() => {}, () => process.exit(5));`,
+};
+(await import('node:fs')).mkdirSync(bin);
+for (const [n, code] of Object.entries(fake)) { writeFileSync(join(bin, n), `#!/usr/bin/env node\n${code}\n`); chmodSync(join(bin, n), 0o755); }
+
+const env = (extra = {}) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CF_|CLOUDFLARE_|RESEND_|STRIPE_|GITHUB_)/.test(k))),
+  PATH: `${bin}:${process.env.PATH}`, CF_API_BASE: `${base}/cf`, RESEND_API_BASE: `${base}/resend`, STRIPE_API_BASE: `${base}/stripe`, ...extra,
+});
+const runIt = (cmd, args, e, input = '') => new Promise((r) => {
+  const c = spawn(cmd, args, { env: e, cwd: root });
+  let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+  c.on('close', (code) => r({ code, out })); c.stdin.end(input);
+});
+const allSecrets = () => [...Object.values(PARENT), ...issued];
+const noLeak = (out, where) => {
+  const args = existsSync(join(dir, 'args')) ? readFileSync(join(dir, 'args'), 'utf8') : '';
+  for (const v of allSecrets()) { if (out.includes(v)) fail(`${where}: 値が画面に出た`); if (args.includes(v)) fail(`${where}: 値がコマンドの引数に出た`); }
+};
+const ARGS = ['scripts/setup-service.mjs', 'svc', '--plan', 'flat:サービス 1社:1980', '--admin-token'];
+
+// 1回目：全部作る
+const r1 = await runIt('node', ARGS, env(PARENT));
+if (r1.code !== 0) fail(`1回目が失敗: ${r1.out}`);
+noLeak(r1.out, '1回目');
+const ghs = JSON.parse(readFileSync(ghState, 'utf8'));
+const deploy = st.tokens.find((t) => t.name === 'svc-deploy');
+if (!deploy) fail('Deploy 用トークンを作っていない');
+if (ghs.CLOUDFLARE_API_TOKEN !== deploy.value) fail('CLOUDFLARE_API_TOKEN が標準入力でそのまま届いていない');
+if (ghs.CLOUDFLARE_ACCOUNT_ID !== ACCOUNT) fail('CLOUDFLARE_ACCOUNT_ID が届いていない');
+if (!/^[A-Za-z0-9_-]{48}$/.test(ghs.ADMIN_TOKEN || '')) fail('ADMIN_TOKEN が48字でない');
+const perms = JSON.stringify(deploy.policies.map((x) => x.permission_groups.map((g) => g.id)));
+if (perms !== '[["g-ws","g-d1"]]') fail(`Deploy 用トークンの権限が2つだけでない: ${perms}`);
+if (deploy.expires_on) fail('Deploy 用トークンに期限が付いた（切れると Deploy が止まる）');
+const tmp = st.tokens.find((t) => t.name === 'svc-tmp' || t.name === 'setup-svc-tmp');
+if (!tmp?.deleted || !tmp.expires_on) fail('一時トークンに期限が無いか、最後に消していない');
+if (st.worker.RESEND_API_KEY !== st.resendKeys[0]?.token) fail('RESEND_API_KEY が Worker に届いていない');
+if (st.resendKeys[0].permission !== 'sending_access' || st.resendKeys[0].domain_id !== 'dom-1') fail('Resend の鍵が送信だけ・ドメイン限りになっていない');
+if (st.worker.STRIPE_WEBHOOK_SECRET !== st.hooks[0]?.secret) fail('Webhook の秘密が Worker に届いていない');
+if (st.worker.STRIPE_SECRET_KEY !== PARENT.STRIPE_WORKER_KEY) fail('STRIPE_SECRET_KEY が Worker に届いていない');
+if (st.hooks[0].url !== 'https://svc.example.workers.dev/api/stripe/webhook' || !st.hooks[0]['enabled_events[3]']) fail('Webhook の宛先か知らせが違う');
+if (st.prices[0].unit_amount !== '1980' || st.prices[0].currency !== 'jpy' || st.prices[0]['recurring[interval]'] !== 'month' || st.prices[0].lookup_key !== 'svc-flat') fail('価格の中身が違う');
+if (!r1.out.includes(`STRIPE_PRICE_FLAT = ${st.prices[0].id}`)) fail('価格 ID を表示していない');
+if (!r1.out.includes(st.d1[0].uuid)) fail('D1 の ID を表示していない');
+if (!r1.out.includes('/api/auth/google/callback')) fail('Google のリダイレクト URI を表示していない');
+
+// 2回目：何も新しく作らない（一時トークンだけ）
+const before = { tokens: st.tokens.length, d1: st.d1.length, keys: st.resendKeys.length, prices: st.prices.length, hooks: st.hooks.length };
+const r2 = await runIt('node', ARGS, env(PARENT));
+if (r2.code !== 0) fail(`2回目が失敗: ${r2.out}`);
+noLeak(r2.out, '2回目');
+if (st.tokens.length !== before.tokens + 1 || st.d1.length !== before.d1 || st.resendKeys.length !== before.keys || st.prices.length !== before.prices || st.hooks.length !== before.hooks) fail('2回目に二重に作った');
+if (st.tokens.some((t) => t.name.endsWith('-tmp') && !t.deleted)) fail('2回目の一時トークンを消していない');
+if (!r2.out.includes('↷')) fail('2回目に「もうある」を出していない');
+
+// 親の鍵が無ければ何もしない・値を引数に書いたら断る
+const r3 = await runIt('node', ARGS, env({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT }));
+if (r3.code === 0) fail('CF_TOKEN_MAKER が無いのに通った');
+const r4 = await runIt('node', [...ARGS, PARENT.STRIPE_SETUP_KEY], env(PARENT));
+if (r4.code === 0) fail('鍵の値を引数に書いたのに断らなかった');
+
+// 入口の setup-service.sh：隠した入力欄で聞いた値を node に渡す（任意のものは Enter で飛ばす）
+const n = st.tokens.length;
+const r5 = await runIt('bash', ['scripts/setup-service.sh', 'svc', '--no-d1'], env(), `${PARENT.CF_TOKEN_MAKER}\r\n${ACCOUNT}\n\n\n\n`);
+if (r5.code !== 0) fail(`setup-service.sh が失敗: ${r5.out}`);
+noLeak(r5.out, 'setup-service.sh');
+if (st.tokens.length !== n + 1) fail('setup-service.sh から親トークンが届いていない');
+const r6 = await runIt('bash', ['scripts/setup-service.sh', 'svc'], env(), '\n');
+if (r6.code === 0) fail('setup-service.sh が必須の鍵なしで通った');
+
+server.close();
+console.log('✓ setup-service は鍵を見せずに準備し、2回目は何も作らない');
