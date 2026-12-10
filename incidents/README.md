@@ -79,6 +79,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-10 | 表示 | [会社のサイトで、本文の最後の行に「す。」「い。」だけが落ちていた](2026-12-10-ja-last-line-orphan.md) | 対策中 |
 | 2026-12-09 | 動作 | [帳簿のログインのリンクが Chrome で「危険なサイト」になり、パスキーを登録できなかった](2026-12-09-login-link-dangerous-site.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [その日に作った商用アプリ3つが、また repos.txt に無く監督の点検から漏れていた](2026-12-09-new-services-missing-from-repos-txt-again.md) | 対策済み |
 | 2026-12-09 | 公開・CI | [非公開リポジトリの Actions が月の無料枠の半分を9日で使っていた](2026-12-09-private-actions-minutes.md) | 対策済み |

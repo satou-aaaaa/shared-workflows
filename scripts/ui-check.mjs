@@ -43,7 +43,9 @@
 //   "presets": [{ "name": "a11y", "localStorage": { "<名前>": "<値>" } }] … 見やすさの設定（文字を大きく・読みやすい字・行と字の間・ふりがな など）を
 //     localStorage に入れた形でも、スマホの幅で測る（表の行は「画面@幅+名前」。基準・ページの長さとは比べず、はみ出し・隠れ・コントラストなどの決まりだけ見る。
 //     WCAG 1.4.4・1.4.12。2026-12-09 satou さん「文字の見やすさ・ディスレクシア対応」。coedo-kit の ui/a11y.js）
-//   rule は contrast・tiny・h1 も使える。
+//   "orphans": true …………………… 段落・リストの最後の行に、1〜2文字だけ落ちている（「す。」「い。」だけの行）を落とす（U15。日本語の折り返し。
+//     見やすさの設定（presets。文字を大きく・ふりがな）の行は見ない（文字が大きいと狭い表の見出しが1字ずつ折れるため）。直し方は CSS：`p, li, td … { word-break: auto-phrase; text-wrap: pretty; }`。2026-12-10 会社のサイトのトップほかで本文が1〜2字だけ次の行へ落ちていた）
+//   rule は contrast・tiny・h1・orphans も使える。
 //   画面ごとの "subscreens": false … data-screen を自前の切り替えで使うページ（# の名前が data-screen と違う）は、# を順に開かず、測りたい # を screens に並べる
 //   許すときは設定ファイルの "allow": [{ "rule": "home-max", "screen": "home@390", "reason": "…" }]（理由の無い許しは置かない）
 // ブラウザは playwright-core と、ランナーに入っている Chrome（CHROME_PATH）を使う。
@@ -96,7 +98,7 @@ await new Promise((r) => server.once('listening', r));
 const origin = `http://127.0.0.1:${server.address().port}/`;
 
 // ページの中で数える（scope があればその中だけ、無ければ閉じたダイアログの外）
-function measure({ scopeSel, wantContrast }) {
+function measure({ scopeSel, wantContrast, wantOrphans }) {
   const scope = scopeSel ? document.querySelector(scopeSel) : document.body;
   if (!scope) throw new Error(`scope が見つからない（開く操作が効いていない）: ${scopeSel}`);
   const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('dialog:not([open])') && !(e.closest('details:not([open])') && !e.closest('summary'));
@@ -181,8 +183,32 @@ function measure({ scopeSel, wantContrast }) {
       if (ratio < (size >= 24 || (bold && size >= 18.66) ? 3 : 4.5)) low.push(`${n.textContent.trim().replace(/\s+/g, ' ').slice(0, 14)}(${ratio.toFixed(2)})`);
     }
   }
+  // U15 最後の行に1〜2文字だけ落ちた文（1文字ずつ位置を見て、行ごとの数を数える。長い文・入れ子の入れ物は見ない）
+  const orphans = [];
+  if (wantOrphans) {
+    const blocks = [...scope.querySelectorAll('p,li,dd,td,th,figcaption,h1,h2,h3,h4,summary')]
+      .filter((e) => vis(e) && !e.querySelector('p,li,td,th,h1,h2,h3,h4,ul,ol,table'));
+    for (const e of blocks) {
+      const t = e.textContent.replace(/\s+/g, ' ').trim();
+      if (t.length < 4 || t.length > 600) continue;
+      const lines = [];
+      const tw3 = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let n = tw3.nextNode(); n; n = tw3.nextNode()) {
+        const str = n.textContent;
+        for (let i = 0; i < str.length; i++) {
+          if (/\s/.test(str[i])) continue;
+          const rg = document.createRange(); rg.setStart(n, i); rg.setEnd(n, i + 1);
+          const rc = rg.getClientRects()[0];
+          if (!rc || !rc.width) continue;
+          const top = Math.round(rc.top / 4), last = lines[lines.length - 1];
+          if (last && Math.abs(last.top - top) <= 1) last.n++; else lines.push({ top, n: 1 });
+        }
+      }
+      if (lines.length >= 2 && lines[lines.length - 1].n <= 2) orphans.push(`${t.slice(-10)}／${lines[lines.length - 1].n}字`);
+    }
+  }
   const h1 = [...document.querySelectorAll('h1')].filter(vis).length;
-  return { low, h1, helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
+  return { low, orphans, h1, helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
 }
 
 const schemes = cfg.schemes || ['light'];
@@ -221,7 +247,7 @@ try {
         await page.click(sel, { timeout: 5000 });
         await page.waitForTimeout(300);
       }
-      results[key] = await page.evaluate(measure, { scopeSel: s.scope || '', wantContrast: !!cfg.contrast });
+      results[key] = await page.evaluate(measure, { scopeSel: s.scope || '', wantContrast: !!cfg.contrast, wantOrphans: !!cfg.orphans });
       // 画面の切り替え（data-screen）があれば、ホームのほかの画面も # で開いて測る
       if (!s.click && !s.scope && s.subscreens !== false) {
         const ids = await page.evaluate(() => [...document.querySelectorAll('[data-screen]')].map((e) => e.getAttribute('data-screen')).slice(1));
@@ -230,7 +256,7 @@ try {
           await page.waitForTimeout(250);
           const shown = await page.evaluate((h) => { const e = document.querySelector(`[data-screen="${CSS.escape(h)}"]`); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
           if (!shown) throw new Error(`${s.name}#${id}@${w}${suf}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
-          results[`${s.name}#${id}@${w}${suf}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast });
+          results[`${s.name}#${id}@${w}${suf}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast, wantOrphans: !!cfg.orphans });
         }
       }
       await ctx.close();
@@ -263,6 +289,7 @@ for (const [key, r] of Object.entries(results)) {
   if (r.low.length && !allowed('contrast', key)) bad.push(`字と地のコントラストが足りない ${r.low.length}（${r.low.slice(0, 8).join(' / ')}。4.5:1、大きな字は 3:1。U7）`);
   if (cfg.targets === 'fail' && r.tiny.length && !allowed('tiny', key)) bad.push(`24px より小さい押す所 ${r.tiny.length}（${r.tiny.slice(0, 8).join(' / ')}。U5）`);
   if (cfg.h1 && r.h1 !== 1 && !allowed('h1', key)) bad.push(`見出し h1 が ${r.h1} 個（1つにする。U14）`);
+  if (cfg.orphans && r.orphans.length && !/\+[\w-]+$/.test(key) && !allowed('orphans', key)) bad.push(`最後の行に1〜2文字だけ落ちた文 ${r.orphans.length}（${r.orphans.slice(0, 6).join(' / ')}。word-break: auto-phrase; text-wrap: pretty を。U15）`);
   // U10〜U12：画面を分けたページ・"pages": "fail" は落とす。前からあるペライチは知らせるだけ
   const pg = [];
   const mobile = parseInt(key.split('@')[1], 10) <= 500;
