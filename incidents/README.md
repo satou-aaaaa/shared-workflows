@@ -79,6 +79,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-10 | 公開・CI | [非公開 repo の自前ランナーが、npm のキャッシュ共有と sudo 待ちで落ちた](2026-12-10-self-hosted-runner-shared-cache.md) | 対策中 |
 | 2026-12-10 | 表示 | [欄の幅・高さのずれと、手元で起動しない export が、画面を手元で動かすまで見つからなかった](2026-12-10-ui-field-misalign-and-worker-export.md) | 対策中 |
 | 2026-12-10 | 表示 | [会社のサイトで、本文の最後の行に「す。」「い。」だけが落ちていた](2026-12-10-ja-last-line-orphan.md) | 対策中 |
 | 2026-12-09 | 動作 | [帳簿のログインのリンクが Chrome で「危険なサイト」になり、パスキーを登録できなかった](2026-12-09-login-link-dangerous-site.md) | 対策済み |
