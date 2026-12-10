@@ -37,6 +37,12 @@
 5. 依存のキャッシュ（setup-node の cache など）。
 6. 見張り（死活監視など）は、中身が公開されてよいものなら公開リポジトリ（このリポジトリ）へ移す（枠を使わない）。
 
+## 自前ランナー（PC で回す。2026-12-10 から）
+- 無料枠が尽きたら、PC の WSL の自前ランナーで回す（GitHub 公式：自前ランナーは無料で枠を減らさない。有料化の予定は延期中・再開日未定。https://docs.github.com/en/billing/concepts/product-billing/github-actions ）。
+- 非公開 repo だけ。公開 repo には付けない（フォーク PR で PC のコードが動くため）。呼ぶ側は `with: runner: ${{ vars.CI_RUNNER || '"ubuntu-latest"' }}`、変数 CI_RUNNER は `["self-hosted","coedo-linux"]`。消せば GitHub の機械に戻る。
+- 登録は PC の `E:\wsl\setup-private-runners.sh`（satou さんの短期トークンが要る）。ランナーごとにキャッシュ・PATH を分ける（incidents/2026-12-10-self-hosted-runner-shared-cache.md）。
+- 登録したら、先に check を1本回して通ってから変数を入れる。
+
 ## 完了条件
 - Issue「Actions の無料枠」が閉じている（次の朝の Actions usage が下がったのを見て閉じる）か、月末の見込みが 100% 未満。
 - 直したリポジトリで npm test（test/ci-budget.test.js を含む）が通っている。
