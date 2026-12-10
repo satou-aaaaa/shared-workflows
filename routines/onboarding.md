@@ -112,7 +112,7 @@ CI に入れる Cloudflare の鍵は**アカウントのトークン**（Manage 
 
 1. リポジトリ（手順0）と wrangler.jsonc（name・database_name・APP_URL）を先に main に入れる。
    **お金をとるサービスは `<名前>.coedoworks.com` で出す**（workers.dev にしない。無料ゲームは GitHub Pages のまま。docs/decisions/0003）。
-   wrangler.jsonc に `"routes": [{ "pattern": "<名前>.coedoworks.com", "custom_domain": true }]` と `"APP_URL": "https://<名前>.coedoworks.com"`、`test/domain.test.js`（労務の義務パックのものを写す）を入れる。
+   wrangler.jsonc に `"routes": [{ "pattern": "<名前>.coedoworks.com", "custom_domain": true }]` と `"APP_URL": "https://<名前>.coedoworks.com"`、`test/domain.test.js`・`test/repo.test.js` の「src/worker.js は関数と default 以外を export しない」（どちらも労務の義務パックのものを写す。数や文字を export すると wrangler dev が起動しない。incidents/2026-12-10-ui-field-misalign-and-worker-export.md）を入れる。
    Setup service が Deploy 用トークンにゾーンの権限を足してから Deploy する（先に Deploy すると権限で落ちる）。
 2. coedo-kit の Actions「Setup service」を起こす：`gh api -X POST repos/satou-aaaaa/coedo-kit/actions/workflows/setup-service.yml/dispatches -f ref=main -f "inputs[name]=<名前>" -f "inputs[plans]=<key>:<商品名>:<円>"`（親の鍵は環境 service-setup の秘密。AI は値を見ない）。
    親の鍵がまだ Actions に無ければ、satou さんの PC で `bash scripts/setup-service.sh <名前> --plan <key>:<商品名>:<円> [--admin-token] [--auth-key]`（隠した入力欄で聞く）。
