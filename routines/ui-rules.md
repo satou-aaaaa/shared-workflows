@@ -34,6 +34,7 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U13 | 遊び方の入口は、全ゲームで同じ所（ページのいちばん上の右の「？ 遊び方」。共通部品 game-core が置く）。浮かせない。ホームで重なるときだけ要るぶん空け、空けると1画面目のボタンが外へ出るときとほかの画面では重なるあいだ隠す（そのときはフッターの「遊び方」から開く） | 1つ | NN/g「Help and Documentation」（いつでも同じ所から開ける）・WCAG SC 3.2.3 Consistent Navigation | ui-check（落とす）・template/qa/core-check.mjs |
 | U9 | はじめての人に長い説明の窓を先に出さない。練習の1問とその場の吹き出しで教える | — | NN/g・Andersen ら CHI 2012（[game-dev-detail.md](game-dev-detail.md)「遊び方」） | drift-check `first:howto`・game-explore |
 | U14 | 1つのページに見出し h1 は1つ（ページの題）。404 などの短いページも | 1つ | WCAG SC 1.3.1 Info and Relationships・2.4.6 Headings and Labels | ui-check（`"h1": true` のとき落とす） |
+| U15 | 日本語の本文は文節で折り、段落の最後の行に1〜2文字（「す。」「い。」だけ）が落ちない | 1つ | W3C「日本語組版処理の要件 JLReq」（行頭・行末の扱い）・MDN `word-break: auto-phrase`・`text-wrap: pretty` | ui-check（`"orphans": true` のとき落とす） |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -80,6 +81,7 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 - `contrast`：画面に出た字の色と下の地の色で 4.5:1（大きな字 3:1）を測る（U7。CSS の色の組み合わせだけを見る各サービスの test/design.test.js で見えない、ページごとの色の付け方・opacity の重ね・暗い画面の上書き漏れを見つける）。
 - `targets: "fail"`：24px より小さい押す所を落とす（U5。フッターや 404 の文字だけのリンクも `display: inline-block; padding: 4px 0` などで 24px 以上に）。
 - `h1`：h1 が1つ（U14）。
+- `orphans`：段落・リスト・表のセルの最後の行に1〜2文字だけ落ちた文を落とす（U15）。直し方は CSS の `word-break: auto-phrase; text-wrap: pretty`（Chrome 119+。ほかのブラウザは今までどおり）。
 - `presets`：見やすさの設定（coedo-kit の ui/a11y.js。文字を大きく・読みやすい字・行と字の間・ふりがな・くっきり）を localStorage に入れた形でも、スマホの幅で測る（行は「画面@390+名前」。はみ出し・隠れ・コントラストなどの決まりだけ。WCAG 1.4.4・1.4.12）。サービスでは次の2つを入れる：
   `"presets": [{ "name": "a11y", "localStorage": { "coedo-a11y-v1": "{\"fs\":2,\"font\":\"ud\",\"sp\":1,\"ruby\":1}" } }, { "name": "hc", "localStorage": { "coedo-a11y-v1": "{\"color\":\"hc\"}" } }]`
 - 画面はログイン前に出る静的なページだけ（API は 404）。ログインのあとの画面は各サービスの `tools/ui-check.mjs`（E2E）が見る。
