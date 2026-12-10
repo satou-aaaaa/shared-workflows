@@ -9,6 +9,10 @@ name: Changes page (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       app_name:
         description: 'ページの見出しに出すアプリ名'
         type: string
@@ -32,7 +36,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 5
     concurrency:
       group: changes-page

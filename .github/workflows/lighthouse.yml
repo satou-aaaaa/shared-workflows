@@ -7,6 +7,10 @@ name: Lighthouse (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       baseline:
         description: '基準の点数（JSON）。例 {"performance": 73, "accessibility": 100, "best-practices": 100, "seo": 100}'
         type: string
@@ -18,7 +22,7 @@ on:
 
 jobs:
   measure:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 15
     steps:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

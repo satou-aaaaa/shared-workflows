@@ -6,12 +6,17 @@ name: Dependabot auto-merge (共通部品)
 # 呼び出し元のリポジトリで「Allow auto-merge」と必須チェックが設定されている必要がある。
 on:
   workflow_call:
+    inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
 
 jobs:
   automerge:
     # PR を作った人で判定する（github.actor は再実行した人に変わり、なりすませるため）
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
       - id: metadata

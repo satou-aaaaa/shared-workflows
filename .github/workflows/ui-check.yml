@@ -10,6 +10,10 @@ name: UI check (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       config:
         description: "設定ファイル（呼ぶ側のリポジトリの一番上から）"
         type: string
@@ -20,7 +24,7 @@ permissions:
 
 jobs:
   measure:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 8
     # PR に新しいコミットが積まれたら古いコミットの測りは止める（Template sync は同じ枝に何度も写し直す。Secret scan #619 と同じ）
     concurrency:

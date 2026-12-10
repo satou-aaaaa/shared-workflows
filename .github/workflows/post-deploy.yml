@@ -12,6 +12,10 @@ name: Post-deploy check (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       paths:
         description: 'トップページのほかに開いてみるページ（公開URLからの相対パス、空白区切り。.html だけ見る）'
         type: string
@@ -35,7 +39,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 30  # 開いてみる段階で最大4分、必須チェックを待つのに最大15分
     concurrency:
       group: post-deploy
