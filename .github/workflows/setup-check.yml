@@ -5,13 +5,18 @@ name: Setup check
 # 版は .nvmrc（Node.js）・.python-version（Python）から読む。ファイルが無い言語は入れない。
 on:
   workflow_call:
+    inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
 
 permissions:
   contents: read
 
 jobs:
   setup:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

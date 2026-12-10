@@ -10,6 +10,10 @@ name: Link check (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       files:
         description: '調べるファイル（空白区切りの glob）'
         type: string
@@ -21,7 +25,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

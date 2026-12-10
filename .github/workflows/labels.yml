@@ -5,6 +5,10 @@ name: Labels (共通部品)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: 'どの機械で回すか（runs-on に渡す JSON）。例 ["self-hosted","coedo-linux"]。既定は GitHub の機械。非公開リポジトリの呼び出し側が vars.CI_RUNNER を渡すと自前ランナーで回る（公開リポジトリには渡さない）'
+        type: string
+        default: '"ubuntu-latest"'
       extra:
         description: '追加のラベル（1行に「名前|色(16進6桁)|説明」）'
         type: string
@@ -12,7 +16,7 @@ on:
 
 jobs:
   labels:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
       - name: ラベルを揃える
