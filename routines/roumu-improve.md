@@ -21,6 +21,7 @@
 5. その項目のやり方を公式の説明・専門家の記事で確かめる（出典を PR に1行）。
 6. `origin/main` から `claude/improve-<日付>` を作って実装する。テストを足す（新しい機能は1本以上、直したバグは再発を見るテスト）。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。
 7. 確かめる：`npm test`、`node tools/site.mjs --check`（ページを足したら先に `node tools/site.mjs`）、`npx -y wrangler@4.171.0 deploy --dry-run --outdir dist`。画面を変えたら Playwright でスマホ幅（390px）を開き、JS エラーが無いことを見る。
+   同じ PR に、[service-improve.md](service-improve.md)「使われ方のパターンの試験」も入れる（表は roumu-gimu-pack の `docs/usage-patterns.md`。毎回、「未」の行から2〜3行を `test/patterns.test.js` に足す）。
 8. PR を出す（題は `[自動改善] <何が変わるか>`、本文に出典と確かめたこと）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/roumu-gimu-pack/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
 9. マージ後、Actions「Deploy」が ✅ か見る（`gh api "repos/satou-aaaaa/roumu-gimu-pack/actions/runs?branch=main&per_page=3"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（やったこと・PR リンク）。何も無い回は送らない。

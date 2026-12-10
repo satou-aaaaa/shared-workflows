@@ -34,7 +34,7 @@
 4. `docs/roadmap.md` の「次にやる」の一番上の項目を1つ選ぶ。下の「迷ったとき」の表で「やらない」に当たるなら、その項目を「satouさんに聞く」へ移し、次の項目を選ぶ。
 5. その項目のやり方を公式の説明・専門家の記事で確かめる（出典を PR に1行）。
 6. [dev-flow.md](dev-flow.md)「H. テストから作る」に従う：ドックがあるリポジトリは受け入れ条件 `AC-<名前>-<番号>` を足す → 落ちるテストを先に書く（名前に AC の番号）→ 通す。決まり・計算は外を使わないファイルに置く。
-7. `origin/main` から `claude/grow-<日付>` を作って実装する。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。確かめる：リポジトリの `AGENTS.md`「push する前の確認」のコマンド全部。画面を変えたら `CHROME_PATH=/opt/pw-browsers/chromium node <shared-workflows>/scripts/ui-check.mjs qa/ui-check.json` も通し、Playwright でスマホ幅（390px）を開いて JS エラーが無いことを見る。
+7. `origin/main` から `claude/grow-<日付>` を作って実装する。同じ PR に、下の「使われ方のパターンの試験」も入れる。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。確かめる：リポジトリの `AGENTS.md`「push する前の確認」のコマンド全部。画面を変えたら `CHROME_PATH=/opt/pw-browsers/chromium node <shared-workflows>/scripts/ui-check.mjs qa/ui-check.json` も通し、Playwright でスマホ幅（390px）を開いて JS エラーが無いことを見る。
 8. PR を出す（題は `[育てる] <何が変わるか>`、本文に出典・確かめたこと・「ADR不要: 理由」か ADR・テストが無理なら「テスト不要: 理由」）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/<repo>/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
 9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
@@ -45,6 +45,14 @@
 3. 使いやすさ：Playwright で検証サイト（入口は coedo-kit の `links` ブランチの LINKS.md）をスマホ幅と PC 幅で開き、迷う所・読みにくい日本語・はみ出しを「次にやる」に足す。
 4. 法令：そのサービスの `docs/research.md`「法令」に書いた法令の改正を検索し、変わっていれば一番上に足す。
 5. 足した行を PR（手順 8 と同じ）にする。何も無ければ「変化なし」と PR 本文に書く。
+
+## 使われ方のパターンの試験（毎回。2026-12-10 satou さん「上司が辞めると評価が止まる、のような不具合をどんどん見つけたい」）
+実際の会社の使われ方（人の入れ替わり・途中退会・権限の変更・期をまたぐ・同時操作・やり直し・解約と再契約・0件と大量・月末と祝日）から、不具合を見つける。表は各リポジトリの `docs/usage-patterns.md`。
+1. 表の「未」の行から2〜3行選ぶ（上のほうの行から。「未・未対応」は、足す価値があるかを `docs/roadmap.md` に1行書くだけでよい）。
+2. 選んだ行を `test/patterns.test.js` に試験として足す（名前の先頭に表の番号。例：`P-FLOW-7 …`）。ふつうに通れば表を「済」にする。
+3. 落ちたら不具合。直す前に落ちることを確かめ、直してから通す（`common.md`「問題が起きたら」。直したこと・再発防止を PR 本文に分けて書く）。決めごと（仕様）を変える直し方なら ADR を書く。
+4. 実際の使われ方で思いついた新しい行を、表に1〜2行足す（状態は「未」）。足さずに終わらない。
+5. 表が空に近いとき（「未」が3行より少ない）は、その日の最初に、上の8つの切り口で新しい行を6行以上考えて足す。
 
 ## 迷ったとき
 | もし | すること |
@@ -62,6 +70,7 @@
 
 ## 完了条件
 - その日の項目の PR が Check ✅ でマージされ、Deploy・Staging が ✅（または、止めた理由が報告に書いてある）。
+- `docs/usage-patterns.md` から1行以上を試験にした（または、表を足した）。
 - `docs/roadmap.md` の「済み」に今日の行がある。日曜は見直しの PR がある。
 
 ## やってはいけないこと
