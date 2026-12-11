@@ -18,12 +18,12 @@
 | chikei-ate | 2026-12-04 | chikei-ate#34（週1・12/4） |
 | chintai-kimari | 2026-11-21 | chintai-kimari#2（第2弾） |
 | chizu-kigo | 2026-12-04 | chizu-kigo#9（第3弾）・chizu-kigo#26（週1・12/4。形のわけに名前） |
-| chosakuken |  |  |
-| chusha-kyori |  |  |
+| chosakuken | 2026-12-11 | chosakuken#30（週1・12/11） |
+| chusha-kyori | 2026-12-11 | chusha-kyori#26（週1・12/11） |
 | dairi-kimari | 2026-11-21 | dairi-kimari#2（第1弾）・dairi-kimari#3（第2弾） |
-| dare-bensho |  |  |
-| dashisugi-check |  |  |
-| dema-tashikame |  |  |
+| dare-bensho | 2026-12-11 | dare-bensho#25（週1・12/11） |
+| dashisugi-check | 2026-12-11 | dashisugi-check#34（週1・12/11） |
+| dema-tashikame | 2026-12-11 | dema-tashikame#38（週1・12/11） |
 | denki-kairo |  |  |
 | denkidai-ikura |  |  |
 | dento-kogei |  |  |
