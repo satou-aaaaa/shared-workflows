@@ -39,6 +39,11 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U17 | 入力のエラーは、その入力欄の真下に、色だけでなく記号か語（「⚠」「エラー：」）つきで出す。入力欄には `aria-invalid="true"` と `aria-describedby`。直し方も一言添える | 1つ | デジタル庁デザインシステム フォーム（エラーは入力欄の真下）・WCAG SC 1.4.1・3.3.1・3.3.3・NN/g Error-Message Guidelines | coedo-kit `ui/base.css`（`.err::before`・`[aria-invalid]`） |
 | U18 | 強制カラーモード（`forced-colors: active`）でも、枠・押せる所・選んだ状態・フォーカスが分かる。背景色だけで区別しない | 3:1 | デジタル庁デザインシステム（強制カラーモード対応）・WCAG SC 1.4.11 | coedo-kit `ui/base.css`（`@media (forced-colors: active)`） |
 | U19 | 同じ情報を同じ手順の中で二度入力させない（前に入れたものは自動で入れるか選ばせる）。ログインで記憶・書き写し・パズルを要求しない（メールのリンク・パスキーはよい）。ドラッグだけの操作を作らない | 0 | WCAG 2.2 SC 3.3.7 Redundant Entry・3.3.8 Accessible Authentication・2.5.7 Dragging Movements・3.2.6 Consistent Help | 画面の作りを変えるとき人か AI が確かめる（機械では見つけにくい） |
+| U20 | 入力の確かめは「送る」を押したときにする（欄を離れた時点では確かめない）。エラーがあれば、入れた内容は残したまま、ページ上部に「エラーの一覧」（各行は該当の欄へのリンク）を出してフォーカスを移し、ページの題の先頭に「エラー：」を付ける。欄の近くにも個別のエラーを出す（U17）。サーバー側の確かめは必ずする | 1つ | GOV.UK Design System「Validation」「Error summary」 | 画面を作り直すとき人か AI が確かめる |
+| U21 | 待ち時間の見せ方：1秒未満は何も出さない、1〜3秒は回る印、3秒以上は文字（何をしているか）も添える。失敗したら「何が起きたか・次にすること・やり直すボタン」を出す。状態を知らせる所（`role="status"`）は最初から置いておく。読み込みを始めたボタンは無効にしない | 3秒 | GitHub Primer「Loading」 | 画面を作り直すとき人か AI が確かめる |
+| U22 | 保存は押して保存（保存ボタンはページに1つ、無効にも隠しもしない）。失敗しても入力は残し、失敗したことを知らせる。消すなど取り返しのつかない操作は、送る前に確かめる。大事な結果の知らせは消えるトースト（時間で消える帯）にしない。スイッチのような即時の操作だけ自動保存し、保存できたことを文字で出す | 1つ | GitHub Primer「Saving」 | 画面を作り直すとき人か AI が確かめる |
+| U23 | 空の画面は「題（何のための所か・なぜ空か）」「次の一手のボタンを1つ」だけ。「問題が発生しました」のような曖昧な文を使わず、エラーなら何が起きたか・直し方を書く | 1つ | GitHub Primer「Empty states」・Shopify Polaris「Empty state」 | 画面を作り直すとき人か AI が確かめる |
+| U24 | 窓（ダイアログ）は標準の `<dialog>` を使い、開いたら中へフォーカスを移し、消す確認の窓は「やめる」にフォーカスを置き、閉じたら開いた所へ戻す。Esc で閉じる。ラベルを付ける責任は作る側にある | 0 | Radix Primitives「Accessibility」・WAI-ARIA Authoring Practices（Dialog） | coedo-kit `ui/a11y.js` が実装済み。新しい窓も同じ形 |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -127,6 +132,10 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 
 - WCAG 2.2 の新しい基準 9つ：https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
 - デジタル庁デザインシステム（DADS）：https://design.digital.go.jp/dads/
+- GOV.UK Design System, Validation：https://design-system.service.gov.uk/patterns/validation/
+- GitHub Primer, UI patterns（Loading・Saving・Empty states・Forms）：https://primer.style/product/ui-patterns/
+- Shopify Polaris, Empty state：https://polaris.shopify.com/components/layout-and-structure/empty-state
+- Radix Primitives, Accessibility：https://www.radix-ui.com/primitives/docs/overview/accessibility
 - WCAG 2.2 Understanding SC 2.4.11 Focus Not Obscured (Minimum)：https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html
 - Apple Human Interface Guidelines, Buttons：https://developer.apple.com/design/human-interface-guidelines/buttons
 - Nielsen Norman Group, Progressive Disclosure：https://www.nngroup.com/articles/progressive-disclosure/
