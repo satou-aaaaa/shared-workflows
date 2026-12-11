@@ -68,6 +68,7 @@ satou-aaaaa の各リポジトリで、PR を作る・CI を通す・コンフ�
     ```
     graphql が何か出したら、マージしない（未解決の指摘がある）。
   - head が控えた SHA と違うとき（マージが SHA の不一致で断られたとき）：止めて、この 5. の確認を最初からやり直す。レビューのスレッドは PR 全体のもので SHA に結びつかないので、新しい head へのレビューが届くのを待ってから読む。
+- **Actions が支払い上限などで始まらないあいだ**（ジョブに「recent account payments have failed or your spending limit needs to be increased」と出る）は、手元のテストが全部緑なら、結果（コマンドと件数）を PR に書いて、satou さんに聞かずにマージしてよい（2026-12-11 satou さん「手元テスト緑でマージを決まりにして」）。手元のテストが無い・赤いときはマージしない。Actions が動いているのに赤いものは直してからマージする。安全の確認で API のマージが止められたら、止まった事実だけを知らせる。
 - **GitHub の auto-merge を予約する**（carcassonne-research・gem-merchant-research・isle-routes-research。2026-12-01 satou さん「自動マージの機能も有効にしておいた方がいい」）: PR を出して下書きを解除したら、CI を待たずにその場で squash の auto-merge を予約する。必須チェックが全部緑になると GitHub がマージするので、CI 待ちで PR が止まらない。
   - 予約（Claude）: `gh api -X PUT repos/<owner>/<repo>/pulls/<番号>/ccr/auto_merge -f merge_method=squash`。それ以外: `gh pr merge <番号> --squash --auto`。
   - 予約できるのは、リポジトリ設定 Allow auto-merge が ON で、main の Ruleset に必須チェックがあるときだけ。必須チェックが無いと待たずに即マージになるので、必須チェックの無いリポジトリでは予約しない。断られたら（設定が OFF・すでにマージできる状態など）今までどおり CI の緑を確かめて手でマージする。
