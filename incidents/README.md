@@ -82,6 +82,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-10 | 公開・CI | [非公開 repo の自前ランナーが、npm のキャッシュ共有と sudo 待ちで落ちた](2026-12-10-self-hosted-runner-shared-cache.md) | 対策中 |
 | 2026-12-10 | 表示 | [欄の幅・高さのずれと、手元で起動しない export が、画面を手元で動かすまで見つからなかった](2026-12-10-ui-field-misalign-and-worker-export.md) | 対策中 |
 | 2026-12-10 | 表示 | [会社のサイトで、本文の最後の行に「す。」「い。」だけが落ちていた](2026-12-10-ja-last-line-orphan.md) | 対策中 |
+| 2026-12-11 | 動作 | [削除の掃除が先頭50社で止まる穴と、招待の上書きで最後の管理者が降格する穴が、横に広げて調べるまで残っていた](2026-12-11-retention-starvation-and-last-admin-invite.md) | 対策中 |
 | 2026-12-09 | 動作 | [帳簿のログインのリンクが Chrome で「危険なサイト」になり、パスキーを登録できなかった](2026-12-09-login-link-dangerous-site.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [その日に作った商用アプリ3つが、また repos.txt に無く監督の点検から漏れていた](2026-12-09-new-services-missing-from-repos-txt-again.md) | 対策済み |
 | 2026-12-09 | 公開・CI | [非公開リポジトリの Actions が月の無料枠の半分を9日で使っていた](2026-12-09-private-actions-minutes.md) | 対策済み |
