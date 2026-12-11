@@ -70,7 +70,7 @@
 ## E. エージェント利用のベストプラクティス
 
 （satou さん 2026-10-18「定期的にベストプラクティスを調べ、導入するようにしてください」。台帳は [agent-practices.md](agent-practices.md)）
-9. agent-practices.md の「定期的に見る出典」を見る。毎週は Claude Code の changelog と Anthropic engineering の新着だけ（前回の記録の日付より新しいもの）。毎月最初の土曜の回だけ、Best practices のページと実務家の記事も検索で1〜2本見る。
+9. まず Issue「Claude Code の新機能（週次）」（`claude-news.yml` が金曜に更新。ラベル「Claude新機能」）を読み、このプロジェクト（定期実行・PR・カード・ゲーム/サービス開発）で使えるものを選んで、一言ずつ使い道を添えて satou さんに報告する（使えるものが無ければ報告しない）。次に agent-practices.md の「定期的に見る出典」を見る。毎週は Claude Code の changelog と Anthropic engineering の新着だけ（前回の記録の日付より新しいもの）。毎月最初の土曜の回だけ、Best practices のページと実務家の記事も検索で1〜2本見る。
 10. 新しい要点のうち、今の決まりに無く、取り消せて、お金がかからず、方針と食い違わないものは、聞かずに common.md（または該当の手順書・CLAUDE.md）への PR で取り入れ、agent-practices.md の表と「見直しの記録」に1行ずつ足す。それ以外はカードで聞く。新しいものが無ければ「見直しの記録」に日付と「変更なし」を1行足すだけにする。
 11. 毎月最初の土曜の回だけ、各リポジトリの CLAUDE.md と routines/ の手順書を「この行を消したら間違えるか」で読み、要らない行・古い行を削る PR を出す。毎回必ず守らせたいのに守られていない決まりは、hook・CI の検査にする案を出す。
 

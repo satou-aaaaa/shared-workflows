@@ -43,3 +43,4 @@
 | 2026-11-14 | Claude Code changelog 2.1.323 まで・Anthropic engineering（11/7 より後の新着なし） | 変更なし（直し中心。定期実行が別の会話の `/clear` 後に動かないことがある不具合の直し、背景のエージェントの報告を余分に送る不具合の直しなど。決まりを置き換える新機能は無し） |
 | 2026-11-28 | Claude Code changelog 2.1.332 まで（11/21 は道具が無く飛ばした分も含む） | 変更なし（直し中心。MCP サーバーから来るスキル（beta）と、スキルの中のシェルを止められる `PreSkillShellCommand` フックが入った。今の決まりを置き換えるものは無し） |
 | 2026-12-05 | Claude Code changelog 2.1.337 まで | 変更なし（直し中心。動いているスキルを背景に回す「Run in background」、上限中のクラウドの会話が通知ごとに断られる要求を送る不具合の直し。今の決まりを置き換えるものは無い） |
+| 2026-12-11 | 公式の Code Mode 解説・changelog 2.1.345 まで・Claude Code What's new | 変更なし。Code Mode は実験機能（`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`、端末の対話セッションのみ。クラウド・Desktop・`-p` では使えない）なので定期実行には使えない。代わりに新機能の一覧を `claude-news.yml` で自動化した |
