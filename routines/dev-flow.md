@@ -111,6 +111,19 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 
 「次に」は、2026-12-11 satou さんの許可で、毎日の改善（service-improve「開発手法を1つずつ入れる」）で1つずつ ADR を付けて進める。依存・費用が増えるもの、AGENTS.md の「外の部品は入れていない」に触れるものは satou さんに聞く。DORA の指標は1つのアプリを時間で追うもので、チームどうしの比べには使わない。
 
+### J. 有名な OSS のやり方との比べ（2026-12-11・satou さん「OSS が参考になる」）
+
+| OSS | やっていること | 今 | 決め |
+| --- | --- | --- | --- |
+| SQLite | 報告された不具合ごとに新しい試験を足す。メモリ不足・I/O エラー・電源断を わざと起こす試験。コードに assert を大量に置く。リリース前に約200項目の手作業の表 | 不具合は直す前に落ちる試験を付ける決まりあり。外の失敗を起こす試験は部分的。assert は無い | 次に：①外の失敗（Stripe・メール・D1 のエラー・遅延）をわざと起こす試験を各サービスに（依存なし）②公開前チェックの表を runbook に（依存なし）。ADR を1つずつ |
+| Node.js | 直すときは「直す前に落ち、直して通る」試験が必須。CI 緑が必須。不安定な試験は Issue にして追う。文書・試験だけの変更と回帰の直しは早道（fast-track） | 同じ決まり。不安定は ci-failure-sweep が Issue 化。自動マージ | 採用済み。2人承認・48時間待ちは1人運営に合わず見送り |
+| Rust・React の RFC | 大きな変更は文書（RFC）を PR で出し、最後の意見募集期間（Rust 10日・React 3日）のあと決める。承認は「方針に合意」であって実装の約束ではない。小さな変更・見た目だけは RFC 不要 | デザインドック・ADR と同じ形。「ADR不要: 理由」で小さな変更を通す | 採用済み。意見募集期間は、カードで聞く大きな決めごとに「返事が無ければ推奨案で進める」で代える |
+| Kubernetes の KEP | 提案を文書にし、alpha → beta → GA と段階を踏み、上がる条件と試験計画を先に書く。提案の検索・形の検査を自動に | ドックの状態（下書き→完了）・ADR の index・形の検査が同じ | 次に：有料サービスの公開前に「上がる条件」（試験・監視・戻し方）を ドックに書く欄を足す（受付開始の年始まえ） |
+| OpenSSF Best Practices（多くの OSS が取るバッジ） | 試験の実行方法を書く・新機能に試験を足す方針・脆弱性の報告窓口・14日以内の返事・静的解析を出荷前に | 試験・方針・/security.html・Scorecard は有る。静的解析はゲームの ESLint 警告のみ | 次に：サービスに ESLint（上の表）。報告への返事の期限は security.html に1行 |
+
+見送り：コードの所有者（CODEOWNERS）・メンテナー会議・長期サポート版（LTS）。1人運営で意味が無い。
+出典：[SQLite「How SQLite Is Tested」](https://sqlite.org/testing.html)・[Node.js collaborator guide](https://github.com/nodejs/node/blob/main/doc/contributing/collaborator-guide.md)・[Rust RFCs](https://github.com/rust-lang/rfcs/blob/master/README.md)・[React RFCs](https://github.com/reactjs/rfcs/blob/main/README.md)・[Kubernetes KEP](https://github.com/kubernetes/enhancements/blob/master/keps/README.md)・[OpenSSF Best Practices](https://www.bestpractices.dev/en/criteria/0)
+
 ### ADR が要る変更（PR の Design doc が見つけるもの）
 
 | 変更 | 見分け方 |
