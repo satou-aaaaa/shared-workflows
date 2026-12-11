@@ -2,6 +2,7 @@ name: Service daily
 
 # 有料サービスの「毎朝のお知らせ」を呼ぶ（定額ワークフローの承認待ちの催促・定額評価の締切のお知らせ）。
 # Cloudflare の定期実行（アカウントで5本まで）を使わず、公開リポジトリ（ここ）の Actions から呼ぶので無料枠も使わない
+# 個人会員のサービス（さきよみ・コエド漫画）は、退会後30日で消す掃除と知らせもここから呼ぶ（2026-12-11 データ削除の決まり）。
 # （2026-12-09 satou さんがカードで選択。teigaku-flow ADR-0001・teigaku-hyoka ADR-0007）。
 # 呼ぶ先は認証なしの POST /api/cron/daily。同じ人へは1日1通までをサービス側の D1 で止めているので、何回呼んでも二重には送らない。
 # 1回30通まで送り、答えの more が 0 より大きければ続けて呼ぶ（最大5回）。鍵は使わない。
@@ -27,6 +28,9 @@ jobs:
         url:
           - https://flow.coedoworks.com/api/cron/daily
           - https://hyoka.coedoworks.com/api/cron/daily
+          # 退会した個人会員への削除の知らせと、30日たった会員のデータの削除（coedo-kit ADR-0015）
+          - https://sakiyomi.coedoworks.com/api/cron/daily
+          - https://manga.coedoworks.com/api/cron/daily
     steps:
       - name: 毎朝のお知らせを呼ぶ
         env:
