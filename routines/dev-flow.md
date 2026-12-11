@@ -91,6 +91,26 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 
 `quality.json` の例：`{"domain":["public/rules.js"],"coverage":{"lines":90,"branches":80,"include":["public/rules.js"]},"strict":["domain"]}`。間違えると実害が大きい計算（料金・期限）は、そのリポジトリの ADR でミューテーションテスト・性質のテストを足してよい（sandbox の ADR-0011 が実例。決めた理由は ADR-0004）。
 
+### I. ほかの手法の選び方（2026-12-11・ADR-0005）
+
+| 手法 | 今 | 決め | 出典 |
+| --- | --- | --- | --- |
+| TDD・BDD・DDD | H で入れた | 採用済み | ADR-0004 |
+| 性質テスト（fast-check 型） | ゲーム全部・yosoku の LMSR | 採用済み。値段・期限の計算に広げるときは各 repo の ADR | [fast-check](https://fast-check.dev/) |
+| 入力ぶつけ・権限の表・日付・一生の通し・組み合わせ | 有料6サービスに入った | 採用済み（coedo-kit ADR-0016） | ISTQB・NIST ペアワイズ |
+| ADR・デザインドック | 入った | 採用済み | MADR 4.0 |
+| トランクベース（小さな PR・毎日 main） | PR 小さく・自動マージ | 採用済み。長く開いた PR は dora-keys のリードタイムで見える | [DORA](https://dora.dev/capabilities/trunk-based-development/) |
+| DORA の指標 | 無かった | **今入れた**：`node scripts/dora-keys.mjs`（PR だけで分かる3つ） | [DORA](https://dora.dev/guides/dora-metrics-four-keys/) |
+| ミューテーションテスト | ゲームで週1・手で | 次に：料金・期限・LMSR の計算だけ、差分にかける（別の ADR。Stryker は依存が増える） | [Google の論文](https://research.google/pubs/state-of-mutation-testing-at-google/) |
+| 契約テスト | coedo-kit の写しのずれは drift-check | 次に：kit ↔ 各サービス、Stripe・メールの通信の代役が本物と合うかを週1で | [Fowler](https://martinfowler.com/bliki/ContractTest.html) |
+| 型検査（JSDoc＋tsc --checkJs） | 無し | 次に：ドメインの層だけ。tsc が依存になるので ADR | [TypeScript](https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html) |
+| 静的解析（ESLint・CodeQL・Semgrep） | ゲームは ESLint 警告 | 次に：サービスにも ESLint。CodeQL は非公開 repo が有料なので見送り | — |
+| セキュリティの基準（OWASP ASVS） | 権限の表・入力ぶつけ | 次に：ASVS の項目を権限の表に対応づける | [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) |
+| SLO・エラーの予算 | 無料枠の見張りだけ | 見送り：利用者が少ない間は負荷でなく無料枠の見張りで足りる | — |
+| フィーチャーフラグ | 無し | 見送り：有料の受付は閉じたままで、小さな PR で足りる | — |
+
+「次に」は、取り消せて依存・費用が増えないものから、毎日の改善（service-improve）で1つずつ ADR を付けて進める。依存・費用が増えるもの、AGENTS.md の「外の部品は入れていない」に触れるものは satou さんに聞く。DORA の指標は1つのアプリを時間で追うもので、チームどうしの比べには使わない。
+
 ### ADR が要る変更（PR の Design doc が見つけるもの）
 
 | 変更 | 見分け方 |
