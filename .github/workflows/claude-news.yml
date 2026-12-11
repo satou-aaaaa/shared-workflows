@@ -1,0 +1,49 @@
+name: Claude news
+
+# Claude Code の新機能（公式 changelog の「Added」）を毎週 Issue 1件にまとめる（Claude は使わない）。
+# 見分け方は scripts/claude-news.mjs、読む回は routines/routine-review.md の 9（週次の見直し）。
+# 公開の changelog を読むだけ。GitHub の API は Issue の読み書きだけ（数回）。
+on:
+  schedule:
+    # 毎週金曜 05:23 JST（= 木曜 20:23 UTC）。土曜 9:53 JST の見直しの回の前に出す
+    - cron: "23 20 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: claude-news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: 新機能を Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/body.md"
+          node scripts/claude-news.mjs > "$body"
+          node scripts/fit-body.mjs "$body"
+          title="Claude Code の新機能（週次）"
+          label="Claude新機能"
+          gh label create "$label" --color 1D76DB --description "Claude news が開け閉めする、Claude の新機能の一覧（自動）" -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --label "$label" --state all --limit 5 --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -n "$open" ]; then
+            gh issue edit "$open" -R "$GITHUB_REPOSITORY" --body-file "$body"
+            gh issue reopen "$open" -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body-file "$body"
+          fi
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"

@@ -50,6 +50,7 @@ node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
 node scripts/freshness.mjs --self-test
+node scripts/claude-news.mjs --self-test
 node scripts/freshness.mjs --lint
 node scripts/design-doc.mjs --self-test
 node scripts/dev-quality.mjs --self-test
