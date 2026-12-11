@@ -35,6 +35,10 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U9 | はじめての人に長い説明の窓を先に出さない。練習の1問とその場の吹き出しで教える | — | NN/g・Andersen ら CHI 2012（[game-dev-detail.md](game-dev-detail.md)「遊び方」） | drift-check `first:howto`・game-explore |
 | U14 | 1つのページに見出し h1 は1つ（ページの題）。404 などの短いページも | 1つ | WCAG SC 1.3.1 Info and Relationships・2.4.6 Headings and Labels | ui-check（`"h1": true` のとき落とす） |
 | U15 | 日本語の本文は文節で折り、段落の最後の行に1〜2文字（「す。」「い。」だけ）が落ちない | 1つ | W3C「日本語組版処理の要件 JLReq」（行頭・行末の扱い）・MDN `word-break: auto-phrase`・`text-wrap: pretty` | ui-check（`"orphans": true` のとき落とす） |
+| U16 | 上に固定の帯（sticky・fixed）があるページは、`html { scroll-padding-top }` を帯の高さ以上にする。Tab で動いた先・`#` の飛び先が帯の下に隠れない | 帯の高さ以上 | WCAG 2.2 SC 2.4.11 Focus Not Obscured | coedo-kit `ui/base.css`・test/kit.test.js |
+| U17 | 入力のエラーは、その入力欄の真下に、色だけでなく記号か語（「⚠」「エラー：」）つきで出す。入力欄には `aria-invalid="true"` と `aria-describedby`。直し方も一言添える | 1つ | デジタル庁デザインシステム フォーム（エラーは入力欄の真下）・WCAG SC 1.4.1・3.3.1・3.3.3・NN/g Error-Message Guidelines | coedo-kit `ui/base.css`（`.err::before`・`[aria-invalid]`） |
+| U18 | 強制カラーモード（`forced-colors: active`）でも、枠・押せる所・選んだ状態・フォーカスが分かる。背景色だけで区別しない | 3:1 | デジタル庁デザインシステム（強制カラーモード対応）・WCAG SC 1.4.11 | coedo-kit `ui/base.css`（`@media (forced-colors: active)`） |
+| U19 | 同じ情報を同じ手順の中で二度入力させない（前に入れたものは自動で入れるか選ばせる）。ログインで記憶・書き写し・パズルを要求しない（メールのリンク・パスキーはよい）。ドラッグだけの操作を作らない | 0 | WCAG 2.2 SC 3.3.7 Redundant Entry・3.3.8 Accessible Authentication・2.5.7 Dragging Movements・3.2.6 Consistent Help | 画面の作りを変えるとき人か AI が確かめる（機械では見つけにくい） |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -121,6 +125,8 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 
 ## 出典
 
+- WCAG 2.2 の新しい基準 9つ：https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
+- デジタル庁デザインシステム（DADS）：https://design.digital.go.jp/dads/
 - WCAG 2.2 Understanding SC 2.4.11 Focus Not Obscured (Minimum)：https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html
 - Apple Human Interface Guidelines, Buttons：https://developer.apple.com/design/human-interface-guidelines/buttons
 - Nielsen Norman Group, Progressive Disclosure：https://www.nngroup.com/articles/progressive-disclosure/
