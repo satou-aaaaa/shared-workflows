@@ -263,6 +263,7 @@ tsuyosa-suji game
 uruu-yomi game
 usotsuki-roppo game
 wagamama-burger game
+wakusei-yomi game
 wareki-yomi game
 wazato-hantei game
 yado-yoyaku private # README だけ。2026-12-08「作らない」と決めた
