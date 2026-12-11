@@ -127,6 +127,8 @@ CI に入れる Cloudflare の鍵は**アカウントのトークン**（Manage 
 
 7. **検証サイト**（人が触って試す環境。coedo-kit の docs/design/0002-staging-sites.md）：wrangler.jsonc に `env.staging`（routes 空・workers_dev true・crons 空・`STAGING="1"`・`MAIL_DRY_RUN="1"`・D1 `<名前>-stg`）と `test/staging.test.js`（労務の義務パックのものを写す）、`template/docs/staging-workflow.yml` を `.github/workflows/staging.yml` に写す PR を出す → Setup service を `inputs[staging]=true` で起こす（検証専用アカウントに環境 staging の鍵と D1 を作る）→ 出力の D1 の ID を env.staging に入れる PR をマージすると、Actions「Staging」が出す。URL は Staging の Summary。
 
+8. **入力・権限・日付・一生の通しの試験**（coedo-kit の ADR-0016・docs/testing.md「入力・権限・日付・一生の通し」。2026-12-11 satou さん「バリデーションが緩い・フローを通していない・権限と日付が進むとバグる」）：`node tools/sync.mjs --testing <サービスのフォルダ>` で `test/kit/` に `fuzz.mjs`・`permissions.mjs`・`clock.mjs`・`lifecycle.mjs` を写し、worker.js の入口（Origin の検査のすぐあと）で `rejectBadJsonBody` を呼ぶ。そのうえで `test/fuzz.test.js`（書く道を全部 targets に。worker.js の道が一覧に無いと落ちる）・`test/permissions.test.js`（人の種類×操作の表）・`test/dates.test.js`（月末・年末年始・うるう日・日本時間と UTC の境目）・`test/lifecycle.test.js`（登録から削除まで1本）を置く。入力は `cleanText`・`cleanNumber`・`cleanEnum` で「許す形だけ」通し、黙って切る・読み替えることをしない。時計を止める試験は SQL の `datetime('now')` が止まらないので、`created_at` などを止めた時計に合わせる。見本は定額評価（teigaku-hyoka）の同名の試験。
+
 最初の1回だけ（satou さん本人。AI ではできない理由つき）:
 - Cloudflare の「鍵を作る鍵」：ダッシュボードの Manage Account → Account API Tokens → Create Token → Custom。権限は Account「Account API Tokens: Edit」だけ（ほかの権限を付けない）。API でトークンを作るには、この権限を持つトークンが先に要る（https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/ ）。名前 `CF_TOKEN_MAKER`。
 - Resend の Full access の鍵（https://resend.com/api-keys ）。名前 `RESEND_FULL_KEY`。サービス用の鍵は、これで「送信だけ・send.coedoworks.com だけ」に絞って作る（https://resend.com/docs/api-reference/api-keys/create-api-key ）。
