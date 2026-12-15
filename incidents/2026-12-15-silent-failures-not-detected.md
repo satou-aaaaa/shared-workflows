@@ -1,4 +1,4 @@
-# 有料サービスの deploy・backup・watch が支払い上限で12/10から止まっていたのに、5日間だれも気づかなかった
+# 有料サービスの deploy・backup・watch が支払い上限で12/10から止まっていたのに、5日間だれも気づかなかった（見つける仕組みが無かった）
 
 - 種類: 見回りの見落とし
 - 場所: 非公開の有料サービス群（teigaku-flow・roumu-gimu-pack・teigaku-hyoka・skill-saiyo・yosoku-game・zairyu-kigen・会社HP）と共通部品 coedo-kit の Deploy・Backup・Watch のワークフロー
@@ -18,7 +18,7 @@
 - 巡回・監督の点検は、失敗した実行・開いた Issue を見る作りで、実行が無い・成功が止まったことは出ない。支払い上限の失敗は「ジョブが無い失敗」で、通常の失敗の通知にも載らない。
 
 ## 対策
-- [ ] 直す: deploy・backup・watch の実行の切り替えと `with:` の重なりを各サービスで直す（担当: スレッド「小江戸ワークスのソフトの問題点を洗い出す」、期限: 2026-12-18。直したあと health-watch が Issue を閉じるのを確かめる）。
+- [x] 直す: 止まっていた各サービスの deploy・backup・watch の切り替えと `with:` の重なりは、[2026-12-15-deploy-backup-watch-on-github-runner.md](2026-12-15-deploy-backup-watch-on-github-runner.md) で直した。この記録は「なぜ5日間気づかなかったか」＝見つける仕組みの欠けを扱う（残りの ops-backup の ubuntu-latest 固定は health-watch が見つけた。直したあと Issue が閉じるのを確かめる）。
 - [x] 防ぐ: `scripts/sibling-patterns.json` に「前に直した形が他に残っていないか」の型を足し、health-watch が全リポジトリで見る（`scripts/health-watch.mjs` の sibling・dup-key。この PR）。直した件は incidents の「防ぐ」に、型を1つ足すのを決まりにした（`routines/health-watch.md` 手順3）。
 - [x] 見つける: `scripts/health-watch.mjs` が全リポジトリのワークフローを見て、一度も成功していない・定期なのに成功が止まった・失敗にジョブが無い・待ち行列のまま・自動で止められた、を Issue「健全性の見張り」にする。Actions の `health-watch.yml`（毎日2回）と PC の `scripts/health-watch-pc.sh` がお互いを36時間で見張る（`routines/health-watch.md`・この PR）。
 - [ ] 見つける: 健全性の見張りを PC の watchdog から6時間ごとに呼ぶ（担当: コーディネーター経由で satou さんの PC の watchdog.ps1 へ1行、期限: 2026-12-18）。
