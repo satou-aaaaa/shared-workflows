@@ -160,7 +160,11 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | サービス | 段階 | 状態 |
 | --- | --- | --- |
 | zairyu-kigen | ③まで（dev-quality の domain・ac-trace が strict） | 2026-12-09 から |
-| roumu-gimu-pack・skill-saiyo・teigaku-flow・teigaku-hyoka・yosoku-game | ① 未確認 | quality.json と AC を足して strict に上げるのが先（H の手順 40） |
+| roumu-gimu-pack | ①②③（ドックは ひな形3・AC-ROUMU・glossary／ac-trace strict）＋ usecase 層の1本目（`src/usecase/steps-view.js`） | 2026-12-15（#73・#75） |
+| skill-saiyo・yosoku-game | ①②③（ドックは ひな形3・AC 付き・glossary／ac-trace strict）。usecase 層は空 | 2026-12-15 |
+| teigaku-hyoka | ①②（ドックは ひな形3・AC-HYOKA）・③は csv.js だけ（点の計算などは worker.js にあり）。usecase 層は空 | 2026-12-15（#57・#58） |
+| teigaku-flow | ③まで（ドメイン層あり・layers 検査あり）。usecase 層は空 | 2026-12-15 |
+| 各サービス共通 | quality.json に layers と refactor、docs/refactor-baseline.json（点数のラチェット） | 2026-12-15 |
 | coedo-kit | ① 未確認 | 共通の計算（料金・暗号・日付）を境界として分ける案を、各サービスの後に |
 
 出典：[Fowler「Opportunistic Refactoring」](https://martinfowler.com/bliki/OpportunisticRefactoring.html)・[Fowler「BoundedContext」](https://martinfowler.com/bliki/BoundedContext.html)・[Fowler「Ubiquitous Language」](https://martinfowler.com/bliki/UbiquitousLanguage.html)・[McCabe 1976](https://ieeexplore.ieee.org/document/1702388)・[DORA「Code maintainability」](https://dora.dev/capabilities/code-maintainability/)
