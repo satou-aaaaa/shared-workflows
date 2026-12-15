@@ -153,7 +153,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | adapter | D1・Stripe・メール・時計の実装（口に合わせる） | いいえ |
 | framework | worker.js（入口・ルーティング）・画面の .js | いいえ |
 
-`docs/design/quality.json` の `layers` に内側から外側の順で書く（例 `[{"name":"domain","paths":["src/domain/**"],"pure":true},{"name":"usecase","paths":["src/usecase/**"],"pure":true},{"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}]`）。`dev-quality` の `layers` が、内側→外側の import と、pure の層の外の道具を見る。層に入れていないファイルは見ないので、切り出したものから足す。切り出しは1サービス・1段階・1 PR、新しい決まりは domain に落ちる試験から（L）。
+`docs/design/quality.json` の `layers` に内側から外側の順で書く（例 `[{"name":"domain","paths":["src/domain/**"],"pure":true},{"name":"usecase","paths":["src/usecase/**"],"pure":true},{"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}]`）。`dev-quality` の `layers` が、内側→外側の import と、pure の層の外の道具を見る。層に入れていないファイルは見ないので、切り出したものから足す。切り出しは1サービス・1段階・1 PR、新しい決まりは domain に落ちる試験から（L）。共通の部品（`CoedoUI.makeApi` など）へ移すときは、読む道だけでなく**書く道（POST・PUT・PATCH）を1つ、画面から通して**確かめる（body の渡し方が逆で二重 JSON になり 400 になった。incidents/2026-12-15-api-body-double-json.md）。外側の物（cleanText・summarizeAll など）を使う usecase は、import せず引数 `deps` で受ける（usecase は adapter を import できない）。
 
 進み具合（毎日の改善の回で、その日のサービスの行を確かめて直す。分からない所は「未確認」）：
 
