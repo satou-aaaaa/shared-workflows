@@ -140,6 +140,26 @@ jobs:
             if [ "$rc" -ne 1 ] || ! grep -q "$w" <<<"$out"; then echo "::error::$w を見分けられなかった（終了コード $rc）"; exit 1; fi
           done
           echo "見分けられた" | tee -a "$GITHUB_STEP_SUMMARY"
+      # 文字のずれ・重なり・切れ（U26〜U29）と、画面の写真の差分（--shots / --shots-compare。2026-12-15）
+      - name: 画面の検査が文字のずれ・切れ・重なりと、写真の違いを見分けられるか
+        run: |
+          set -euo pipefail
+          export CHROME_PATH
+          CHROME_PATH=$(command -v google-chrome || command -v chromium)
+          node scripts/ui-check.mjs scripts/fixtures/ui/config-layout.json
+          rc=0
+          out=$(node scripts/ui-check.mjs scripts/fixtures/ui/config-layout-bad.json 2>&1) || rc=$?
+          printf '%s\n' "$out"
+          for w in 'U26' 'U27' 'U28' 'U15'; do
+            if [ "$rc" -ne 1 ] || ! grep -q "$w" <<<"$out"; then echo "::error::$w を見分けられなかった（終了コード $rc）"; exit 1; fi
+          done
+          shots=$(mktemp -d)
+          node scripts/ui-check.mjs scripts/fixtures/ui/config-layout.json --shots "$shots" > /dev/null
+          node scripts/ui-check.mjs scripts/fixtures/ui/config-layout.json --shots-compare "$shots"
+          rc=0
+          out=$(node scripts/ui-check.mjs scripts/fixtures/ui/config-layout-bad.json --shots-compare "$shots" 2>&1) || rc=$?
+          if [ "$rc" -ne 1 ] || ! grep -q '画面の写真が変わった' <<<"$out"; then echo "::error::変わった画面の写真を見分けられなかった（終了コード $rc）"; exit 1; fi
+          echo "見分けられた" | tee -a "$GITHUB_STEP_SUMMARY"
       # ページの分け方（U10〜U12。routines/ui-rules.md）：画面を分けたページは測って落とす・前からあるペライチは知らせるだけ・"pages": "fail" なら落とす
       - name: 画面の検査がページの分け方（U10〜U12）を見分けられるか
         run: |
