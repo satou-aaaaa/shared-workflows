@@ -46,13 +46,17 @@
 //   "orphans": true …………………… 段落・リストの最後の行に、1〜2文字だけ落ちている（「す。」「い。」だけの行）を落とす（U15。日本語の折り返し。
 //     見やすさの設定（presets。文字を大きく・ふりがな）の行は見ない（文字が大きいと狭い表の見出しが1字ずつ折れるため）。直し方は CSS：`p, li, td … { word-break: auto-phrase; text-wrap: pretty; }`。2026-12-10 会社のサイトのトップほかで本文が1〜2字だけ次の行へ落ちていた）
 //   rule は contrast・tiny・h1・orphans も使える。
+//   "layout": true ……………………… 文字のずれ・重なり・切れを測る（lib/layout-probe.mjs。rule は vcenter・clip・overlap・rowalign・wrap。U26〜U29。2026-12-15 satou さん「文字のずれが見受けられる」）
+//   --shots <フォルダ> / --shots-compare <フォルダ> … 画面の写真を書き出す／前の写真と比べる（ビジュアル回帰。lib/shot-diff.mjs）
 //   画面ごとの "subscreens": false … data-screen を自前の切り替えで使うページ（# の名前が data-screen と違う）は、# を順に開かず、測りたい # を screens に並べる
 //   許すときは設定ファイルの "allow": [{ "rule": "home-max", "screen": "home@390", "reason": "…" }]（理由の無い許しは置かない）
 // ブラウザは playwright-core と、ランナーに入っている Chrome（CHROME_PATH）を使う。
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, realpathSync, mkdirSync } from 'node:fs';
 import { resolve, extname, normalize, sep } from 'node:path';
+import { layoutProbe } from './lib/layout-probe.mjs';
+import { compareShot } from './lib/shot-diff.mjs';
 
 const [configPath, ...flags] = process.argv.slice(2);
 if (!configPath) {
@@ -60,6 +64,12 @@ if (!configPath) {
   process.exit(2);
 }
 const update = flags.includes('--update-baseline');
+// 画面写真（ビジュアル回帰）: --shots <フォルダ> で各画面の写真を書き出す。--shots-compare <フォルダ> は、そこにある写真と比べて、
+// 差のある点が SHOT_MAX_DIFF（0.5%）を超えた画面を落とす（直したあとの写真は --shots <同じフォルダ> で作り直す。2026-12-15）
+const argAfter = (f) => { const i = flags.indexOf(f); return i >= 0 ? flags[i + 1] : ''; };
+const shotsOut = argAfter('--shots'), shotsCmp = argAfter('--shots-compare');
+const SHOT_MAX_DIFF = 0.005;
+const shotFails = [];
 const HOME_MAX = 18;
 const PAGE_H2 = 5, PAGE_TALL = 3, PAGE_DEST = 5;
 const DEFAULT = { root: '.', widths: [390, 1366], screens: [{ name: 'home', path: 'index.html', home: true }] };
@@ -211,6 +221,15 @@ function measure({ scopeSel, wantContrast, wantOrphans }) {
   return { low, orphans, h1, helpMiss, first, tiny, unnamed, small, overflow, covered, dup, h2, tall, nest, dest, split: dest > 0 };
 }
 
+async function shot(page, key) {
+  if (!shotsOut && !shotsCmp) return;
+  const file = `${(shotsOut || shotsCmp)}/${key.replace(/[^\w#@+-]/g, '_')}.png`;
+  const buf = await page.screenshot({ fullPage: true, animations: 'disabled' });
+  if (shotsOut) { mkdirSync(shotsOut, { recursive: true }); writeFileSync(file, buf); return; }
+  if (!existsSync(file)) { shotFails.push(`${key}: 比べる写真が無い（--shots ${shotsCmp} で作る）`); return; }
+  const d = await compareShot(browser, readFileSync(file), buf);
+  if (d.sizeChanged || d.ratio > SHOT_MAX_DIFF) shotFails.push(`${key}: 写真と ${d.sizeChanged ? `大きさが変わった（${d.a}→${d.b}）` : `${(d.ratio * 100).toFixed(2)}% 違う（${SHOT_MAX_DIFF * 100}% まで）`}`);
+}
 const schemes = cfg.schemes || ['light'];
 // 測る形：色（schemes）と、見やすさの設定（presets。スマホの幅だけ）
 const variants = [...schemes.map((scheme) => ({ scheme, suf: scheme === 'light' ? '' : scheme })),
@@ -248,6 +267,8 @@ try {
         await page.waitForTimeout(300);
       }
       results[key] = await page.evaluate(measure, { scopeSel: s.scope || '', wantContrast: !!cfg.contrast, wantOrphans: !!cfg.orphans });
+      if (cfg.layout) results[key].layout = await page.evaluate(layoutProbe, { scopeSel: s.scope || '', vcenterTol: 3, rowTol: 2 });
+      await shot(page, key);
       // 画面の切り替え（data-screen）があれば、ホームのほかの画面も # で開いて測る
       if (!s.click && !s.scope && s.subscreens !== false) {
         const ids = await page.evaluate(() => [...document.querySelectorAll('[data-screen]')].map((e) => e.getAttribute('data-screen')).slice(1));
@@ -256,7 +277,10 @@ try {
           await page.waitForTimeout(250);
           const shown = await page.evaluate((h) => { const e = document.querySelector(`[data-screen="${CSS.escape(h)}"]`); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
           if (!shown) throw new Error(`${s.name}#${id}@${w}${suf}: # で開いても画面が出ない（Core.screens を読み込んでいるか）`);
-          results[`${s.name}#${id}@${w}${suf}`] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast, wantOrphans: !!cfg.orphans });
+          const sk = `${s.name}#${id}@${w}${suf}`;
+          results[sk] = await page.evaluate(measure, { scopeSel: '', wantContrast: !!cfg.contrast, wantOrphans: !!cfg.orphans });
+          if (cfg.layout) results[sk].layout = await page.evaluate(layoutProbe, { scopeSel: '', vcenterTol: 3, rowTol: 2 });
+          await shot(page, sk);
         }
       }
       await ctx.close();
@@ -290,6 +314,15 @@ for (const [key, r] of Object.entries(results)) {
   if (cfg.targets === 'fail' && r.tiny.length && !allowed('tiny', key)) bad.push(`24px より小さい押す所 ${r.tiny.length}（${r.tiny.slice(0, 8).join(' / ')}。U5）`);
   if (cfg.h1 && r.h1 !== 1 && !allowed('h1', key)) bad.push(`見出し h1 が ${r.h1} 個（1つにする。U14）`);
   if (cfg.orphans && r.orphans.length && !/\+[\w-]+$/.test(key) && !allowed('orphans', key)) bad.push(`最後の行に1〜2文字だけ落ちた文 ${r.orphans.length}（${r.orphans.slice(0, 6).join(' / ')}。word-break: auto-phrase; text-wrap: pretty を。U15）`);
+  // U26〜U29 文字のずれ・重なり・切れ（"layout": true。routines/ui-rules.md）。見やすさの設定（+名前）の行は見ない（文字が大きいと狭い所は折れる）
+  if (cfg.layout && r.layout && !/\+[\w-]+$/.test(key)) {
+    const L = r.layout, show = (a) => a.slice(0, 5).join(' / ');
+    if (L.vcenter.length && !allowed('vcenter', key)) bad.push(`字が箱の上か下に寄っている ${L.vcenter.length}（${show(L.vcenter)}。U26）`);
+    if (L.clip.length && !allowed('clip', key)) bad.push(`字が入れ物からはみ出して切れている ${L.clip.length}（${show(L.clip)}。U27）`);
+    if (L.overlap.length && !allowed('overlap', key)) bad.push(`字を持つ部品どうしが重なっている ${L.overlap.length}（${show(L.overlap)}。U28）`);
+    if (L.rowalign.length && !allowed('rowalign', key)) bad.push(`同じ行の部品で字の位置がそろっていない ${L.rowalign.length}（${show(L.rowalign)}。U29）`);
+    if (L.wrap.length && !allowed('wrap', key)) bad.push(`ボタン・見出しの最後の行に1〜2字だけ落ちている ${L.wrap.length}（${show(L.wrap)}。U15）`);
+  }
   // U10〜U12：画面を分けたページ・"pages": "fail" は落とす。前からあるペライチは知らせるだけ
   const pg = [];
   const mobile = parseInt(key.split('@')[1], 10) <= 500;
@@ -322,7 +355,8 @@ if (update) {
   const out = Object.fromEntries(Object.entries(results).filter(([k]) => !extraKey(k)).map(([k, r]) => [k, { first: r.first, tiny: r.tiny.length, small: r.small }]));
   writeFileSync(basePath, JSON.stringify(out, null, 2) + '\n');
   console.log(`\n基準を書きました: ${cfg.baseline}（上げた理由を PR 本文に書く）`);
-} else if (fails.length) {
-  console.error(`\n${fails.map((f) => `::error::${f}`).join('\n')}`);
+} else if (fails.length || shotFails.length) {
+  if (shotFails.length) console.error(`\n${shotFails.map((f) => `::error::画面の写真が変わった: ${f}`).join('\n')}\n（見た目を変えたのが意図どおりなら --shots ${shotsCmp} で写真を作り直し、PR に前後の写真を付ける）`);
+  if (fails.length) console.error(`\n${fails.map((f) => `::error::${f}`).join('\n')}`);
   process.exit(1);
 } else console.log(baseline ? '\n✓ 決まりを守り、基準より悪くなっていません' : '\n✓ 決まりを守っています（基準はまだ無いので数だけ。決めたら --update-baseline で基準を作る）');
