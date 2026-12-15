@@ -52,3 +52,8 @@
 - 検査を消す・弱めて通す（回数を減らすのはよいが、PR の検査は残す）。
 - お金のかかる手（支払い方法の登録・予算の引き上げ・GitHub Pro / Team・大きい実行機）を聞かずに進める。satou さんにカードで金額を添えて聞く。
 - 鍵を作る・貼る・ファイルに書く。
+
+## CI が待ちで止まったとき（1コマンド）
+
+- 見つける: `node scripts/ci-queue.mjs stuck --services`（15分を超えた待ち・実行を、PC ランナー待ち／Actions 起動せず／同時枠待ち／実行が長い に分けて出す）。原因で直し方が違う。
+- 失敗したジョブのやり直し（1回だけ）: `node scripts/ci-queue.mjs rerun <owner/repo> <実行ID>`。Deploy・Staging を手で起こす: `node scripts/ci-queue.mjs dispatch <owner/repo> <workflow.yml>`。

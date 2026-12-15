@@ -58,6 +58,7 @@ node scripts/freshness.mjs --lint
 node scripts/design-doc.mjs --self-test
 node scripts/dev-quality.mjs --self-test
 node scripts/pr-merge.mjs --self-test
+node scripts/ci-queue.mjs --self-test
 node scripts/dora-keys.mjs --self-test
 node scripts/refactor-scan.mjs --self-test
 node scripts/red-first.mjs --self-test
