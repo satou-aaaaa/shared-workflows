@@ -4,9 +4,12 @@
 //   --dir が無ければ gh api で各リポジトリの docs/roadmap.md を読む（gh が要る）。
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// 回す対象（ai-manga-shi は終了扱い。労務は routines/roumu-improve.md の回だが、見るのはここでも同じ）
-export const REPOS = ['skill-saiyo', 'teigaku-flow', 'teigaku-hyoka', 'zairyu-kigen', 'yosoku-game', 'roumu-gimu-pack'];
+// 回す対象は services.txt（1行1つ。リポジトリの名前を並べた一覧は repos.txt と services.txt だけに置く＝check-repo-lists.mjs）
+const SERVICES_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'services.txt');
+export const REPOS = readFileSync(SERVICES_FILE, 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
 export const MIN_ITEMS = 5;       // 実装できる項目がこれ未満なら、広い調査の日
 export const WIDE_DAYS = 30;      // 広い調査の記録がこの日数より古ければ、広い調査の日
 const WAITING = /【(聞く|お金|鍵|外への送信|個人情報|法令)】/; // satou さんの答え待ちの項目は「実装できる」に数えない
@@ -88,6 +91,7 @@ function selfTest() {
   ok(judge({ ...rich, lastWide: null }, '2026-12-16').wide, '広い調査の記録が無いのに通った');
   ok(judge(null, '2026-12-16').wide, '読めない roadmap を黙って通した（黙って直さない）');
   const r = report({ 'teigaku-flow': sample }, '2026-12-16');
+  ok(REPOS.length >= 1 && !REPOS.includes('ai-manga-shi'), `services.txt の数: ${REPOS.length}`);
   ok(/WIDE: .*teigaku-flow/.test(r.text) && /WIDE: .*zairyu-kigen/.test(r.text), '読めないリポジトリが WIDE に出ない');
   if (errors.length) { console.error(errors.map((e) => `✗ ${e}`).join('\n')); process.exit(1); }
   console.log('service-backlog self-test ok');
