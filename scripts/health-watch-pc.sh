@@ -15,6 +15,6 @@ node scripts/health-watch.mjs --gh --check-fresh health-watch.yml --issue "$repo
 case $? in
   0) ;;
   3) echo "Actions の見張りが止まっているので、代わりに見る"
-     BUDGET_SEC=900 API_MAX=4500 node scripts/health-watch.mjs --gh --issue "$repo" --title "健全性の見張り（PC）" ;;
+     BUDGET_SEC=900 API_MAX=2500 node scripts/health-watch.mjs --gh --issue "$repo" --title "健全性の見張り（PC）" ;;
   *) echo "（Actions の見張りの確認に失敗）" ;;
 esac

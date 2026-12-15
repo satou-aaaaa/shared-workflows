@@ -39,9 +39,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEALTH_READ_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
           BUDGET_SEC: "900"
-          API_MAX: "4500"
+          API_MAX: "2500"
         run: node scripts/health-watch.mjs --issue "$GITHUB_REPOSITORY"
       - name: PC の見張りが止まっていないか見る
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/health-watch.mjs --check-fresh health-ping.yml --issue "$GITHUB_REPOSITORY"
+        # 止まっていれば Issue になる（終了コード 3）。この回自体は失敗にしない（失敗にすると Watch failures の Issue と二重になる）
+        run: node scripts/health-watch.mjs --check-fresh health-ping.yml --issue "$GITHUB_REPOSITORY" || [ "$?" -eq 3 ]
