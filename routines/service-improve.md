@@ -36,8 +36,8 @@
 5. その項目のやり方を公式の説明・専門家の記事で確かめる（出典を PR に1行）。
 6. [dev-flow.md](dev-flow.md)「H. テストから作る」と「L」の手順 47 に従う：ドックがあるリポジトリは受け入れ条件 `AC-<名前>-<番号>` を足す → 落ちるテストを先に書く（名前に AC の番号）→ 通す。決まり・計算は外を使わないファイルに置く。
 7. `origin/main` から `claude/grow-<日付>` を作って実装する。同じ PR に、下の「使われ方のパターンの試験」も入れる。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。確かめる：リポジトリの `AGENTS.md`「push する前の確認」のコマンド全部。画面を変えたら `CHROME_PATH=/opt/pw-browsers/chromium node <shared-workflows>/scripts/ui-check.mjs qa/ui-check.json` も通し、Playwright でスマホ幅（390px）を開いて JS エラーが無いことを見る。
-8. PR を出す（題は `[育てる] <何が変わるか>`、本文に出典・確かめたこと・「ADR不要: 理由」か ADR・テストが無理なら「テスト不要: 理由」）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/<repo>/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
-9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
+8. PR を出す（題は `[育てる] <何が変わるか>`、本文に出典・確かめたこと・「ADR不要: 理由」か ADR・テストが無理なら「テスト不要: 理由」）。`node <shared-workflows>/scripts/pr-merge.mjs satou-aaaaa/<repo> <N> --merge` で判定してマージする（緑・未解決の指摘なしなら squash。終了コード 2 は待ち、3 は Actions 未開始＝手元のテスト結果を `--local-green` に付ける）。マージが止められたら PR を開けたまま報告に書く。
+9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。15分たっても始まらない・終わらないときは `node <shared-workflows>/scripts/ci-queue.mjs stuck satou-aaaaa/<repo>` で原因を分ける（PC ランナー待ちなら待つか PC を見る・Actions 未起動は CI_RUNNER を確かめる）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
 
 ## UI の見直し（毎回。手順 7 の実装のあと・2026-12-15 satou さん「UI・UX の改善を継続的に・人の目が無くても質の高いものを」）
