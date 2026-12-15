@@ -26,3 +26,9 @@
 
 ## 再発防止の確かめ方
 - coedo-kit の `node --test test/ux.test.js`（悪い見本を見つけ、よい見本を責めない）と、各サービスの ui ジョブ（`UX_REQUIRE=1 node --test test/ux-e2e.test.js`）。
+
+## 追記：定額評価 #50 が ui 赤のままマージされ、画面の検査の手順が古いまま main に残った（2026-12-15）
+- 起きたこと：一覧・作成画面を別画面に分けた #50（ADR-0020）で、`tools/ui-check.mjs` が旧画面（`main form input[name=name]`）を待って30秒で失敗し、ui ジョブが赤のままマージされた。以後のどの PR の ui も赤になり、定額評価 #49 が止まった。
+- 原因：Actions の無料枠が尽きた時期に PC の自前ランナーで回しており、ui の赤は「ランナーの環境（EACCES・Chromium の依存）」のことが多かったため、赤を環境のせいと見て通す習慣になっていた（メモリ test-doc-gaps の 12/10 の記述）。本物の赤（コード）と見分けず、手元で同じコマンドを通す確かめも無かった。
+- 直したこと：`tools/ui-check.mjs` を新しい流れ（`人を足す`→`#/people/new`、`評価期間`→`#/periods/template-new`→`#/periods/new`、人の一覧は `ul.list > li`）に直し、手元で全部通した。
+- 再発防止：routines/pr.md の5.のマージのコマンドを、赤いジョブ（failure・timed_out）がひとつでもあれば止まる形にし、「環境のせいと決めつけない・手元で通した結果を PR に書く」を足した。さらに coedo-kit の ux-e2e（ADR-0021）は、画面を変えたのに ux.config.mjs（画面の一覧・全部品の検査）が古いままだと落ちるので、画面の変更と検査の更新が同じ PR で揃う。
