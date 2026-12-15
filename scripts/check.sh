@@ -48,6 +48,7 @@ node scripts/research-weekly.mjs --self-test
 node scripts/actions-usage.mjs --self-test
 node scripts/health-watch.mjs --self-test
 node scripts/service-backlog.mjs --self-test
+node scripts/ci-errors.mjs --self-test
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
