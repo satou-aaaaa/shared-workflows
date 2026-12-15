@@ -19,7 +19,7 @@
 ## 対策
 - [x] 直す: `with:` を1つにまとめた（skill-saiyo #55）。
 - [x] 防ぐ: skill-saiyo に `test/workflows.test.js`（AC-SKILL-WF-1）を足し、`.github/workflows/*.yml` の同じ階層の同じキーの重なりを `npm test` で見る（skill-saiyo #55）。直す前は落ち、直した後は通ることを確かめた。dev-flow 手順34の書き方を「既にある `with:` の中に足す」に直した（この PR）。
-- [ ] 見つける: 毎日の改善の回で、各サービスの `.github/workflows` に同じキーの重なりが無いかを見て、あれば直し、`test/workflows.test.js` を写す（担当: 有料サービスを日替わりで育てるルーティン、期限: 2026-12-21）。
+- [x] 見つける: （2026-12-15 に機械の検査 workflows.test.js へ置き換え済み）毎日の改善の回で、各サービスの `.github/workflows` に同じキーの重なりが無いかを見て、あれば直し、`test/workflows.test.js` を写す（担当: 有料サービスを日替わりで育てるルーティン、期限: 2026-12-21）。
 
 ## 再発防止の確かめ方
 - skill-saiyo の `npm test`（test/workflows.test.js）。重なりを入れると落ちる。
