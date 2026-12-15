@@ -48,6 +48,7 @@ node scripts/research-weekly.mjs --self-test
 node scripts/actions-usage.mjs --self-test
 node scripts/health-watch.mjs --self-test
 node scripts/service-backlog.mjs --self-test
+node scripts/ci-errors.mjs --self-test
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
@@ -56,7 +57,10 @@ node scripts/claude-news.mjs --self-test
 node scripts/freshness.mjs --lint
 node scripts/design-doc.mjs --self-test
 node scripts/dev-quality.mjs --self-test
+node scripts/pr-merge.mjs --self-test
 node scripts/dora-keys.mjs --self-test
+node scripts/refactor-scan.mjs --self-test
+node scripts/red-first.mjs --self-test
 node scripts/design-doc.mjs check .
 # Issue の重なりを見るのに検索（--search）を使わない。索引が遅れて、閉じた・作ったばかりの Issue を取りちがえる（incidents/2026-11-05-ci-time-report-missing-repos.md）
 if grep -rn 'gh issue list.*-[-]search' .github/workflows template/.github/workflows; then echo "✗ Issue の一覧で検索の索引を使わない（--json と --jq で題を見る）" >&2; exit 1; fi

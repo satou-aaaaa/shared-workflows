@@ -1,0 +1,22 @@
+{
+  "root": "scripts/fixtures/ui",
+  "widths": [
+    390,
+    1366
+  ],
+  "schemes": [
+    "light",
+    "dark"
+  ],
+  "contrast": false,
+  "targets": "fail",
+  "h1": true,
+  "screens": [
+    {
+      "name": "layout",
+      "path": "layout.html"
+    }
+  ],
+  "layout": true,
+  "orphans": false
+}

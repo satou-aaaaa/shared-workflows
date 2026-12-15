@@ -124,6 +124,71 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 見送り：コードの所有者（CODEOWNERS）・メンテナー会議・長期サポート版（LTS）。1人運営で意味が無い。
 出典：[SQLite「How SQLite Is Tested」](https://sqlite.org/testing.html)・[Node.js collaborator guide](https://github.com/nodejs/node/blob/main/doc/contributing/collaborator-guide.md)・[Rust RFCs](https://github.com/rust-lang/rfcs/blob/master/README.md)・[React RFCs](https://github.com/reactjs/rfcs/blob/main/README.md)・[Kubernetes KEP](https://github.com/kubernetes/enhancements/blob/master/keps/README.md)・[OpenSSF Best Practices](https://www.bestpractices.dev/en/criteria/0)
 
+### K. リファクタリングを常に回す・DDD を段階で入れる（2026-12-15・ADR-0007）
+
+道具は `scripts/refactor-scan.mjs`（依存なし。複雑さ・関数の長さ・入れ子・同じ6行の重なり・カバレッジから「整える点数」を出す）。ふるまいを変えない整えだけをする（Fowler）。
+
+42. 測る：`node <sw>/scripts/refactor-scan.mjs <repo> --lcov coverage/lcov.info`（lcov は `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info` で作れる。無くても動く）。点数の高い順に並ぶ。
+43. 初めて入れるとき：`--write-baseline` で `docs/refactor-baseline.json` を作る（今の点数が基準）。以後 `--check` が、基準より悪くなったファイルで止まる（ラチェット）。基準は良くなったときだけ `--write-baseline` で書き直す（悪化では書き直せない）。目安は `docs/design/quality.json` の `refactor`（`max_complexity` 10・`max_fn_lines` 60・`max_depth` 4・`dup_window` 6・`include`）で変える。
+44. 整える（毎日の改善で1つ）：先頭のファイルの、いちばん複雑な関数を1つ選ぶ。カバレッジが低ければ、先に今のふるまいを固める試験を足す（直さずに通る試験）。そのあと、関数の抽出・名前を直す・早期 return・重なりをまとめる、のどれか1種類だけを小さな歩幅で行い、そのたびに試験を緑にする。試験は書き換えない・弱めない（落ちたら整えを戻す）。
+45. 出す：1 PR に1つの整え。機能の変更を混ぜない。題は `[整える] <何を>`、本文に点数の前後（`--check` の出力）を書く。
+46. 直せない大きさなら、整える案を `docs/roadmap.md` に1行足して次の回に回す（同じファイルを2回続けて断念したら ADR で「このままにする」と決めてよい）。
+
+**DDD を段階で入れる**（一度に大改造をしない。1サービス・1段階・1 PR）。
+
+| 段階 | 中身 | 確かめるもの |
+| --- | --- | --- |
+| ① 用語集 | ドックの用語表に、画面・コード・テストで使う仕事の言葉を揃える | ドックの「用語」・dev-quality glossary |
+| ② 境界 | 言葉の意味が変わる所でコンテキストを分け、つなぎ方（どちらが合わせるか）を書く | ドックの「境界」 |
+| ③ ドメイン層 | 決まり・計算を外を使わないファイルに置く | quality.json の `domain`・dev-quality domain（strict） |
+| ④ 置き場所 | ドメインを `src/domain/<コンテキスト>/` にまとめ、つなぎ（DB・fetch・画面）は `src/` の別の所に | ディレクトリ・domain の import 検査 |
+| ⑤ 不変条件 | 金額・期限・状態の遷移など「あってはならない状態」をドメインの関数で拒み、性質テストで守る | 性質テスト（fast-check 型）・AC |
+
+**クリーンアーキテクチャの層**（ADR-0009）。DDD の④「置き場所」では、次の4層に分ける。依存は内側へだけ（内側が外側の名前を知らない）。
+
+| 層（内側→外側） | 置くもの | `pure`（外の道具を使わない） |
+| --- | --- | --- |
+| domain | 決まり・計算・不変条件（期限・料金・権限・状態の遷移） | はい |
+| usecase | 1つの使い道（申し込む・更新する・承認する）。外の道具は引数の口（port）で受ける | はい |
+| adapter | D1・Stripe・メール・時計の実装（口に合わせる） | いいえ |
+| framework | worker.js（入口・ルーティング）・画面の .js | いいえ |
+
+`docs/design/quality.json` の `layers` に内側から外側の順で書く（例 `[{"name":"domain","paths":["src/domain/**"],"pure":true},{"name":"usecase","paths":["src/usecase/**"],"pure":true},{"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}]`）。`dev-quality` の `layers` が、内側→外側の import と、pure の層の外の道具を見る。層に入れていないファイルは見ないので、切り出したものから足す。切り出しは1サービス・1段階・1 PR、新しい決まりは domain に落ちる試験から（L）。
+
+進み具合（毎日の改善の回で、その日のサービスの行を確かめて直す。分からない所は「未確認」）：
+
+| サービス | 段階 | 状態 |
+| --- | --- | --- |
+| zairyu-kigen | ③まで（dev-quality の domain・ac-trace が strict） | 2026-12-09 から |
+| roumu-gimu-pack・skill-saiyo・teigaku-flow・teigaku-hyoka・yosoku-game | ① 未確認 | quality.json と AC を足して strict に上げるのが先（H の手順 40） |
+| coedo-kit | ① 未確認 | 共通の計算（料金・暗号・日付）を境界として分ける案を、各サービスの後に |
+
+出典：[Fowler「Opportunistic Refactoring」](https://martinfowler.com/bliki/OpportunisticRefactoring.html)・[Fowler「BoundedContext」](https://martinfowler.com/bliki/BoundedContext.html)・[Fowler「Ubiquitous Language」](https://martinfowler.com/bliki/UbiquitousLanguage.html)・[McCabe 1976](https://ieeexplore.ieee.org/document/1702388)・[DORA「Code maintainability」](https://dora.dev/capabilities/code-maintainability/)
+
+### L. 落ちる試験から（赤→緑）・アジャイルの手法（2026-12-15・ADR-0007・ADR-0008）
+
+47. 直しの PR は、直す前に落ちる試験を先に足す。出す前に `node <sw>/scripts/red-first.mjs <repo> --base origin/main --title "<PR の題>"` を回し、「直す前のコードで落ちた」と出ることを確かめて、PR 本文に1行書く。直す前から通る試験は、その直しを守っていない（問題として知らせる。`--mode fail` で止まる）。表示の文言だけなど落ちる試験が作れないときは、本文に「落ちる試験不要: <理由>」。
+48. 受け入れ条件（AC）は Given/When/Then で書き、1つの AC に1つ以上のテスト（名前に AC の番号）。BDD ツール（Cucumber）は入れず、AC の番号で結ぶ（ADR-0004）。
+
+アジャイルの手法の表（AI だけで回す運用に効くものを採る。ADR-0008）：
+
+| 手法 | 出どころ | 決め |
+| --- | --- | --- |
+| 継続的インテグレーション・小さなリリース・トランクベース | XP・DORA | 採用済み（PR を小さく・CI 緑で自動マージ・毎日の改善） |
+| TDD・シンプルな設計・リファクタリング | XP | 採用済み（H・K）。毎日の改善に「整える」を1つ |
+| 完了の定義（Definition of Done） | Scrum | **採用**：service-improve の完了条件の表 |
+| ふりかえり（レトロスペクティブ） | Scrum | **採用**：月1（15〜21日の回）。dora-keys・refactor-scan の合計・incidents を見て「続ける・やめる・試す」を1つずつ roadmap へ |
+| WIP 制限 | Kanban | **採用**：1サービスで開いた `[育てる]` `[整える]` PR は合わせて1つ（開いていれば新しく作らず、先に進める） |
+| ユーザーストーリー地図 | Patton | **採用**：roadmap の「次にやる」を、使う人の流れ（探す・申し込む・使う・更新する）の列ごとに並べる。大きな機能のドックは「使う人と場面」から地図にする |
+| 継続的デリバリー | DORA・Humble/Farley | 採用済み（マージ＝本番と検証サイトに出る）。止める条件は「コードの失敗で赤」 |
+| スパイク（時間を決めた試作） | XP | 採用済み：「迷ったとき」の「先に小さく試作」 |
+| ペアプログラミング | XP | 代わりに AI の自己レビュー＋CodeRabbit（採用済み） |
+| スプリント・計画ゲーム・ポイント見積もり・ベロシティ | Scrum・XP | 見送り：毎日出す運用では区切りが要らず、見積もりは DORA のリードタイムで足りる |
+| 朝会（デイリースクラム） | Scrum | 見送り：人どうしの調整のための場で、satou さん1人＋AI には無い。進みはカード・PR で見える |
+| フィーチャーフラグ | CD | 見送り（ADR-0005） |
+
+出典：[Extreme Programming Rules](http://www.extremeprogramming.org/rules.html)・[Scrum Guide 2020](https://scrumguides.org/scrum-guide.html)・[Kanban Guide](https://kanbanguides.org/)・[Patton「User Story Mapping」](https://www.jpattonassociates.com/user-story-mapping/)・[DORA「Continuous delivery」](https://dora.dev/capabilities/continuous-delivery/)・[トランクベース開発](https://trunkbaseddevelopment.com/)・[Cucumber「BDD」](https://cucumber.io/docs/bdd/)
+
 ### ADR が要る変更（PR の Design doc が見つけるもの）
 
 | 変更 | 見分け方 |

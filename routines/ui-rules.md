@@ -44,11 +44,15 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U22 | 保存は押して保存（保存ボタンはページに1つ、無効にも隠しもしない）。失敗しても入力は残し、失敗したことを知らせる。消すなど取り返しのつかない操作は、送る前に確かめる。大事な結果の知らせは消えるトースト（時間で消える帯）にしない。スイッチのような即時の操作だけ自動保存し、保存できたことを文字で出す | 1つ | GitHub Primer「Saving」 | 画面を作り直すとき人か AI が確かめる |
 | U23 | 空の画面は「題（何のための所か・なぜ空か）」「次の一手のボタンを1つ」だけ。「問題が発生しました」のような曖昧な文を使わず、エラーなら何が起きたか・直し方を書く | 1つ | GitHub Primer「Empty states」・Shopify Polaris「Empty state」 | 画面を作り直すとき人か AI が確かめる |
 | U24 | 窓（ダイアログ）は標準の `<dialog>` を使い、開いたら中へフォーカスを移し、消す確認の窓は「やめる」にフォーカスを置き、閉じたら開いた所へ戻す。Esc で閉じる。ラベルを付ける責任は作る側にある | 0 | Radix Primitives「Accessibility」・WAI-ARIA Authoring Practices（Dialog） | coedo-kit `ui/a11y.js` が実装済み。新しい窓も同じ形 |
-| U25 | 主な操作（その画面でいちばんやりたいこと。「新しい〇〇を作る」「申請する」）は、一覧が長くなっても最初の画面（スクロールなし）に見え、ほかの部品に覆われない。一覧の下に置かない | 最初の画面 | NN/g「Primary Action」・Nielsen の10原則 #6・#7・GOV.UK「Start pages」・SmartHR Design System（一覧の上に「追加」の主ボタン） | coedo-kit `testing/ux.mjs` checkPrimaryVisible（各サービスの test/ux-e2e.test.js・本物のブラウザ） |
-| U26 | 入力エラー（クライアント・サーバーのどちらも）は、欄の近くに出て、欄に `aria-invalid` と `aria-describedby` でつながり、送ったあとフォーカスがその欄かエラーの一覧へ移る。ページの下の1か所にまとめて出さない（U17・U20 の機械検査） | 160px 以内 | WCAG 2.2 SC 3.3.1・4.1.3・NN/g「Error-Message Guidelines」・GOV.UK「Error summary」・Baymard「Inline form validation」 | `testing/ux.mjs` checkFieldError |
-| U27 | 機能を黙って無反応にしない：押したら必ず「始まった・できた・できなかった（理由と代わりの方法）」のどれかが画面に見える。声で入力は、使える端末・使えない端末・API の無いブラウザ・無音・マイク拒否のすべてで見える。ブラウザの機能を止めるヘッダー（Permissions-Policy など）で自分の機能を止めない | 0 | Nielsen の10原則 #1（状態の見える化）・WCAG 2.2 SC 4.1.3 Status Messages・MDN Permissions-Policy | `testing/ux.mjs` checkVoice（本物の public/_headers を付けて動かす） |
-| U28 | 1つの仕事（募集を作る・申請を出す・ログインする）の操作の数（クリック・入力・キー）に上限を決め、増やさない。減らしたら上限も下げる。増やすときは理由を config に書く | 仕事ごと | NN/g「Interaction cost」・Nielsen #7・GOV.UK「One thing per page」 | `testing/ux.mjs` counted（config の `tasks` の budget） |
-| U29 | ログインは最後まで通る：本番はメールのリンクで入れ、検証サイトはメールの代わりにリンクが画面に出て押すと入れる | 通る | Nielsen #1・#9・ADR-0007 | `testing/ux.mjs` checkLogin |
+| U26 | ボタン・開閉の見出し・表の見出しなど、字だけが入った箱は、字の上の余白と下の余白の差を 3px 以内にする（`min-height` だけ決めて字が上に寄らない。`.badge.brand` のように別の部品の class 名が重なって背が伸びない） | 0 | ui-check `layout`（vcenter）。2026-12-15 開閉の見出し・バッジの字の上寄り | 直す所は coedo-kit `ui/base.css` 1つ |
+| U27 | 字が入れ物からはみ出して切れない（`overflow: hidden` の中に入りきらない字）。省くなら `text-overflow: ellipsis` と決める | 0 | ui-check `layout`（clip） | |
+| U28 | 字を持つ別々の部品どうしが重ならない（行をまたぐリンクは行ごとの箱で見る。絶対配置の意図した重ねは見ない） | 0 | ui-check `layout`（overlap） | |
+| U29 | 同じ行に並んだ同じ大きさの箱は、字の位置を 2px 以内にそろえる。ボタン・見出し・表の見出しの最後の行に 1〜2 字だけ落とさない（U15 と同じ。`word-break: auto-phrase; text-wrap: pretty`） | 0 | ui-check `layout`（rowalign・wrap） | 画面の写真の差分は `--shots <フォルダ>`（作る）・`--shots-compare <フォルダ>`（0.5% を超えたら落とす） |
+| U30 | 主な操作（その画面でいちばんやりたいこと。「新しい〇〇を作る」「申請する」）は、一覧が長くなっても最初の画面（スクロールなし）に見え、ほかの部品に覆われない。一覧の下に置かない | 最初の画面 | NN/g「Primary Action」・Nielsen の10原則 #6・#7・GOV.UK「Start pages」・SmartHR Design System（一覧の上に「追加」の主ボタン） | coedo-kit `testing/ux.mjs` checkPrimaryVisible（各サービスの test/ux-e2e.test.js・本物のブラウザ） |
+| U31 | 入力エラー（クライアント・サーバーのどちらも）は、欄の近くに出て、欄に `aria-invalid` と `aria-describedby` でつながり、送ったあとフォーカスがその欄かエラーの一覧へ移る。ページの下の1か所にまとめて出さない（U17・U20 の機械検査） | 160px 以内 | WCAG 2.2 SC 3.3.1・4.1.3・NN/g「Error-Message Guidelines」・GOV.UK「Error summary」・Baymard「Inline form validation」 | `testing/ux.mjs` checkFieldError |
+| U32 | 機能を黙って無反応にしない：押したら必ず「始まった・できた・できなかった（理由と代わりの方法）」のどれかが画面に見える。声で入力は、使える端末・使えない端末・API の無いブラウザ・無音・マイク拒否のすべてで見える。ブラウザの機能を止めるヘッダー（Permissions-Policy など）で自分の機能を止めない | 0 | Nielsen の10原則 #1（状態の見える化）・WCAG 2.2 SC 4.1.3 Status Messages・MDN Permissions-Policy | `testing/ux.mjs` checkVoice（本物の public/_headers を付けて動かす） |
+| U33 | 1つの仕事（募集を作る・申請を出す・ログインする）の操作の数（クリック・入力・キー）に上限を決め、増やさない。減らしたら上限も下げる。増やすときは理由を config に書く | 仕事ごと | NN/g「Interaction cost」・Nielsen #7・GOV.UK「One thing per page」 | `testing/ux.mjs` counted（config の `tasks` の budget） |
+| U34 | ログインは最後まで通る：本番はメールのリンクで入れ、検証サイトはメールの代わりにリンクが画面に出て押すと入れる | 通る | Nielsen #1・#9・ADR-0007 | `testing/ux.mjs` checkLogin |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -106,7 +110,7 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 
 人が触って見つけた4つの不具合（声で入力が動かない・エラーが欄の横に出ない・主ボタンが一覧に埋もれる・検証サイトでログインのリンクが出ない）が、静的に測る ui-check をすり抜けた。次の3段で、人に頼らず止める。
 
-1. **落とす検査（毎回・機械）**：各サービスの `test/ux-e2e.test.js`（coedo-kit の ADR-0028）が、本物のブラウザで U25〜U29 を操作して確かめる。画面・入力欄・声の欄・仕事を足したら `test/ux.config.mjs` にも1行足す。落ちたら直す（試験を弱めない）。
+1. **落とす検査（毎回・機械）**：各サービスの `test/ux-e2e.test.js`（coedo-kit の ADR-0028）が、本物のブラウザで U30〜U34 を操作して確かめる。画面・入力欄・声の欄・仕事を足したら `test/ux.config.mjs` にも1行足す。落ちたら直す（試験を弱めない）。
 2. **採点する見直し（毎日の改善の回・AI）**：[service-improve.md](service-improve.md)「UI の見直し」。`UX_SHOTS=ui-shots` で撮った画面の写しを、下の見本と Nielsen の10原則・WCAG 2.2・U の表で採点し、基準に届かない所を試験にしてから直す。新しい定期実行は作らず、既存の回に入れる。
 3. **見本（参照するもの）**：公開されている設計の決まりと、有名サービスの作り。作りを真似るのでなく、基準の見本として比べる。
    - SmartHR Design System https://smarthr.design/ ・freee アクセシビリティ・ガイドライン https://a11y-guidelines.freee.co.jp/ ・デジタル庁 DADS https://design.digital.go.jp/dads/ （日本の業務ソフト。ボタンの階層・フォーム・エラー）

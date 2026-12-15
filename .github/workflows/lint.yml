@@ -81,6 +81,7 @@ jobs:
         run: |
           node scripts/design-doc.mjs --self-test
           node scripts/dev-quality.mjs --self-test
+          node scripts/pr-merge.mjs --self-test
           node scripts/design-doc.mjs check .
       # 全リポジトリを読む定期のワークフローが、本数が増えても予算で止まって Issue を出す形か（incidents/2026-11-09-weekly-jobs-timeout.md）
       - name: 全リポジトリを読む検査の予算
@@ -103,6 +104,9 @@ jobs:
       # 有料サービスの毎日の回（routines/service-improve.md）が最初に回す、roadmap が細っていないかの見方
       - name: 有料サービスの roadmap の見方
         run: node scripts/service-backlog.mjs --self-test
+      # PR が赤のとき、原因の行だけを取り出す（routines/pr.md）
+      - name: 赤い検査の原因の取り出し
+        run: node scripts/ci-errors.mjs --self-test
 
   # 立ち上げ直しの手順書（bootstrap/）に、ルーティンの手順書・共通部品の抜けや内部 ID の混入が無いかを調べる。
   bootstrap:
