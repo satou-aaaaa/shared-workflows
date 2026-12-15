@@ -9,6 +9,11 @@
 //   3. coverage：coverage.lines・coverage.branches があるとき、node --test のカバレッジ（行・分岐）がその値より低い
 //   4. domain：domain のファイルが外側（fetch・env.・DB・画面・保存）を使う、domain の外のファイルを import する
 //   5. glossary：domain のファイルが export する名前が、デザインドックの用語表（「コードでの名前」の列）に無い（glossary_ignore で外す）
+//   6. layers：クリーンアーキテクチャの依存の向き（ADR-0009）。quality.json の layers に、内側から外側の順で
+//      [{"name":"domain","paths":["src/domain/**"],"pure":true},{"name":"usecase","paths":["src/usecase/**"],"pure":true},
+//       {"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}] と書く。
+//      内側のファイルが外側のファイルを import していたら止める（依存は内側へだけ）。pure の層は外側の道具（fetch・env.・DB・画面・保存）も使わない。
+//      どの層にも入らないファイルは見ない。層ごとの export の名前は用語表に載せなくてよい（それは domain の検査）。
 // 出し方：--mode warn（既定）は知らせだけ。fail は止める。quality.json の strict に書いた検査（例 ["domain","coverage"]）は warn でも止める
 //   （入れはじめは知らせだけにして、慣れたものから strict に足す）。
 // 考え方: Kent Beck「Canon TDD」・Dan North／Martin Fowler「Given When Then」・Eric Evans／Martin Fowler「Bounded Context」・
@@ -19,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const CHECKS = ['test-change', 'ac-trace', 'coverage', 'domain', 'glossary'];
+export const CHECKS = ['test-change', 'ac-trace', 'coverage', 'domain', 'glossary', 'layers'];
 const DEFAULTS = { code: ['src/**', 'public/**/*.js'], tests: ['test/**', 'tests/**', 'qa/**'], domain: [], glossary_ignore: [], strict: [] };
 // 内側（ドメイン）に置かないもの：通信・環境・DB・画面・端末の保存
 export const FORBIDDEN = [
@@ -126,6 +131,22 @@ export function findings(root, { base, body = '' } = {}) {
       if (missing.length) add('glossary', `${f} の ${missing.join('・')} が用語表（デザインドックの「用語」の「コードでの名前」）に無い。言葉を表に足すか、道具の名前なら quality.json の glossary_ignore に足す`);
     }
   }
+  // 6. layers（内側から外側の順。内側が外側を import しない。pure の層は外側の道具を使わない）
+  if (Array.isArray(c.layers) && c.layers.length) {
+    const layerOf = (f) => c.layers.findIndex((l) => matchAny(l.paths || [], f));
+    const codeFiles = files.filter((f) => /\.(m?js)$/.test(f) && !matchAny(c.tests, f));
+    for (const f of codeFiles) {
+      const mine = layerOf(f);
+      if (mine < 0) continue;
+      const text = readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      if (c.layers[mine].pure) for (const [re, what] of FORBIDDEN) if (re.test(text)) add('layers', `${f}（${c.layers[mine].name} 層）が外側の${what}を使っている。外側の層（adapter・framework）に出し、値を引数で渡す`);
+      for (const m of text.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]|\bimport\s*\(\s*['"](\.[^'"]+)['"]/g)) {
+        const target = normalize(join(dirname(f), m[1] || m[2])).replace(/\\/g, '/');
+        const theirs = layerOf(target);
+        if (theirs > mine) add('layers', `${f}（${c.layers[mine].name} 層）が外側の ${target}（${c.layers[theirs].name} 層）を import している。依存は内側へだけ（使う側が外側から渡す）`);
+      }
+    }
+  }
   return out;
 }
 
@@ -180,6 +201,22 @@ function selfTest() {
     ok(has(r, 'domain', 'fetch') && has(r, 'domain', 'env.') && has(r, 'domain', 'src/worker.js'), `ドメインが外側を使う・読むと出る: ${r.map((x) => x.msg).join(' / ')}`);
     w('src/domain/due.js', "// fetch( はコメントなので数えない\nexport function dueDate(d) { return d; }\n");
     ok(!has(findings(root), 'domain'), 'コメントの中は数えない');
+    // 6. 層の依存の向き（クリーンアーキテクチャ）
+    w('docs/design/quality.json', JSON.stringify({ glossary_ignore: ['other'], layers: [
+      { name: 'domain', paths: ['src/domain/**'], pure: true }, { name: 'usecase', paths: ['src/usecase/**'], pure: true },
+      { name: 'adapter', paths: ['src/adapters/**'] }, { name: 'framework', paths: ['src/worker.js'] }] }));
+    w('src/usecase/renew.js', "import { dueDate } from '../domain/due.js';\nexport function renew(d) { return dueDate(d); }\n");
+    w('src/adapters/d1.js', "import { renew } from '../usecase/renew.js';\nexport const save = (env, d) => env.DB.prepare('x').bind(renew(d));\n");
+    ok(!has(findings(root), 'layers'), `外側が内側を読むのはよい: ${findings(root).map((x) => x.msg).join(' / ')}`);
+    w('src/domain/due.js', "import { save } from '../adapters/d1.js';\nexport function dueDate(d) { return save(d); }\nexport function other() {}\n");
+    ok(has(findings(root), 'layers', 'adapter 層'), '内側（domain）が外側（adapter）を読むと出る');
+    w('src/domain/due.js', "export function dueDate(d) { return d; }\nexport function other() {}\n");
+    w('src/usecase/renew.js', "export function renew(d) { return fetch(d); }\n");
+    ok(has(findings(root), 'layers', '通信'), 'pure の層（usecase）が fetch を使うと出る');
+    w('src/adapters/d1.js', "import { handler } from '../worker.js';\nexport const save = () => handler;\n");
+    w('src/worker.js', "export const handler = 1;\n");
+    ok(has(findings(root), 'layers', 'framework 層'), 'adapter が framework（worker.js）を読むと出る');
+    ok(judge(findings(root), { mode: 'warn', strict: ['layers'] }).errors.length > 0, 'strict に layers を書けば warn でも止まる');
     // 出し方
     const list = [{ check: 'domain', msg: 'a' }, { check: 'coverage', msg: 'b' }];
     let j = judge(list, { mode: 'warn', strict: ['domain'] });

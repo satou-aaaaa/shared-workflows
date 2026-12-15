@@ -112,8 +112,12 @@ jobs:
         id: deploy
         run: |
           set -o pipefail
-          # 初回は workers.dev の有効化が code 10007 で落ちることがある（本番の Deploy と同じ）。同じ中身なので1回だけやり直す
-          npx -y wrangler@4.171.0 deploy --env staging --config "$CONFIG" 2>&1 | tee deploy.log || { sleep 30; npx -y wrangler@4.171.0 deploy --env staging --config "$CONFIG" 2>&1 | tee deploy.log; }
+          # 初回は workers.dev の有効化が code 10007 で落ちることがある（本番の Deploy と同じ）。Cloudflare の API が code 10013 で一時的に落ちることもある（2026-12-15 定額評価・スキル採用）。同じ中身なので最大3回（0・30・90秒待ち）やり直す
+          for wait in 0 30 90; do
+            sleep "$wait"
+            if npx -y wrangler@4.171.0 deploy --env staging --config "$CONFIG" 2>&1 | tee deploy.log; then ok=1; break; fi
+          done
+          [ "${ok:-}" = 1 ]
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - if: steps.keys.outputs.ready == 'true'

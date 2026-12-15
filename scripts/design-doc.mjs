@@ -238,7 +238,8 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
     const left = (text.match(/<!-- 書く:/g) || []).length;
     if (left) errors.push(`${where}: 状態が「${status}」なのに「書く:」の注が ${left} 個残っている（書いて消す）`);
     if (subsections(section(text, k.options)).length < 2) errors.push(`${where}: 「${k.options}」に ### の案が2つ以上ない（選んだ案とほかの案）`);
-    if (!/https?:\/\//.test(section(text, '出典'))) errors.push(`${where}: 「出典」に URL が無い`);
+    // 置き換え・廃止の ADR は昔の記録で書き換えられない（本文を足すと「書き換え」で落ちる）ので、出典の URL は求めない（2026-12-16 teigaku-hyoka ADR-0009）
+    if (!retired && !/https?:\/\//.test(section(text, '出典'))) errors.push(`${where}: 「出典」に URL が無い`);
     if (/<[^>\n]*(?:YYYY|システム・機能の名前|書いた人|選んだ案|ほかの案|案1|案2|戻しやすい か|高 か|守らせるテスト)[^>\n]*>/.test(text) || ['<言葉>', '<意味（1行）>', '<法令名', '<条文', '<`codeName`>', 'AC-<名前>', '<はじめの状態>', '<すること>', '<そうなる>'].some((w) => text.replace(/<!--[\s\S]*?-->/g, '').includes(w))) errors.push(`${where}: ひな形の <…> が残っている`);
   }
   if (kind === 'design' && !k.early.includes(status) && k.status.includes(status)) {
@@ -497,6 +498,10 @@ function selfTest() {
     writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
     r = check(root);
     ok(r.errors.length === 0, `両側つながれば通る: ${r.errors.join(' / ')}`);
+    // 置き換えた昔の ADR は、出典に URL が無くても落ちない（書き換えられないため。2026-12-16）
+    writeFileSync(a1, fillAdr(raw, { status: '置き換え', superseded_by: 'ADR-0002' }).replace(/## 出典\n[\s\S]*?(?=\n## |$)/, '## 出典\n\n- 昔の記録（URL なし）\n'));
+    ok(!check(root).errors.some((e) => e.includes('「出典」に URL')), '置き換え済みの ADR に出典の URL を求めている');
+    writeFileSync(a1, fillAdr(raw, { status: '置き換え', superseded_by: 'ADR-0002' }));
     ok(readFileSync(join(root, 'docs/decisions/README.md'), 'utf8').includes('置き換え（→ ADR-0002）'), '一覧に置き換え先が出る');
     // 番号の重なり
     writeFileSync(join(root, 'docs/decisions/0001-dup.md'), raw);
