@@ -34,7 +34,7 @@ export const KINDS = {
   design: {
     dir: 'docs/design',
     template: join(T, 'design', 'TEMPLATE.md'),
-    headings: ['概要', '背景と課題', '目標', '目標にしないこと', '使う人と場面', '用語', '境界', '受け入れ条件', '設計', '検討したほかの案', '横断の心配ごと', 'テストと確かめ方', '公開と戻し方', '危ないことと未決のこと', '決めたことの記録', '出典', '変更の記録'],
+    headings: ['概要', '背景と課題', '関係する法令', '目標', '目標にしないこと', '使う人と場面', '用語', '境界', '受け入れ条件', '設計', '検討したほかの案', '横断の心配ごと', 'テストと確かめ方', '公開と戻し方', '危ないことと未決のこと', '決めたことの記録', '出典', '変更の記録'],
     status: ['下書き', 'レビュー中', '承認', '実装中', '完了', '取り下げ'],
     early: ['下書き'],
     done: ['完了'],
@@ -43,7 +43,7 @@ export const KINDS = {
   adr: {
     dir: 'docs/decisions',
     template: join(T, 'decisions', 'TEMPLATE.md'),
-    headings: ['要約', '背景と問題', '決め手', '検討した案', '決めたこと', '結果', '確かめ方', '出典', '見直しの記録'],
+    headings: ['要約', '背景と問題', '関係する法令', '決め手', '検討した案', '決めたこと', '結果', '確かめ方', '出典', '見直しの記録'],
     status: ['提案', '採用', '却下', '廃止', '置き換え'],
     early: ['提案'],
     done: ['採用'],
@@ -62,6 +62,29 @@ export const NEW_ONLY_HEADINGS = ['要約', '見直しの記録'];
 // template: の無い前のドックは知らせだけ
 export const DESIGN_V2_HEADINGS = ['用語', '境界', '受け入れ条件'];
 export const isLegacyAdr = (fm, status) => FROZEN.includes(status) && !RETIRED.includes(status) && !Object.hasOwn(fm || {}, 'reversibility');
+// 法令を優先する（satou さん 2026-12-15「すべてにおいて法律を優先する形に。再発防止策を」）。決めごと・設計の前に、関係する法令と条文を調べて書く。
+// 「関係する法令」の見出しは、デザインドックはひな形の版3（front matter の template: 3）から、ADR は LAW_FROM 以後の日付のものから求める
+// （前のものは知らせだけ・採用済みの ADR は書き換えない）。中身は「なし（理由）」か、法令ごとに「決めごととのぶつかり」まで書いた表
+export const LAW_HEADING = '関係する法令';
+export const LAW_FROM = '2026-12-16';
+export const lawRequired = (kind, fm, status) => kind === 'design' ? Number(fm.template) >= 3 : !RETIRED.includes(status) && !isLegacyAdr(fm, status) && DATE.test(fm.date || '') && fm.date >= LAW_FROM;
+export function lawErrors(where, body) {
+  const t = body.replace(/<!--[\s\S]*?-->/g, '').trim();
+  if (!t) return [`${where}: 「## ${LAW_HEADING}」が空。法令と条文を表で書く。関係する法令が無いなら「なし（理由を8字以上）」`];
+  if (/^なし[（(].{8,}[）)]/.test(t)) return [];
+  const rows = t.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l)).slice(1);
+  if (!rows.length) return [`${where}: 「## ${LAW_HEADING}」に表の行が無い（| 法令 | 条文・要点 | 決めごととのぶつかり | 出典 |）`];
+  const errors = [];
+  for (const row of rows) {
+    const c = row.split('|').slice(1, -1).map((x) => x.trim());
+    const name = (c[0] || '').slice(0, 20);
+    if (c.length < 4 || c.some((x) => !x)) errors.push(`${where}: 「${LAW_HEADING}」の行「${name}」は4つの欄（法令・条文・ぶつかり・出典）を全部書く`);
+    else if (!/^(なし|あり)/.test(c[2])) errors.push(`${where}: 「${LAW_HEADING}」の行「${name}」のぶつかりは「なし」か「あり→…」で始める`);
+    else if (c[2].startsWith('あり') && c[2].length < 15) errors.push(`${where}: 「${LAW_HEADING}」の行「${name}」は、ぶつかるなら誰の義務か・どう直したか（法令が優先）まで書く`);
+    else if (!/https?:\/\//.test(c[3])) errors.push(`${where}: 「${LAW_HEADING}」の行「${name}」の出典に URL（e-Gov など一次資料）が無い`);
+  }
+  return errors;
+}
 const REVERSIBILITY = ['戻しやすい', '戻しにくい'];
 const CONFIDENCE = ['高', '中', '低'];
 // ADR が要る変更の見分け方（ここに足したら routines/dev-flow.md「ADR が要る変更」の表も直す）
@@ -202,18 +225,21 @@ export function checkFile(kind, name, text, now = today(), root = '.', all = new
   if (legacy) notices.push(`${where}: 古い形（reversibility などが無い）の ADR。変えるときは新しい形の ADR で置き換える`);
   const oldDesign = kind === 'design' && !(Number(fm.template) >= 2);
   if (oldDesign && DESIGN_V2_HEADINGS.some((h) => !hs.includes(h))) notices.push(`${where}: 前のひな形のドック。「用語」「境界」「受け入れ条件」を足して template: 2 にすると、テストとのつながりを Design doc が見られる`);
-  for (const h of retired ? [] : k.headings.filter((h) => (!legacy || !NEW_ONLY_HEADINGS.includes(h)) && (!oldDesign || hs.includes(h) || !DESIGN_V2_HEADINGS.includes(h)))) {
+  const law = lawRequired(kind, fm, status);
+  if (kind === 'design' && !law && !hs.includes(LAW_HEADING)) notices.push(`${where}: 「## ${LAW_HEADING}」が無い前のひな形のドック。足して template: 3 にすると、法令との食い違いを Design doc が見られる（法令を優先する決まり）`);
+  for (const h of retired ? [] : k.headings.filter((h) => (h !== LAW_HEADING || law) && (!legacy || !NEW_ONLY_HEADINGS.includes(h)) && (!oldDesign || hs.includes(h) || !DESIGN_V2_HEADINGS.includes(h)))) {
     const i = hs.indexOf(h);
     if (i < 0) errors.push(`${where}: 見出し「## ${h}」が無い（当てはまらなければ見出しは残して「なし（理由）」と書く）`);
     else if (i < last) errors.push(`${where}: 見出し「## ${h}」の順がひな形とちがう`);
     else last = i;
   }
   if (!k.early.includes(status) && k.status.includes(status)) {
+    if (law && hs.includes(LAW_HEADING)) errors.push(...lawErrors(where, section(text, LAW_HEADING)));
     const left = (text.match(/<!-- 書く:/g) || []).length;
     if (left) errors.push(`${where}: 状態が「${status}」なのに「書く:」の注が ${left} 個残っている（書いて消す）`);
     if (subsections(section(text, k.options)).length < 2) errors.push(`${where}: 「${k.options}」に ### の案が2つ以上ない（選んだ案とほかの案）`);
     if (!/https?:\/\//.test(section(text, '出典'))) errors.push(`${where}: 「出典」に URL が無い`);
-    if (/<[^>\n]*(?:YYYY|システム・機能の名前|書いた人|選んだ案|ほかの案|案1|案2|戻しやすい か|高 か|守らせるテスト)[^>\n]*>/.test(text) || ['<言葉>', '<意味（1行）>', '<`codeName`>', 'AC-<名前>', '<はじめの状態>', '<すること>', '<そうなる>'].some((w) => text.replace(/<!--[\s\S]*?-->/g, '').includes(w))) errors.push(`${where}: ひな形の <…> が残っている`);
+    if (/<[^>\n]*(?:YYYY|システム・機能の名前|書いた人|選んだ案|ほかの案|案1|案2|戻しやすい か|高 か|守らせるテスト)[^>\n]*>/.test(text) || ['<言葉>', '<意味（1行）>', '<法令名', '<条文', '<`codeName`>', 'AC-<名前>', '<はじめの状態>', '<すること>', '<そうなる>'].some((w) => text.replace(/<!--[\s\S]*?-->/g, '').includes(w))) errors.push(`${where}: ひな形の <…> が残っている`);
   }
   if (kind === 'design' && !k.early.includes(status) && k.status.includes(status)) {
     const rows = !hs.includes('用語') ? ['（古いドック）'] : section(text, '用語').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l)).slice(1);
@@ -373,6 +399,7 @@ function selfTest() {
     const hs = headingsOf(readFileSync(k.template, 'utf8'));
     ok(JSON.stringify(hs) === JSON.stringify(k.headings), `${kind} のひな形の見出しが一覧とちがう: ${hs.join('・')}`);
   }
+  const LAW_OK = '## 関係する法令\n\n| 法令 | 条文・要点 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 民法 129AC0000000089 | 第166条 | なし | https://laws.e-gov.go.jp/law/129AC0000000089・2026-12-15 |\n\n';
   const fillAdr = (text, extra = {}) => {
     let t = text.replace(/<!-- 書く:[\s\S]*?-->/g, '').replace(/^# <決めたことを短く[^\n]*$/m, '# 題');
     const fm = { status: '採用', reversibility: '戻しにくい', confidence: '中', review_by: '2099-01-01', enforced_by: 'なし（試し）', ...extra };
@@ -381,7 +408,8 @@ function selfTest() {
       .replace('## 決め手\n', '## 決め手\n\n- 無料枠\n')
       .replace('### <案1>\n', '### D1\n\n- よい点：SQL\n- 悪い点：移しにくい\n')
       .replace('### <案2>\n', '### KV\n\n- よい点：速い\n- 悪い点：検索できない\n')
-      .replace('## 出典\n', '## 出典\n\n- https://adr.github.io/madr/\n');
+      .replace('## 出典\n', '## 出典\n\n- https://adr.github.io/madr/\n')
+      .replace(/## 関係する法令\n[\s\S]*?(?=## 決め手)/, LAW_OK);
   };
   const root = mkdtempSync(join(tmpdir(), 'design-doc-'));
   try {
@@ -394,11 +422,28 @@ function selfTest() {
     ok(check(root).errors.some((e) => e.includes('書く:')), '承認で注が残っていたら落ちる');
     text = text.replace('status: 下書き', 'status: 完了').replace(/<!-- 書く:[\s\S]*?-->/g, '本文')
       .replace(/<[^>\n]*(?:YYYY|書いた人|選んだ案|ほかの案|言葉|意味（|codeName|名前>|題>|はじめの状態|すること|そうなる)[^>\n]*>/g, 'x').replace('review_by: x', 'review_by: 2000-01-01').replace('### AC-x-1', '### AC-T-1')
-      .replace('## 出典\n', '## 出典\n\n- https://www.industrialempathy.com/posts/design-docs-at-google/\n');
+      .replace('## 出典\n', '## 出典\n\n- https://www.industrialempathy.com/posts/design-docs-at-google/\n')
+      .replace(/## 関係する法令\n[\s\S]*?(?=## 目標\n)/, LAW_OK);
     writeFileSync(p, text);
     let r = check(root);
     ok(r.errors.length === 0, `埋めたら通る: ${r.errors.join(' / ')}`);
     ok(r.notices.some((n) => n.includes('見直す日')), '見直す日を過ぎたら知らせる');
+    // 法令を優先する決まり（関係する法令の欄）
+    const lawBad = (law, want, msg) => { writeFileSync(p, text.replace(LAW_OK, law)); ok(check(root).errors.some((e) => e.includes(want)), msg); };
+    lawBad('## 関係する法令\n\n', '空', '関係する法令が空なら落ちる');
+    lawBad('## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 民法 | 第166条 | なし | 見た |\n\n', 'URL', '出典に URL が無ければ落ちる');
+    lawBad('## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 取適法 | 第7条 | あり→直す | https://laws.e-gov.go.jp/law/x |\n\n', 'どう直したか', 'ぶつかる（あり）のに対応が薄ければ落ちる');
+    lawBad('## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 民法 | 第166条 | たぶん | https://laws.e-gov.go.jp/law/x |\n\n', '「なし」か「あり', 'ぶつかりが なし／あり でなければ落ちる');
+    lawBad('## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| <法令名と法令ID> | <条文と要点> | なし | https://laws.e-gov.go.jp/law/x |\n\n', '<…>', 'ひな形の <法令名…> が残っていれば落ちる');
+    writeFileSync(p, text.replace(LAW_OK, '## 関係する法令\n\nなし（社内の作業メモで、お客様の情報も契約も扱わない）\n\n'));
+    ok(check(root).errors.length === 0, `「なし（理由）」は通る: ${check(root).errors.join(' / ')}`);
+    writeFileSync(p, text.replace(LAW_OK, '## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 取適法 | 第7条（保存は発注側） | あり→保存の義務は発注した会社側で、このサービスは受け取る側。90日削除は変えない | https://laws.e-gov.go.jp/law/x |\n\n'));
+    ok(check(root).errors.length === 0, `ぶつかりを調べて書いた「あり→…」は通る: ${check(root).errors.join(' / ')}`);
+    writeFileSync(p, text.replace(LAW_OK, '').replace('template: 3', 'template: 2'));
+    r = check(root);
+    ok(r.errors.length === 0 && r.notices.some((n) => n.includes('関係する法令')), `前のひな形（template: 2）は法令の欄が無くても知らせだけ: ${r.errors.join(' / ')}`);
+    writeFileSync(p, text.replace(LAW_OK, ''));
+    ok(check(root).errors.some((e) => e.includes('「## 関係する法令」')), '新しいドック（template: 3）で見出しが無ければ落ちる');
     writeFileSync(p, text.replace('## 目標にしないこと\n', ''));
     ok(check(root).errors.some((e) => e.includes('目標にしないこと')), '見出しが抜けたら落ちる');
     writeFileSync(p, text.replace(/### 案B：x\n/, ''));
@@ -425,6 +470,16 @@ function selfTest() {
     writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
     r = check(root);
     ok(r.errors.length === 0, `埋めた ADR は通る: ${r.errors.join(' / ')}`);
+    {
+      const withDate = (d, law) => { let t = fillAdr(raw).replace(/^date:.*$/m, `date: ${d}`); if (law !== undefined) t = t.replace(LAW_OK, law); return t; };
+      writeFileSync(a1, withDate('2026-12-16', '')); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      ok(check(root).errors.some((e) => e.includes('「## 関係する法令」')), 'LAW_FROM 以後の ADR で法令の見出しが無ければ落ちる');
+      writeFileSync(a1, withDate('2026-12-15', '')); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      ok(!check(root).errors.some((e) => e.includes('関係する法令')), 'LAW_FROM より前の日付の ADR には法令の欄を求めない');
+      writeFileSync(a1, withDate('2026-12-16', '## 関係する法令\n\n| 法令 | 条文 | ぶつかり | 出典 |\n| --- | --- | --- | --- |\n| 取適法 | 第7条 | あり→直す | https://laws.e-gov.go.jp/law/x |\n\n')); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+      ok(check(root).errors.some((e) => e.includes('どう直したか')), 'ADR でもぶつかりの対応が薄ければ落ちる');
+      writeFileSync(a1, fillAdr(raw)); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root));
+    }
     const bad = (t, want, msg) => { writeFileSync(a1, t); writeFileSync(join(root, 'docs/decisions/README.md'), indexText(root)); ok(check(root).errors.some((e) => e.includes(want)), msg); };
     bad(fillAdr(raw).replace('を選び', 'にして'), 'Y 文', '要約が Y 文でなければ落ちる');
     bad(fillAdr(raw).replace('- 悪い点：検索できない\n', ''), '悪い点', '案に悪い点が無ければ落ちる');

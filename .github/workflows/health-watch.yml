@@ -1,0 +1,48 @@
+name: Health watch
+
+# 全リポジトリのワークフローが「静かに止まっていない」かを見張り、見つけたら Issue「健全性の見張り」にまとめる（Claude は使わない）。
+# 一度も成功していない・定期なのに決まった間隔の2倍以上成功が無い・失敗にジョブが無い（支払い上限）・待ち行列のまま・同じキーの重なり・
+# 前に直した形が他のリポジトリに残っている（横展開漏れ）。中身は scripts/health-watch.mjs、手順は routines/health-watch.md。
+# 2026-12-15: deploy/backup/watch が支払い上限で12/10から止まっていたのに誰も気づかなかった（incidents/2026-12-15-silent-failures-not-detected.md）。
+# このリポジトリは公開なので、この見張りは無料枠を使わない。PC 側の見張り（同じ道具を6時間ごと）とお互いに見張る：
+# PC が動いた印（health-ping.yml）が36時間止まれば Issue にする。PC 側も、この回（health-watch.yml）が36時間止まれば Issue にする。
+# 鍵：環境 template-sync の TEMPLATE_SYNC_TOKEN（全リポジトリの Actions を読める。CI failure sweep と同じ）。無ければ公開リポジトリだけ読む。
+on:
+  schedule:
+    # 毎日 09:41・21:41 JST（= 00:41・12:41 UTC）。GitHub は混むと schedule の回を落とすので1日2回（落ちても36時間の見張りで気づく）
+    - cron: "41 0,12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: health-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: template-sync
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: 全リポジトリのワークフローを見て、止まっているものを Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEALTH_READ_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          BUDGET_SEC: "900"
+          API_MAX: "2500"
+        run: node scripts/health-watch.mjs --issue "$GITHUB_REPOSITORY"
+      - name: PC の見張りが止まっていないか見る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # 止まっていれば Issue になる（終了コード 3）。この回自体は失敗にしない（失敗にすると Watch failures の Issue と二重になる）
+        run: node scripts/health-watch.mjs --check-fresh health-ping.yml --issue "$GITHUB_REPOSITORY" || [ "$?" -eq 3 ]
