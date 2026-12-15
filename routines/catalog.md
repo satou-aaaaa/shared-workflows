@@ -58,6 +58,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | CI時間 Issue | このリポジトリ `ci-time-report.yml` | 木曜 05:29 JST |
 | 非公開リポジトリの Actions の無料枠の見張り Issue「Actions の無料枠」（60% 超え・月末に使い切る見込み。直し方は [ci-budget.md](ci-budget.md)） | このリポジトリ `actions-usage.yml`（`scripts/actions-usage.mjs`。公開リポジトリなので枠を使わない） | 毎日 09:11 JST |
 | 全リポジトリのワークフローが静かに止まっていないかの見張り Issue「健全性の見張り」（一度も成功していない・定期なのに成功が止まった・支払い上限・待ち行列・同じキーの重なり・横展開漏れ。直し方は [health-watch.md](health-watch.md)） | このリポジトリ `health-watch.yml`（`scripts/health-watch.mjs`）と PC の `scripts/health-watch-pc.sh`（お互いを見張る。動いた印は `health-ping.yml`） | 毎日 09:41・21:41 JST（PC は6時間ごと） |
+| 個人データの漏えいの疑い・サービスの障害が起きたときの手順（法令の期限：速報3〜5日・確報30日。お客様への連絡の雛形つき。[incident-response.md](incident-response.md)） | このリポジトリの手順書（定期実行は無い。見つけた人が読む） | 起きたとき |
 | 有料サービスの毎朝のお知らせ・データ削除の掃除を呼ぶ（定額ワークフローの催促・定額評価の締切・さきよみとコエド漫画の退会後30日の削除。各サービスの POST /api/cron/daily） | このリポジトリ `service-daily.yml`（公開リポジトリなので枠を使わない。Cloudflare の定期実行の枠も使わない） | 毎日 08:13 JST |
 | Claude Code の新機能の一覧 Issue「Claude Code の新機能（週次）」（公式 changelog の Added を直近9日ぶん。読むのは週次の見直しの回 [routine-review.md](routine-review.md) の 9） | このリポジトリ `claude-news.yml`（`scripts/claude-news.mjs`。公開リポジトリなので枠を使わない） | 金曜 05:23 JST |
 | 古くなる情報の見張り Issue（台帳 `freshness.md`、e-Gov 法令API v2 の改正履歴） | このリポジトリ `freshness.yml` | 火曜 05:43 JST |

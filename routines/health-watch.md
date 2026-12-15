@@ -36,9 +36,10 @@
    | 確かめられなかった | 鍵の権限・時間の予算・API の失敗 | 「問題なし」ではない。鍵（TEMPLATE_SYNC_TOKEN）の権限と予算（BUDGET_SEC）を見る |
    | どれにも当たらない | | 止めて、Issue（ラベル needs-decision）に状況を書く |
 
-3. 直したら `incidents/` に記録する（[common.md](common.md)「問題が起きたら」）。「見つける」の対策には、この見張りの種類か `sibling-patterns.json` の型を足す。
-4. 型を足したら `node scripts/health-watch.mjs --self-test` を回し、行の増える場合は test を1つ足す。
-5. 次の見張りの回（最大12時間後）で Issue が閉じるか見る。閉じなければ手順 2 に戻る。
+3. お客様の個人データが漏れたかもしれない・サービスが止まってお客様に影響が出ているときは、先に [incident-response.md](incident-response.md) の手順（法令の期限と連絡の雛形）に従う。
+4. 直したら `incidents/` に記録する（[common.md](common.md)「問題が起きたら」）。「見つける」の対策には、この見張りの種類か `sibling-patterns.json` の型を足す。
+5. 型を足したら `node scripts/health-watch.mjs --self-test` を回し、行の増える場合は test を1つ足す。
+6. 次の見張りの回（最大12時間後）で Issue が閉じるか見る。閉じなければ手順 2 に戻る。
 
 ## 見張りが止まったとき
 | もし | すること |

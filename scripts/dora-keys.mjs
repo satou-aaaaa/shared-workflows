@@ -3,7 +3,9 @@
 //         node scripts/dora-keys.mjs --self-test
 // 出すもの（直近 DAYS 日、既定 28）: マージ数（＝出す頻度の代わり）・PR を作ってからマージまでの時間の中央値と p90（変更のリードタイムの代わり）・
 //   「直し」の割合（題が 直す・fix・revert・hotfix・再発防止 を含むPR。変更の失敗率の代わり。目安であって正確ではない）。
-// 出さないもの: 本番に出した時刻・復旧時間（GitHub の PR からは分からない。deployments があるサービスは別途）。
+// 本番に出した回数・出すのに失敗した割合・復旧時間は、Deploy のワークフロー（既定 deploy.yml。DEPLOY_WORKFLOW で変える）の実行から出す
+//   （2026-12-15 追加。有料サービスは main への push で Deploy が動く。無いリポジトリは表に出さない）。
+//   復旧時間＝失敗が続いたとき、最初の失敗の始まりから次の成功の終わりまで（中央値）。
 // 出典: DORA「Software delivery performance metrics」https://dora.dev/guides/dora-metrics-four-keys/ （指標は1つのアプリを時間で追うもの。チームどうしの比べには使わない）
 import { makeApi, pool } from './gh-api.mjs';
 
@@ -19,6 +21,29 @@ export function summarize(prs, sinceMs) {
   const lead = merged.map((p) => Date.parse(p.merged_at) - Date.parse(p.created_at));
   const fixes = merged.filter((p) => FIX.test(p.title || '')).length;
   return { merged: merged.length, leadMedian: median(lead), leadP90: p90(lead), fixes, fixRate: merged.length ? fixes / merged.length : null };
+}
+
+// Deploy の実行の一覧 [{conclusion, created_at, updated_at}] から本番に出した回数などを作る（純粋）。
+// 成功・失敗だけを数える（cancelled・skipped は数えない）。古い順に見て、失敗の連なりは1回の障害として数える。
+export function summarizeDeploys(runs, sinceMs) {
+  const rs = runs
+    .filter((r) => (r.conclusion === 'success' || r.conclusion === 'failure') && Date.parse(r.created_at) >= sinceMs)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const ok = rs.filter((r) => r.conclusion === 'success').length;
+  const ng = rs.length - ok;
+  const rec = [];
+  let since = null;
+  for (const r of rs) {
+    if (r.conclusion === 'failure') { if (since == null) since = Date.parse(r.created_at); }
+    else if (since != null) { rec.push(Date.parse(r.updated_at) - since); since = null; }
+  }
+  return { deploys: ok, failed: ng, failRate: rs.length ? ng / rs.length : null, recovMedian: median(rec), openFailure: since != null };
+}
+
+export function deployTable(rows) {
+  const head = '| リポジトリ | 本番に出した回数 | 失敗 | 失敗の割合 | 復旧時間 中央値(時間) | いま失敗のまま |\n| --- | ---: | ---: | ---: | ---: | --- |';
+  const lines = rows.map((r) => `| ${r.repo} | ${r.deploys} | ${r.failed} | ${r.failRate == null ? '—' : Math.round(r.failRate * 100) + '%'} | ${hours(r.recovMedian)} | ${r.openFailure ? 'はい' : 'いいえ'} |`);
+  return [head, ...lines].join('\n');
 }
 
 export function table(rows) {
@@ -39,7 +64,19 @@ function selfTest() {
   const ok = s.merged === 2 && s.fixes === 1 && s.fixRate === 0.5 && s.leadMedian === 2 * 3600e3 && s.leadP90 === 10 * 3600e3
     && median([]) === null && summarize([], 0).fixRate === null && hours(3600e3) === '1.0'
     && table([{ repo: 'a', ...s }]).includes('| a | 2 | 2.0 | 10.0 | 50% |');
-  if (!ok) { console.error('✗ dora-keys の自己検査が落ちた', s); process.exit(1); }
+  const dep = summarizeDeploys([
+    { conclusion: 'success', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:05:00Z' },
+    { conclusion: 'failure', created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:05:00Z' },
+    { conclusion: 'failure', created_at: '2026-12-02T01:00:00Z', updated_at: '2026-12-02T01:05:00Z' },
+    { conclusion: 'cancelled', created_at: '2026-12-02T02:00:00Z', updated_at: '2026-12-02T02:01:00Z' },
+    { conclusion: 'success', created_at: '2026-12-02T03:00:00Z', updated_at: '2026-12-02T03:10:00Z' },
+    { conclusion: 'success', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:05:00Z' },
+    { conclusion: 'failure', created_at: '2026-12-05T00:00:00Z', updated_at: '2026-12-05T00:05:00Z' },
+  ], t('2026-11-20T00:00:00Z'));
+  const depOk = dep.deploys === 2 && dep.failed === 3 && dep.failRate === 0.6 && dep.recovMedian === 3 * 3600e3 + 10 * 60e3
+    && dep.openFailure === true && summarizeDeploys([], 0).failRate === null
+    && deployTable([{ repo: 'a', ...dep }]).includes('| a | 2 | 3 | 60% | 3.2 | はい |');
+  if (!ok || !depOk) { console.error('✗ dora-keys の自己検査が落ちた', s, dep); process.exit(1); }
   console.log('✓ dora-keys self-test');
 }
 
@@ -62,6 +99,15 @@ async function main() {
     rows.push({ repo, ...summarize(prs, sinceMs) });
   });
   rows.sort((a, b) => a.repo.localeCompare(b.repo));
-  console.log(`## DORA の指標（PR から。直近 ${days} 日）\n\n${table(rows)}\n\n直しの割合は題の言葉からの目安。本番に出した時刻と復旧時間は PR からは分からない。`);
+  // Deploy の実行（無いリポジトリは 404 → 表に出さない）
+  const wf = process.env.DEPLOY_WORKFLOW || 'deploy.yml';
+  const drows = [];
+  await pool(repos, 4, async (repo) => {
+    const j = await api(`repos/${owner}/${repo}/actions/workflows/${wf}/runs?branch=main&status=completed&per_page=100`, { nullOn404: true });
+    if (j && j.workflow_runs) drows.push({ repo, ...summarizeDeploys(j.workflow_runs, sinceMs) });
+  });
+  drows.sort((a, b) => a.repo.localeCompare(b.repo));
+  const dep = drows.length ? `\n\n## 本番に出した回数・失敗・復旧（${wf} の実行から）\n\n${deployTable(drows)}\n\n失敗は支払い上限などで始まらなかった実行も含む。連なった失敗は1回の障害として復旧時間を数える。` : '';
+  console.log(`## DORA の指標（PR から。直近 ${days} 日）\n\n${table(rows)}\n\n直しの割合は題の言葉からの目安。${dep}`);
 }
 main();
