@@ -76,6 +76,7 @@
 | 法令の改正の見張り | 有料サービス・会社HP・ゲームの「関係する法令」の改正（e-Gov 改正履歴）。法令と決めごとのぶつかりは、デザインドック・ADR の「関係する法令」の表を `design-doc.mjs` が見る（空・出典なし・ぶつかりの対応が薄いと落ちる） | `freshness.yml`（毎週）・`freshness.md`（サービスの行を含む）・`scripts/design-doc.mjs`（Design doc） | なし |
 | 有料サービスの毎朝のお知らせ | 定額ワークフローの承認待ちの催促・定額評価の締切のお知らせが毎朝出るか（呼ぶ先が落ちていると job が赤） | `service-daily.yml`（毎日 08:13 JST）。呼ぶ先は各サービスの `POST /api/cron/daily`（teigaku-flow ADR-0001・teigaku-hyoka ADR-0007）。サービスを足したら matrix に1行 | 鍵なし |
 | 有料サービスの roadmap の見張り（広い調査） | 各サービスの docs/roadmap.md の「次にやる」が5件より少ない・広い調査の記録が30日ない日を、毎日の回が最初に知る（AI なし）。広い調査の日は実装の代わりに競合・海外・法改正・使われ方を調べて項目を足す | `scripts/service-backlog.mjs`（Lint で `--self-test`）、routines/service-improve.md「広い調査」 | `scripts/service-backlog.mjs` の REPOS |
+| 赤い検査の原因の取り出し | PR が赤のとき、失敗したジョブの `##[error]` の行だけを出す（トークン節約。AI なし） | `scripts/ci-errors.mjs`（Lint で `--self-test`）、routines/pr.md | なし |
 | 外から届いた PR | satou-aaaaa でも bot でもない人の開いた PR → Issue「外部から届いた PR」（ラベル「外部PR」、自動で開閉）→ AI はこの Issue が開いているときだけレビューする | `external-prs.yml`（毎日 09:47・15:13 JST）。検索1回だけ | 無し（ラベルはワークフローが作る） |
 | 研究の週次まとめ | 研究リポジトリ3つの1週間の動き（マージした PR・BACKLOG の済み・作業中・保留と再開の条件）→ Issue「研究の週次まとめ」（ラベル「研究まとめ」、前の週は閉じる） | `research-weekly.yml`（日曜 20:45 JST）・`scripts/research-weekly.mjs`（`--self-test` は Lint） | 研究リポジトリが公開で、docs/BACKLOG.md が決まりの形 |
 | このリポジトリの定期実行の失敗 | 週次まとめ・CI時間・成績表・Lint が main で落ちた → ci-failure の Issue（次に成功したら6時間ごとの見回りが閉じる） | `watch-failures.yml`（中身は `ci-failure-issue.yml`） | なし |
