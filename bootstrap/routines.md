@@ -45,6 +45,7 @@
 | 14 | 新しいシステム・大きな機能を作る（デザインドックから） | [dev-flow.md](../routines/dev-flow.md) | 定期実行は作らない。新しいシステムを作るスレッドが最初に読む（スキル design-doc） | — | 既定 |
 | 15 | 非公開リポジトリの Actions の無料枠を守る | [ci-budget.md](../routines/ci-budget.md) | 定期実行は作らない。毎日の Actions usage（CI）が Issue「Actions の無料枠」を作り、1の監督の巡回が見つけたら直すスレッドを頼む | — | 既定 |
 | 15b | 静かな故障の見張り | [health-watch.md](../routines/health-watch.md) | 定期実行は作らない。Actions の Health watch（毎日2回）が Issue「健全性の見張り」を作り、PC の `health-watch-pc.sh` と見張り合う | — | 既定 |
+| 15c | 個人データの漏えいの疑い・サービスの障害が起きたときの対応（期限の判断・お客様への連絡の雛形） | [incident-response.md](../routines/incident-response.md) | 定期実行は作らない。見つけた人（health-watch の Issue・巡回・satou さんの知らせ）が最初に読む | — | 既定 |
 
 ## ほかのプロジェクトのルーティン（手順書がこのリポジトリにあるもの）
 

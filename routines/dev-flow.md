@@ -100,7 +100,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | 入力ぶつけ・権限の表・日付・一生の通し・組み合わせ | 有料6サービスに入った | 採用済み（coedo-kit ADR-0016） | ISTQB・NIST ペアワイズ |
 | ADR・デザインドック | 入った | 採用済み | MADR 4.0 |
 | トランクベース（小さな PR・毎日 main） | PR 小さく・自動マージ | 採用済み。長く開いた PR は dora-keys のリードタイムで見える | [DORA](https://dora.dev/capabilities/trunk-based-development/) |
-| DORA の指標 | 無かった | **今入れた**：`node scripts/dora-keys.mjs`（PR だけで分かる3つ） | [DORA](https://dora.dev/guides/dora-metrics-four-keys/) |
+| DORA の指標 | 無かった | **入れた**：`node scripts/dora-keys.mjs`（PR から：マージ数・リードタイム・直しの割合。2026-12-15 から Deploy の実行から：本番に出した回数・失敗の割合・復旧時間） | [DORA](https://dora.dev/guides/dora-metrics-four-keys/) |
 | ミューテーションテスト | ゲームで週1・手で | 次に：料金・期限・LMSR の計算だけ、差分にかける（別の ADR。Stryker は依存が増える） | [Google の論文](https://research.google/pubs/state-of-mutation-testing-at-google/) |
 | 契約テスト | coedo-kit の写しのずれは drift-check | 次に：kit ↔ 各サービス、Stripe・メールの通信の代役が本物と合うかを週1で | [Fowler](https://martinfowler.com/bliki/ContractTest.html) |
 | 型検査（JSDoc＋tsc --checkJs） | 無し | 次に：ドメインの層だけ。tsc が依存になるので ADR | [TypeScript](https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html) |
