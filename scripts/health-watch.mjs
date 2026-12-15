@@ -114,25 +114,30 @@ export function judgeWorkflow(w, now = Date.now(), opts = {}) {
   const age = (iso) => (now - Date.parse(iso)) / HOUR;
   const add = (kind, severity, detail) => out.push({ kind, severity, workflow: w.name, path: w.path, detail });
   const scheduled = w.crons?.length > 0;
-  if (/^disabled/.test(w.state || '') && scheduled) add('disabled', 'high', `定期実行のワークフローが止められている（${w.state}）。再開は Actions の画面か \`gh workflow enable\``);
+  // 手で止めたもの（disabled_manually）は、決めて止めたこと（例：研究の定期実行）なので出さない。自動で止まったものだけ
+  if (w.state === 'disabled_inactivity' && scheduled) add('disabled', 'high', '60日 push が無く、定期実行が自動で止められた。再開は Actions の画面か `gh workflow enable`');
   if (w.state && w.state !== 'active') return out;
   const queued = (w.runs || []).find((r) => (r.status === 'queued' || r.status === 'waiting') && age(r.created_at) >= 2);
   if (queued) add('stuck-queued', 'high', `${Math.floor(age(queued.created_at))}時間、待ち行列のまま（自前ランナーが落ちている・支払い上限のどちらか）`);
   const done = (w.runs || []).filter((r) => r.status === 'completed');
   const latest = done[0];
+  // 「成功」だけでなく、条件で飛ばされた（skipped）・中立（neutral）も、動いている印にする（Auto merge・CI failure issue は何も無い回は飛ばす）
+  const aliveRun = done.find((r) => ['success', 'skipped', 'neutral'].includes(r.conclusion));
+  const lastAlive = [w.lastSuccessAt, aliveRun?.created_at].filter(Boolean).sort().pop() || null;
   if (latest && ['failure', 'timed_out', 'startup_failure'].includes(latest.conclusion)) {
     if (w.jobsOfLatestFailure === 0) add('no-jobs', 'high', `最新の失敗（${latest.created_at}）にジョブが1つも無い。支払い上限か workflow file の誤り（同じキーの重なりなど）`);
     else if (age(latest.created_at) >= 24 && (!w.lastSuccessAt || Date.parse(w.lastSuccessAt) < Date.parse(latest.created_at))) add('red-persistent', 'medium', `最新の実行が ${latest.conclusion} のまま ${Math.floor(age(latest.created_at))} 時間`);
   }
   if (!opts.light) {
-    if (w.successCount === 0 && done.length >= 2) add('never-succeeded', 'high', `${done.length}回以上動いて一度も成功していない`);
+    if (w.successCount === 0 && done.length >= 2 && !aliveRun) add('never-succeeded', 'high', `${done.length}回以上動いて一度も成功していない`);
     if (scheduled) {
       const gaps = w.crons.map(cronMaxGapMs).filter(Boolean);
       const gap = gaps.length ? Math.min(...gaps) : null; // 複数の cron は、いちばん細かいものに合わせる
       if (gap) {
-        const limit = (2 * gap) / HOUR + 6;
-        const last = w.lastSuccessAt;
-        if (last && age(last) > limit) add('stale-schedule', 'high', `最後の成功が ${Math.floor(age(last))} 時間前（決まった間隔の最長 ${Math.round(gap / HOUR)} 時間の2倍＋6時間＝${Math.round(limit)} 時間を超えた）`);
+        // 決まった間隔の2倍＋6時間。ただし GitHub は混むと定期の回を遅らせる・落とすので、最低でも24時間は待つ
+        const limit = Math.max((2 * gap) / HOUR + 6, 24);
+        const last = lastAlive;
+        if (last && age(last) > limit) add('stale-schedule', 'high', `最後の成功が ${Math.floor(age(last))} 時間前（決まった間隔の最長 ${Math.round(gap / HOUR)} 時間から決めた ${Math.round(limit)} 時間を超えた）`);
         else if (!last && w.successCount !== 0 && !(w.runs || []).length) add('stale-schedule', 'medium', '定期実行があるのに、一度も動いた記録が無い');
       }
     }
@@ -153,30 +158,50 @@ export function judgeFile({ repo, kind, path, text }, patterns) {
 }
 
 // ---- 読む
+// 軽い読み方（ゲーム250本）: 1リポジトリ1回、最近の実行をまとめて読む。止まった定期・一度も成功なしは見ない（読んでいないので）。
+// 見るのは「失敗のまま」「待ち行列のまま」だけ。全部を詳しく読むと GitHub の鍵の回数（1時間5,000回）を使い切る（2026-12-15 の初回で4,500回）
+async function scanLight(api, owner, name, kind) {
+  const j = await api(`repos/${owner}/${name}/actions/runs?per_page=60`, { nullOn404: true });
+  if (!j) throw new Error('404（リポジトリが無い・鍵の権限が足りない）');
+  const byWf = new Map();
+  for (const r of j.workflow_runs) {
+    if (!byWf.has(r.workflow_id)) byWf.set(r.workflow_id, { id: r.workflow_id, name: r.name, path: r.path, state: 'active', runs: [], crons: [], successCount: null, lastSuccessAt: null, jobsOfLatestFailure: null });
+    byWf.get(r.workflow_id).runs.push({ status: r.status, conclusion: r.conclusion, created_at: r.created_at, event: r.event, id: r.id });
+  }
+  const findings = [];
+  for (const info of byWf.values()) {
+    const latestDone = info.runs.find((r) => r.status === 'completed');
+    if (latestDone && ['failure', 'timed_out', 'startup_failure'].includes(latestDone.conclusion)) {
+      info.jobsOfLatestFailure = (await api(`repos/${owner}/${name}/actions/runs/${latestDone.id}/jobs?per_page=1`)).total_count;
+    }
+    findings.push(...judgeWorkflow(info, Date.now(), { light: true }).map((f) => ({ repo: name, ...f })));
+  }
+  return findings;
+}
+
 async function scanRepo(api, owner, { name, kind }, { light, patterns }) {
+  if (light) return scanLight(api, owner, name, kind);
   const findings = [];
   const wf = await api(`repos/${owner}/${name}/actions/workflows?per_page=100`, { nullOn404: true });
   if (!wf) throw new Error('404（リポジトリが無い・鍵の権限が足りない）');
   for (const w of wf.workflows) {
     if (w.path.startsWith('dynamic/') || w.path.startsWith('.github/workflows') === false) continue;
-    const runsJ = await api(`repos/${owner}/${name}/actions/workflows/${w.id}/runs?per_page=${light ? 10 : 5}`);
+    const runsJ = await api(`repos/${owner}/${name}/actions/workflows/${w.id}/runs?per_page=5`);
     const runs = runsJ.workflow_runs.map(({ status, conclusion, created_at, event, id }) => ({ status, conclusion, created_at, event, id }));
     const info = { id: w.id, name: w.name, path: w.path, state: w.state, runs, crons: [], successCount: null, lastSuccessAt: null, jobsOfLatestFailure: null };
     const latestDone = runs.find((r) => r.status === 'completed');
     if (latestDone && ['failure', 'timed_out', 'startup_failure'].includes(latestDone.conclusion)) {
       info.jobsOfLatestFailure = (await api(`repos/${owner}/${name}/actions/runs/${latestDone.id}/jobs?per_page=1`)).total_count;
     }
-    if (!light) {
-      const ok = await api(`repos/${owner}/${name}/actions/workflows/${w.id}/runs?status=success&per_page=1`);
-      info.successCount = ok.total_count;
-      info.lastSuccessAt = ok.workflow_runs[0]?.created_at || null;
-      const text = await api(`repos/${owner}/${name}/contents/${w.path}`, { raw: true, nullOn404: true });
-      if (text) {
-        info.crons = extractCrons(text);
-        findings.push(...judgeFile({ repo: name, kind, path: w.path, text }, patterns));
-      }
-    } else if (runs.some((r) => r.event === 'schedule')) info.crons = ['(light)'];
-    findings.push(...judgeWorkflow(info, Date.now(), { light }).map((f) => ({ repo: name, ...f })));
+    const ok = await api(`repos/${owner}/${name}/actions/workflows/${w.id}/runs?status=success&per_page=1`);
+    info.successCount = ok.total_count;
+    info.lastSuccessAt = ok.workflow_runs[0]?.created_at || null;
+    const text = await api(`repos/${owner}/${name}/contents/${w.path}`, { raw: true, nullOn404: true });
+    if (text) {
+      info.crons = extractCrons(text);
+      findings.push(...judgeFile({ repo: name, kind, path: w.path, text }, patterns));
+    }
+    findings.push(...judgeWorkflow(info, Date.now(), { light: false }).map((f) => ({ repo: name, ...f })));
   }
   return findings;
 }
@@ -257,10 +282,12 @@ function selfTest() {
   const kinds = (w, o) => judgeWorkflow(w, now, o).map((f) => f.kind).join(',');
   ok(kinds(base) === '', '健全なら何も出ない');
   ok(kinds({ ...base, state: 'disabled_inactivity', crons: ['0 0 * * *'] }) === 'disabled', '定期実行が自動で止められたら disabled');
-  ok(kinds({ ...base, state: 'disabled_manually' }) === '', '定期でなく手で止めたものは出さない');
+  ok(kinds({ ...base, state: 'disabled_manually', crons: ['0 0 * * *'] }) === '', '手で止めたもの（決めて止めたこと）は出さない');
+  ok(kinds({ ...base, successCount: 0, lastSuccessAt: null, crons: ['11 0 * * *'], runs: [{ status: 'completed', conclusion: 'skipped', created_at: ago(2) }, { status: 'completed', conclusion: 'skipped', created_at: ago(3) }] }) === '', '条件で飛ばされた（skipped）回だけでも、動いている印にする（Auto merge・CI failure issue）');
   ok(kinds({ ...base, successCount: 0, lastSuccessAt: null, runs: [{ status: 'completed', conclusion: 'failure', created_at: ago(1) }, { status: 'completed', conclusion: 'failure', created_at: ago(30) }], jobsOfLatestFailure: 3 }) === 'never-succeeded', '一度も成功していない（Backup の事故）');
   ok(kinds({ ...base, crons: ['11 0 * * *'], lastSuccessAt: ago(100) }) === 'stale-schedule', '毎日の定期が100時間成功していない（deploy・backup・watch の事故）');
   ok(kinds({ ...base, crons: ['11 0 * * *'], lastSuccessAt: ago(40) }) === '', '毎日の定期が40時間前なら許す（2倍＋6時間＝54時間まで）');
+  ok(kinds({ ...base, crons: ['29 */6 * * *'], lastSuccessAt: ago(20) }) === '' && kinds({ ...base, crons: ['29 */6 * * *'], lastSuccessAt: ago(26) }) === 'stale-schedule', '6時間おきの定期は最低24時間まで待つ（GitHub の遅れ）');
   ok(kinds({ ...base, crons: ['26 1 * * 4'], lastSuccessAt: ago(24 * 10) }) === '', '週1の定期が10日前なら許す（14日まで）');
   ok(kinds({ ...base, crons: ['26 1 * * 4'], lastSuccessAt: ago(24 * 20) }) === 'stale-schedule', '週1の定期が20日前なら知らせる');
   ok(kinds({ ...base, runs: [{ status: 'completed', conclusion: 'failure', created_at: ago(2) }], jobsOfLatestFailure: 0 }) === 'no-jobs', '失敗の実行にジョブが無い（支払い上限・YAML の誤り）');
@@ -310,7 +337,7 @@ async function main() {
     const body = `${who}が動いた印（${wf}）の最後の成功: ${last || '一度も無い'}。${PING_MAX_HOURS}時間より古いので、${who}が止まっている（静かな故障）。\nやること: routines/health-watch.md「見張りが止まったとき」。`;
     console.log(stale ? body : `${who}は動いている（最後の印 ${last}）`);
     if (issueRepo) upsertIssue(issueRepo, `${TITLE}（${who}）が止まっている`, body, stale, `${who}が動いた（${last}）ので閉じます（自動）`);
-    if (stale) process.exitCode = 3; // 止まっている（呼んだ側が代わりに動くための印）
+    if (stale) process.exitCode = 3; // 止まっている（PC の呼び出しが、代わりに動くための印。Actions の回は 3 を失敗にしない）
     return;
   }
 
@@ -319,7 +346,9 @@ async function main() {
   // repos.txt はゲーム・アプリの一覧で、ここ自身と控え（ops-backup）は載っていない。見張りの対象には必ず入れる
   const all = readRepos();
   for (const extra of [{ name: 'shared-workflows', kind: 'app' }, { name: 'ops-backup', kind: 'private' }]) if (!all.some((r) => r.name === extra.name)) all.push(extra);
-  const repos = all.filter((r) => kinds.includes(r.kind) && (!only || only.has(r.name)));
+  // 先に非公開・アプリ（大事なもの）。予算が尽きても、読めなかったのは後ろのゲームだけになる
+  const order = { private: 0, app: 1, game: 2 };
+  const repos = all.filter((r) => kinds.includes(r.kind) && (!only || only.has(r.name))).sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3));
   // 軽い読み方: 既定でゲームだけ（250本あり、1本ずつ全部読むと GitHub の回数を使い切る）。--light で全部、--full で全部を詳しく
   const light = new Set(args.includes('--light') ? ['private', 'app', 'game'] : args.includes('--full') ? [] : ['game']);
   const r = await run({ owner, repos, light, patterns: loadPatterns(), api });
