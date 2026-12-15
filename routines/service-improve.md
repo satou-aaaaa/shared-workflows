@@ -40,6 +40,14 @@
 9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
 
+## UI の見直し（毎回。手順 7 の実装のあと・2026-12-15 satou さん「UI・UX の改善を継続的に・人の目が無くても質の高いものを」）
+画面を足した・変えた回は必ず。変えなかった回も、5 の採点だけは毎週月曜（日本時間）にする。
+1. リポジトリの `test/ux.config.mjs` に、足した画面・入力欄・声の欄・仕事を1行足す（無い画面は検査されない）。
+2. 手元で通す：`NODE_PATH=/opt/node-tools/node_modules UX_SHOTS=ui-shots node --no-warnings --test test/ux-e2e.test.js`（クラウドの Playwright）。落ちたら直す。試験を弱めない。
+3. `ui-shots/` の写し（スマホ・PC）を読み、[ui-rules.md](ui-rules.md) の U30〜U34 と Nielsen の10原則で、次の5つを 1〜5 で採点する：①主な操作が一目で分かる ②エラーと完了が欄の近くに分かる ③迷う所・用語が難しい所が無い ④空の画面で次の一手が分かる ⑤見本（SmartHR・freee・GOV.UK・Primer・Polaris・Stripe・Linear）と並べて見劣りしない。
+4. 3 以下の項目は、直す前に落ちる試験（`test/ux.config.mjs` の画面・エラー・仕事の手数）にしてから直す。見本と比べた理由は PR 本文に1行（出典の URL つき）。
+5. 採点表（5項目×画面）を PR 本文に貼る。全部 4 以上なら「UI 変化なし」と書く。
+6. 仕事の手数（`tasks` の budget）が減ったら上限も下げる。増やすなら理由を config に書く。
 ## リファクタリング（毎回、機能の実装のあとに1つ。2026-12-15 satou さん「リファクタリングを常に」・ADR-0007）
 `dev-flow.md` の K の手順 42〜46。実装の PR とは別の PR にする（題 `[整える] …`。WIP は合わせて1つ）。
 1. `node <shared-workflows>/scripts/refactor-scan.mjs <repo> --lcov coverage/lcov.info --top 5` を回し、先頭のファイルを見る。`docs/refactor-baseline.json` が無ければ `--write-baseline` で作って、その PR に入れる。

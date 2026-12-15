@@ -63,11 +63,14 @@ satou-aaaaa の各リポジトリで、PR を作る・CI を通す・コンフ�
     read -r OWNER REPO < <(gh repo view --json owner,name --jq '"\(.owner.login) \(.name)"')
     PR=$(gh pr view --json number --jq .number)
     SHA=$(gh pr view --json headRefOid --jq .headRefOid)
+    # 赤いジョブ（ui など）がひとつでもあれば止める（2026-12-15：定額評価 #50 が ui 赤のままマージされ、その後の PR が全部赤になった）
+    RED=$(gh api "repos/$OWNER/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[]|select(.conclusion=="failure" or .conclusion=="timed_out")|.name]|join(",")'); [ -z "$RED" ] || { echo "赤いジョブがある: $RED（マージしない）"; exit 1; }
     gh api graphql --paginate -F owner="$OWNER" -F repo="$REPO" -F pr="$PR" -f query='query($owner:String!,$repo:String!,$pr:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$pr){reviewThreads(first:100,after:$endCursor){nodes{isResolved comments(first:1){nodes{path body}}} pageInfo{hasNextPage endCursor}}}}}' --jq '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved|not)'
     gh pr merge "$PR" --squash --match-head-commit "$SHA"
     ```
     graphql が何か出したら、マージしない（未解決の指摘がある）。
   - head が控えた SHA と違うとき（マージが SHA の不一致で断られたとき）：止めて、この 5. の確認を最初からやり直す。レビューのスレッドは PR 全体のもので SHA に結びつかないので、新しい head へのレビューが届くのを待ってから読む。
+- **赤いジョブのまま、環境のせいと決めつけてマージしない**（2026-12-15）：`ui` などが赤いときは、原因がコードか環境かを手元で確かめる（同じジョブのコマンドを手元で通す）。環境のせいと分かっても、手元で通した結果（コマンドと件数）を PR に書かずにマージしない。上の5.のコマンドは赤いジョブがあると止まる。\n- **Actions が支払い上限などで始まらないあいだ**（ジョブに「recent account payments have failed or your spending limit needs to be increased」と出る）は、手元のテストが全部緑なら、結果（コマンドと件数）を PR に書いて、satou さんに聞かずにマージしてよい（2026-12-11 satou さん「手元テスト緑でマージを決まりにして」）。手元のテストが無い・赤いときはマージしない。Actions が動いているのに赤いものは直してからマージする。安全の確認で API のマージが止められたら、止まった事実だけを知らせる。
 - **判定とマージは1コマンド**: `node scripts/pr-merge.mjs <owner/repo> <PR番号>`（判定だけ。緑なら `--merge`）。head の SHA・未解決の指摘・検査の赤/待ち/取り消し/始まっていないを順に見て、終了コード 0 マージ可・1 だめ・2 待ち・3 Actions 未開始を返す。下の手順を手で書き直さず、まずこれを使う。
 - **赤の原因は1コマンド**: `node scripts/ci-errors.mjs <owner/repo> <PR番号>`（失敗したジョブごとに `##[error]` の行だけ出す。ログ全体を読まない。2026-12-16 追加）。
 - **Actions が支払い上限などで始まらないあいだ**（ジョブに「recent account payments have failed or your spending limit needs to be increased」と出る）は、手元のテストが全部緑なら、結果（コマンドと件数）を PR に書いて、`pr-merge.mjs --merge --local-green "結果"`（結果を PR に書いてマージする）で、satou さんに聞かずにマージしてよい（2026-12-11 satou さん「手元テスト緑でマージを決まりにして」）。手元のテストが無い・赤いときはマージしない。Actions が動いているのに赤いものは直してからマージする。安全の確認で API のマージが止められたら、止まった事実だけを知らせる。

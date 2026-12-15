@@ -48,6 +48,11 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U27 | 字が入れ物からはみ出して切れない（`overflow: hidden` の中に入りきらない字）。省くなら `text-overflow: ellipsis` と決める | 0 | ui-check `layout`（clip） | |
 | U28 | 字を持つ別々の部品どうしが重ならない（行をまたぐリンクは行ごとの箱で見る。絶対配置の意図した重ねは見ない） | 0 | ui-check `layout`（overlap） | |
 | U29 | 同じ行に並んだ同じ大きさの箱は、字の位置を 2px 以内にそろえる。ボタン・見出し・表の見出しの最後の行に 1〜2 字だけ落とさない（U15 と同じ。`word-break: auto-phrase; text-wrap: pretty`） | 0 | ui-check `layout`（rowalign・wrap） | 画面の写真の差分は `--shots <フォルダ>`（作る）・`--shots-compare <フォルダ>`（0.5% を超えたら落とす） |
+| U30 | 主な操作（その画面でいちばんやりたいこと。「新しい〇〇を作る」「申請する」）は、一覧が長くなっても最初の画面（スクロールなし）に見え、ほかの部品に覆われない。一覧の下に置かない | 最初の画面 | NN/g「Primary Action」・Nielsen の10原則 #6・#7・GOV.UK「Start pages」・SmartHR Design System（一覧の上に「追加」の主ボタン） | coedo-kit `testing/ux.mjs` checkPrimaryVisible（各サービスの test/ux-e2e.test.js・本物のブラウザ） |
+| U31 | 入力エラー（クライアント・サーバーのどちらも）は、欄の近くに出て、欄に `aria-invalid` と `aria-describedby` でつながり、送ったあとフォーカスがその欄かエラーの一覧へ移る。ページの下の1か所にまとめて出さない（U17・U20 の機械検査） | 160px 以内 | WCAG 2.2 SC 3.3.1・4.1.3・NN/g「Error-Message Guidelines」・GOV.UK「Error summary」・Baymard「Inline form validation」 | `testing/ux.mjs` checkFieldError |
+| U32 | 機能を黙って無反応にしない：押したら必ず「始まった・できた・できなかった（理由と代わりの方法）」のどれかが画面に見える。声で入力は、使える端末・使えない端末・API の無いブラウザ・無音・マイク拒否のすべてで見える。ブラウザの機能を止めるヘッダー（Permissions-Policy など）で自分の機能を止めない | 0 | Nielsen の10原則 #1（状態の見える化）・WCAG 2.2 SC 4.1.3 Status Messages・MDN Permissions-Policy | `testing/ux.mjs` checkVoice（本物の public/_headers を付けて動かす） |
+| U33 | 1つの仕事（募集を作る・申請を出す・ログインする）の操作の数（クリック・入力・キー）に上限を決め、増やさない。減らしたら上限も下げる。増やすときは理由を config に書く | 仕事ごと | NN/g「Interaction cost」・Nielsen #7・GOV.UK「One thing per page」 | `testing/ux.mjs` counted（config の `tasks` の budget） |
+| U34 | ログインは最後まで通る：本番はメールのリンクで入れ、検証サイトはメールの代わりにリンクが画面に出て押すと入れる | 通る | Nielsen #1・#9・ADR-0007 | `testing/ux.mjs` checkLogin |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
@@ -100,6 +105,19 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 - 画面はログイン前に出る静的なページだけ（API は 404）。ログインのあとの画面は各サービスの `tools/ui-check.mjs`（E2E）が見る。
 - 機械の検査で見つかるのは問題の半分ほど（Deque の調べで約57%）。画面の作りを変えたら、写し（`tools/ui-check.mjs --shots`）を人か AI が目で見る。
 
+
+### 人の目が無くても質を保つ仕組み（2026-12-15 satou さん「人の目が入らなくても質の高いものを作れる仕組み・継続的に改善」）
+
+人が触って見つけた4つの不具合（声で入力が動かない・エラーが欄の横に出ない・主ボタンが一覧に埋もれる・検証サイトでログインのリンクが出ない）が、静的に測る ui-check をすり抜けた。次の3段で、人に頼らず止める。
+
+1. **落とす検査（毎回・機械）**：各サービスの `test/ux-e2e.test.js`（coedo-kit の ADR-0028）が、本物のブラウザで U30〜U34 を操作して確かめる。画面・入力欄・声の欄・仕事を足したら `test/ux.config.mjs` にも1行足す。落ちたら直す（試験を弱めない）。
+2. **採点する見直し（毎日の改善の回・AI）**：[service-improve.md](service-improve.md)「UI の見直し」。`UX_SHOTS=ui-shots` で撮った画面の写しを、下の見本と Nielsen の10原則・WCAG 2.2・U の表で採点し、基準に届かない所を試験にしてから直す。新しい定期実行は作らず、既存の回に入れる。
+3. **見本（参照するもの）**：公開されている設計の決まりと、有名サービスの作り。作りを真似るのでなく、基準の見本として比べる。
+   - SmartHR Design System https://smarthr.design/ ・freee アクセシビリティ・ガイドライン https://a11y-guidelines.freee.co.jp/ ・デジタル庁 DADS https://design.digital.go.jp/dads/ （日本の業務ソフト。ボタンの階層・フォーム・エラー）
+   - GOV.UK Design System https://design-system.service.gov.uk/ ・GitHub Primer https://primer.style/ ・Shopify Polaris https://polaris.shopify.com/ （エラーの一覧・空の画面・保存と読み込み）
+   - Stripe・Linear・Notion の画面は、手で触って「主な操作の位置・空の画面の次の一手・エラーが欄の真下に出る」を比べる（公開された設計書でなく、画面そのものを見本にする）。
+   - 専門家：Nielsen Norman Group https://www.nngroup.com/ ・Baymard Institute https://baymard.com/ ・W3C WCAG 2.2 https://www.w3.org/TR/WCAG22/
+
 ## 手順
 
 1. 画面を変えたら、リポジトリの一番上で `node <shared-workflows>/scripts/ui-check.mjs --default` を回す（設定ファイル `qa/ui-check.json` があればそれを渡す）。
@@ -141,6 +159,9 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 - Shopify Polaris, Empty state：https://polaris.shopify.com/components/layout-and-structure/empty-state
 - Radix Primitives, Accessibility：https://www.radix-ui.com/primitives/docs/overview/accessibility
 - WCAG 2.2 Understanding SC 2.4.11 Focus Not Obscured (Minimum)：https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html
+- Playwright Best Practices：https://playwright.dev/docs/best-practices
+- NN/g Error-Message Guidelines：https://www.nngroup.com/articles/errors-forms-design-guidelines/
+- Baymard Inline form validation：https://baymard.com/blog/inline-form-validation
 - Apple Human Interface Guidelines, Buttons：https://developer.apple.com/design/human-interface-guidelines/buttons
 - Nielsen Norman Group, Progressive Disclosure：https://www.nngroup.com/articles/progressive-disclosure/
 - Material Design 3, Buttons：https://m3.material.io/components/buttons/guidelines
