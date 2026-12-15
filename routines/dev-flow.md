@@ -144,6 +144,17 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | ④ 置き場所 | ドメインを `src/domain/<コンテキスト>/` にまとめ、つなぎ（DB・fetch・画面）は `src/` の別の所に | ディレクトリ・domain の import 検査 |
 | ⑤ 不変条件 | 金額・期限・状態の遷移など「あってはならない状態」をドメインの関数で拒み、性質テストで守る | 性質テスト（fast-check 型）・AC |
 
+**クリーンアーキテクチャの層**（ADR-0009）。DDD の④「置き場所」では、次の4層に分ける。依存は内側へだけ（内側が外側の名前を知らない）。
+
+| 層（内側→外側） | 置くもの | `pure`（外の道具を使わない） |
+| --- | --- | --- |
+| domain | 決まり・計算・不変条件（期限・料金・権限・状態の遷移） | はい |
+| usecase | 1つの使い道（申し込む・更新する・承認する）。外の道具は引数の口（port）で受ける | はい |
+| adapter | D1・Stripe・メール・時計の実装（口に合わせる） | いいえ |
+| framework | worker.js（入口・ルーティング）・画面の .js | いいえ |
+
+`docs/design/quality.json` の `layers` に内側から外側の順で書く（例 `[{"name":"domain","paths":["src/domain/**"],"pure":true},{"name":"usecase","paths":["src/usecase/**"],"pure":true},{"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}]`）。`dev-quality` の `layers` が、内側→外側の import と、pure の層の外の道具を見る。層に入れていないファイルは見ないので、切り出したものから足す。切り出しは1サービス・1段階・1 PR、新しい決まりは domain に落ちる試験から（L）。
+
 進み具合（毎日の改善の回で、その日のサービスの行を確かめて直す。分からない所は「未確認」）：
 
 | サービス | 段階 | 状態 |
