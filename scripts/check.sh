@@ -56,6 +56,7 @@ node scripts/claude-news.mjs --self-test
 node scripts/freshness.mjs --lint
 node scripts/design-doc.mjs --self-test
 node scripts/dev-quality.mjs --self-test
+node scripts/pr-merge.mjs --self-test
 node scripts/dora-keys.mjs --self-test
 node scripts/design-doc.mjs check .
 # Issue の重なりを見るのに検索（--search）を使わない。索引が遅れて、閉じた・作ったばかりの Issue を取りちがえる（incidents/2026-11-05-ci-time-report-missing-repos.md）
