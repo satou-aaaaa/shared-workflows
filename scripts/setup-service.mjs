@@ -49,7 +49,7 @@ const RESEND = process.env.RESEND_API_BASE || 'https://api.resend.com';
 const STRIPE = process.env.STRIPE_API_BASE || 'https://api.stripe.com/v1';
 const STRIPE_VERSION = process.env.STRIPE_VERSION || '2025-03-31.basil';
 const WRANGLER = (process.env.WRANGLER || 'npx -y wrangler@4.171.0').split(' ');
-const STRIPE_EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
+const STRIPE_EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed', 'invoice.paid'];
 
 const report = { done: [], skipped: [], manual: [], info: [] };
 const secrets = new Set(); // 出力に混ざったら伏せる（念のため）
@@ -336,14 +336,21 @@ async function main() {
         const old = hooks.filter((h) => h.url !== url && h.status !== 'disabled'
           && (h.metadata?.app === a.name || isOwnWorkersDev(h.url)));
         if (hooks.some((h) => h.url === url)) {
-          report.skipped.push(`Stripe の Webhook ${url}（もうある）`);
+          const have = hooks.find((h) => h.url === url);
+          // 後から増えた知らせ（支払い失敗後の催促。coedo-kit ADR-0022）が無ければ足す（'*' なら全部入っている）
+          const missing = STRIPE_EVENTS.filter((e) => !(have.enabled_events ?? []).includes(e) && !(have.enabled_events ?? []).includes('*'));
+          if (missing.length) {
+            const form = {}; [...new Set([...(have.enabled_events ?? []), ...STRIPE_EVENTS])].forEach((e, i) => { form[`enabled_events[${i}]`] = e; });
+            await stripe(`/webhook_endpoints/${have.id}`, { method: 'POST', form });
+            report.done.push(`Stripe の Webhook ${url} に知らせを足した（${missing.join('・')}）`);
+          } else report.skipped.push(`Stripe の Webhook ${url}（もうある）`);
           if (!workerHas.has('STRIPE_WEBHOOK_SECRET')) report.manual.push('STRIPE_WEBHOOK_SECRET：Webhook はあるが Worker に秘密が無い。秘密は作ったときしか返らないので、Stripe の画面で「署名シークレット」を表示して put-secrets.sh -w で入れる');
         } else {
           const form = { url, 'metadata[app]': a.name };
           STRIPE_EVENTS.forEach((e, i) => { form[`enabled_events[${i}]`] = e; });
           const hook = await stripe('/webhook_endpoints', { method: 'POST', form });
           workerSecretPut(t, account, worker, 'STRIPE_WEBHOOK_SECRET', hide(hook.secret));
-          report.done.push(`Stripe の Webhook ${url}（4つの知らせ）`);
+          report.done.push(`Stripe の Webhook ${url}（6つの知らせ）`);
         }
         for (const h of old) {
           await stripe(`/webhook_endpoints/${h.id}`, { method: 'POST', form: { disabled: 'true' } });
