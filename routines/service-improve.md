@@ -34,11 +34,23 @@
 3b. そうでなければ `node scripts/service-backlog.mjs`（このリポジトリの clone で回す。gh が要る）を回す。今日のリポジトリが「広い調査の日」と出たら、実装の代わりに「広い調査」（下）をして 8 へ。「実装してよい」なら 4 へ。
 4. `docs/roadmap.md` の「次にやる」の一番上の項目を1つ選ぶ。下の「迷ったとき」の表で「やらない」に当たるなら、その項目を「satouさんに聞く」へ移し、次の項目を選ぶ。
 5. その項目のやり方を公式の説明・専門家の記事で確かめる（出典を PR に1行）。
-6. [dev-flow.md](dev-flow.md)「H. テストから作る」に従う：ドックがあるリポジトリは受け入れ条件 `AC-<名前>-<番号>` を足す → 落ちるテストを先に書く（名前に AC の番号）→ 通す。決まり・計算は外を使わないファイルに置く。
+6. [dev-flow.md](dev-flow.md)「H. テストから作る」と「L」の手順 47 に従う：ドックがあるリポジトリは受け入れ条件 `AC-<名前>-<番号>` を足す → 落ちるテストを先に書く（名前に AC の番号）→ 通す。決まり・計算は外を使わないファイルに置く。
 7. `origin/main` から `claude/grow-<日付>` を作って実装する。同じ PR に、下の「使われ方のパターンの試験」も入れる。`docs/roadmap.md` の項目を「済み」へ日付つきで移す。確かめる：リポジトリの `AGENTS.md`「push する前の確認」のコマンド全部。画面を変えたら `CHROME_PATH=/opt/pw-browsers/chromium node <shared-workflows>/scripts/ui-check.mjs qa/ui-check.json` も通し、Playwright でスマホ幅（390px）を開いて JS エラーが無いことを見る。
 8. PR を出す（題は `[育てる] <何が変わるか>`、本文に出典・確かめたこと・「ADR不要: 理由」か ADR・テストが無理なら「テスト不要: 理由」）。Check ✅ になったら squash でマージする（`gh api -X PUT repos/satou-aaaaa/<repo>/pulls/<N>/merge -f merge_method=squash`）。マージが止められたら PR を開けたまま報告に書く。
 9. マージ後、Actions「Deploy」と「Staging」が ✅ か見る（`gh api "repos/satou-aaaaa/<repo>/actions/runs?branch=main&per_page=5"`）。❌ なら原因を直す PR を出す（`common.md`「問題が起きたら」）。
 10. 報告：マージ・質問・失敗があった回だけ、`message_coordinator` で「satouさんにプロジェクトのチャットで次の文を伝えてください：〈文〉」。文は1件1行（サービス名・やったこと・PR リンク）。何も無い回は送らない。
+
+## リファクタリング（毎回、機能の実装のあとに1つ。2026-12-15 satou さん「リファクタリングを常に」・ADR-0007）
+`dev-flow.md` の K の手順 42〜46。実装の PR とは別の PR にする（題 `[整える] …`。WIP は合わせて1つ）。
+1. `node <shared-workflows>/scripts/refactor-scan.mjs <repo> --lcov coverage/lcov.info --top 5` を回し、先頭のファイルを見る。`docs/refactor-baseline.json` が無ければ `--write-baseline` で作って、その PR に入れる。
+2. いちばん複雑な関数を1つ、ふるまいを変えずに整える。カバレッジが低ければ先に固める試験を足す。試験は緑のまま・書き換えない。
+3. `--check` が通ることを確かめ、点数が下がったら `--write-baseline` で基準を更新する。PR 本文に点数の前後を書く。
+4. 実装の PR が無いほど小さい日は、整えだけの回にしてよい。整える所が無い（点数が0の所だけ）なら「整える所なし」と1行書いて飛ばす。
+
+## 月1のふりかえり（毎月15〜21日の回。実装の代わりに行う。ADR-0008）
+1. `node <shared-workflows>/scripts/dora-keys.mjs`（リポジトリ名を `REPOS` に）と `refactor-scan.mjs` の合計点を見て、先月と比べる。
+2. `incidents/` のこの月の件と、直しの PR の数を見る。
+3. 「続ける・やめる・試す」を各1つ、`docs/roadmap.md` の「ふりかえり」に日付つきで書く（試すは「次にやる」へ）。PR にして Check ✅ でマージ。
 
 ## 月1の見直し（毎月1〜7日の回）
 1. 競合：`docs/roadmap.md`「機能差の表」の各社の値段・新機能・口コミ（ITreview・BOXIL など）を検索する。こちらに無くて小さな会社（さきよみ・コエド漫画は個人）が困るものがあれば、出典つきで表と「次にやる」に足す。
@@ -81,10 +93,12 @@
 | `.github/workflows`・`wrangler.jsonc`（Cron を足すなど）を変える | 実装してよいが、マージせず PR を開けたまま報告する（本番の出し方・お金・アカウントで5本までの Cron に触れるため） |
 | 大きな新機能（新しい画面の群・DB の大きな形の変更） | 先にデザインドックの PR（[dev-flow.md](dev-flow.md)）。その回はドックまで |
 | 1日で終わらない大きさ | 半分に分けて `docs/roadmap.md` に2行にし、上の半分だけやる |
+| 開いている `[育てる]`・`[整える]` の PR がある（WIP 制限は1つ） | 新しく作らず、その PR を進める（手順2） |
 | 同じ項目で2回続けて Check が落ちた | その項目を一覧の下へ移し、報告に1行。次の回は次の項目 |
 | どれにも当たらない | 止めて、報告先スレッドに状況を書く |
 
-## 完了条件
+## 完了条件（完了の定義）
+- 出す前の表：試験が緑／直しなら `red-first.mjs` で赤を確かめた／`refactor-scan.mjs --check` が通る（悪化なし）／受け入れ条件があり試験の名前に番号／用語表と ADR（要るとき）／`docs/roadmap.md` を更新。
 - その日の項目の PR が Check ✅ でマージされ、Deploy・Staging が ✅（または、止めた理由が報告に書いてある）。
 - `docs/usage-patterns.md` から1行以上を試験にした（または、表を足した）。
 - `docs/roadmap.md` の「済み」に今日の行がある。日曜は見直しの PR がある。

@@ -78,6 +78,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 作業 | 手順書 |
 | --- | --- |
 | 新しいシステム・大きな機能を作る（デザインドック → ADR → 小さな PR）・大事な決めごとを ADR に残す | [dev-flow.md](dev-flow.md)、スキル design-doc。道具は `scripts/design-doc.mjs`、検査は共通部品 `design-doc.yml`（PR のたび。ADR の書き換え・ADR が要る変更の抜けも止める。テストから作る開発は `scripts/dev-quality.mjs`） |
+| コードを整える（リファクタリング）・直しの試験が直す前に落ちたかの確認・アジャイルの手法の表 | [dev-flow.md](dev-flow.md) の K・L、毎日の改善 [service-improve.md](service-improve.md)。道具は `scripts/refactor-scan.mjs`・`scripts/red-first.mjs` |
 | PR を作る・CI を通す・コンフリクトを直す・マージする・公開を確かめる | [pr.md](pr.md)（共通スキル「PR の手順」もこれを読む）。リポジトリだけの決まりは各 `CLAUDE.md` と `.claude/skills/steward/`（今は carcassonne-research） |
 | CI が赤のとき・CodeRabbit のレビュー | [common.md](common.md) の「CI が赤のとき」「CodeRabbit のレビュー」 |
 | LAST TELL の更新（index.html の作り直し・公開） | last-tell `README.md`、スキル last-tell-release-check |
