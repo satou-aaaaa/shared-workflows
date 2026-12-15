@@ -129,7 +129,7 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 道具は `scripts/refactor-scan.mjs`（依存なし。複雑さ・関数の長さ・入れ子・同じ6行の重なり・カバレッジから「整える点数」を出す）。ふるまいを変えない整えだけをする（Fowler）。
 
 42. 測る：`node <sw>/scripts/refactor-scan.mjs <repo> --lcov coverage/lcov.info`（lcov は `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info` で作れる。無くても動く）。点数の高い順に並ぶ。
-43. 初めて入れるとき：`--write-baseline` で `docs/refactor-baseline.json` を作る（今の点数が基準）。以後 `--check` が、基準より悪くなったファイルで止まる（ラチェット）。基準は良くなったときだけ `--write-baseline` で書き直す（悪化では書き直せない）。目安は `docs/design/quality.json` の `refactor`（`max_complexity` 10・`max_fn_lines` 60・`max_depth` 4・`dup_window` 6・`include`）で変える。
+43. 初めて入れるとき：`--write-baseline` で `docs/refactor-baseline.json` を作る（今の点数が基準）。以後 `--check` が、基準より悪くなったファイルで止まる（ラチェット）。基準は良くなったときだけ `--write-baseline` で書き直す（悪化では書き直せない）。PR では Design doc の `dev-quality` の `refactor` が同じ基準を見る（基準が無いリポジトリは何もしない。quality.json の `strict` に `refactor` を足すと止まる）。目安は `docs/design/quality.json` の `refactor`（`max_complexity` 10・`max_fn_lines` 60・`max_depth` 4・`dup_window` 6・`include`）で変える。
 44. 整える（毎日の改善で1つ）：先頭のファイルの、いちばん複雑な関数を1つ選ぶ。カバレッジが低ければ、先に今のふるまいを固める試験を足す（直さずに通る試験）。そのあと、関数の抽出・名前を直す・早期 return・重なりをまとめる、のどれか1種類だけを小さな歩幅で行い、そのたびに試験を緑にする。試験は書き換えない・弱めない（落ちたら整えを戻す）。
 45. 出す：1 PR に1つの整え。機能の変更を混ぜない。題は `[整える] <何を>`、本文に点数の前後（`--check` の出力）を書く。
 46. 直せない大きさなら、整える案を `docs/roadmap.md` に1行足して次の回に回す（同じファイルを2回続けて断念したら ADR で「このままにする」と決めてよい）。

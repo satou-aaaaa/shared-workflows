@@ -14,6 +14,8 @@
 //       {"name":"adapter","paths":["src/adapters/**"]},{"name":"framework","paths":["src/worker.js","public/**/*.js"]}] と書く。
 //      内側のファイルが外側のファイルを import していたら止める（依存は内側へだけ）。pure の層は外側の道具（fetch・env.・DB・画面・保存）も使わない。
 //      どの層にも入らないファイルは見ない。層ごとの export の名前は用語表に載せなくてよい（それは domain の検査）。
+//   7. refactor：docs/refactor-baseline.json があるとき、整える点数（refactor-scan.mjs）が基準より悪くなったファイル（新しい悪いファイルも）。
+//      基準は良くなったときだけ `node scripts/refactor-scan.mjs <repo> --write-baseline` で書き直す（悪化は書き直せない）。
 // 出し方：--mode warn（既定）は知らせだけ。fail は止める。quality.json の strict に書いた検査（例 ["domain","coverage"]）は warn でも止める
 //   （入れはじめは知らせだけにして、慣れたものから strict に足す）。
 // 考え方: Kent Beck「Canon TDD」・Dan North／Martin Fowler「Given When Then」・Eric Evans／Martin Fowler「Bounded Context」・
@@ -24,7 +26,9 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const CHECKS = ['test-change', 'ac-trace', 'coverage', 'domain', 'glossary', 'layers'];
+export const CHECKS = ['test-change', 'ac-trace', 'coverage', 'domain', 'glossary', 'layers', 'refactor'];
+// 整える点数のラチェット（docs/refactor-baseline.json があるときだけ。無い／読めないときは何もしない）
+const refactorScan = await import('./refactor-scan.mjs').catch(() => null);
 const DEFAULTS = { code: ['src/**', 'public/**/*.js'], tests: ['test/**', 'tests/**', 'qa/**'], domain: [], glossary_ignore: [], strict: [] };
 // 内側（ドメイン）に置かないもの：通信・環境・DB・画面・端末の保存
 export const FORBIDDEN = [
@@ -147,6 +151,12 @@ export function findings(root, { base, body = '' } = {}) {
       }
     }
   }
+  // 7. refactor（整える点数のラチェット）
+  const bf = join(root, 'docs/refactor-baseline.json');
+  if (refactorScan && existsSync(bf)) {
+    const res = refactorScan.scan(root);
+    for (const b of refactorScan.regressions(res.rows, JSON.parse(readFileSync(bf, 'utf8')))) add('refactor', `${b.path} が基準より悪くなった（整える点数 ${b.from} → ${b.to}）。整えるか、同じ PR で別の所を整えて戻す（基準は良くなったときだけ書き直す。routines/dev-flow.md K）`);
+  }
   return out;
 }
 
@@ -217,6 +227,16 @@ function selfTest() {
     w('src/worker.js', "export const handler = 1;\n");
     ok(has(findings(root), 'layers', 'framework 層'), 'adapter が framework（worker.js）を読むと出る');
     ok(judge(findings(root), { mode: 'warn', strict: ['layers'] }).errors.length > 0, 'strict に layers を書けば warn でも止まる');
+    // 7. 整える点数のラチェット
+    w('src/usecase/renew.js', 'export function renew(d) { return d; }\n');
+    w('src/adapters/d1.js', 'export const save = () => 1;\n');
+    w('src/worker.js', 'export const handler = 1;\n');
+    w('docs/refactor-baseline.json', JSON.stringify({ files: {} }));
+    ok(!has(findings(root), 'refactor'), '悪い所が無ければ出ない');
+    w('src/domain/due.js', `export function dueDate(d) {\n${Array.from({ length: 14 }, (_, i) => `  if (d === ${i}) return ${i};`).join('\n')}\n  return 0;\n}\nexport function other() {}\n`);
+    ok(has(findings(root), 'refactor', 'src/domain/due.js'), '基準より点数が悪くなったファイルが出る');
+    w('docs/refactor-baseline.json', JSON.stringify({ files: { 'src/domain/due.js': 99 } }));
+    ok(!has(findings(root), 'refactor'), '基準の中なら出ない');
     // 出し方
     const list = [{ check: 'domain', msg: 'a' }, { check: 'coverage', msg: 'b' }];
     let j = judge(list, { mode: 'warn', strict: ['domain'] });

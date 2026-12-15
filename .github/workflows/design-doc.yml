@@ -48,6 +48,7 @@ jobs:
           sparse-checkout: |
             scripts/design-doc.mjs
             scripts/dev-quality.mjs
+            scripts/refactor-scan.mjs
             template/docs
             repos.txt
       # カバレッジを測るのに、リポジトリの版の Node を使う（--test-coverage-* は Node 22 から）
