@@ -1,0 +1,16 @@
+name: Health ping
+
+# PC の見張り（scripts/health-watch.mjs。PC で6時間ごと）が動くたびに起こす、何もしない印。
+# Actions の見張り（health-watch.yml）が、この印の最後の成功が36時間より古ければ「PC の見張りが止まっている」と Issue にする（見張りの見張り）。
+# 公開リポジトリなので無料。何も読まず・何も書かない。
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "PC の見張りが動いた $(date -u +%FT%TZ)"

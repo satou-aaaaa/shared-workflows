@@ -46,6 +46,7 @@ node scripts/check-ci-load.mjs
 node scripts/ci-failure-sweep.mjs --self-test
 node scripts/research-weekly.mjs --self-test
 node scripts/actions-usage.mjs --self-test
+node scripts/health-watch.mjs --self-test
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
 node scripts/check-research-next.mjs
