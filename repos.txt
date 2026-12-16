@@ -95,6 +95,7 @@ kabu-news game
 kaden-anzen game
 kaden-sutekata game
 kagaku-henka game
+kaireki-yomi game
 kaisha-kigen game
 kaji-mamoru game
 kakazan-monosashi game
