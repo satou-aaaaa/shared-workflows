@@ -132,6 +132,7 @@ kippu-10 game
 kisetsu-tenki game
 kitai-ate game
 kitte-ikura game
+koedo-checks private # 小江戸ゲーム部のまとめ検査の写し
 kokkai-nissu game
 kokki-shuto game
 kokoku-minuki game
