@@ -18,5 +18,5 @@
 
 ## 対策
 - [ ] 直す: E: に数十 GB の空きを作る → `wsl --shutdown` → 起動 → 必要なら e2fsck → `start-repo-runners.sh`（担当: satou さんの許可が要る削除を含むため朝のカード、期限: 2026-12-16）
-- [x] 防ぐ: `ci-selfhost/wd/disk-guard.ps1`（E: の空き20GB未満と WSL への書き込み失敗を見つけて、ログ・旗ファイル・Issue に残す）を共有フォルダに用意した（`ci-selfhost/wd/disk-guard.ps1`。手順は incident の「見つける」）
+- [x] 防ぐ: `ci-selfhost/disk-guard.ps1`（E: の空き20GB未満と WSL への書き込み失敗を見つけて、ログ・旗ファイル・Issue に残す）を共有フォルダに用意した（`ci-selfhost/disk-guard.ps1`。手順は incident の「見つける」）
 - [ ] 見つける: watchdog.ps1 の最後に disk-guard.ps1 を呼ぶ1行を足し、DryRun で確かめる（担当: PC 上の作業セッション、期限: 2026-12-18）
