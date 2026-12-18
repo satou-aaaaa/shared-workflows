@@ -46,6 +46,15 @@ try {
     await ctx.close();
   }
   {
+    // 設定の画面を開いたまま別のタブで設定が変わったら、画面のチェックも今の設定に合わせる（zoyozei-ikura #1・hakumei-yomi #1 の CodeRabbit。#385）
+    const { ctx, page } = await open({ read: false });
+    await page.click('[data-a11y-open]');
+    await page.evaluate(() => { localStorage.setItem('a11y-v1', JSON.stringify({ read: true })); dispatchEvent(new StorageEvent('storage', { key: 'a11y-v1', newValue: localStorage.getItem('a11y-v1') })); });
+    await page.waitForTimeout(100);
+    ok('1. 設定の画面を開いたまま別のタブで「読みやすい文字」が入ったら、画面のチェックも合う', await page.isChecked('dialog.a11y-dlg input[data-k="read"]'));
+    await ctx.close();
+  }
+  {
     const { ctx, page } = await open({ calm: false });
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(100);
     ok('1. 自分で「動きを減らす」を切っていたら、端末の設定を変えても入れない', !(await calm(page)));
