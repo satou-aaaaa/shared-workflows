@@ -84,7 +84,7 @@ jobs:
             else
               # 候補にしてから消すまでのあいだに同じブランチへ push されたら、新しい先端ごと消してしまう。消す直前にもう一度先端を見て、変わっていたら残す
               # （GitHub の削除 API は「この SHA のときだけ」という条件を渡せないので、見直しで間をできるだけ縮める。kaden-anzen #1・kaji-mamoru #1 の CodeRabbit）
-              now=$(gh api "repos/$R/git/ref/heads/$b" --jq .object.sha 2>/dev/null || true)
+              now=$(gh api "repos/$R/git/ref/heads/$b" --jq .object.sha 2>/dev/null) || now=""
               if [ "$now" != "$sha" ]; then kept=$((kept+1)); echo "- 残した（候補にしたあとに先端が動いた、または見つからない）: \`$b\`" >> "$GITHUB_STEP_SUMMARY"; continue; fi
               gh api -X DELETE "repos/$R/git/refs/heads/$b" >/dev/null
               echo "- 消した: \`$b\`（最後のコミット $d）" >> "$GITHUB_STEP_SUMMARY"
