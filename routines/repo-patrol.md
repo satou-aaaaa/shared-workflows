@@ -157,6 +157,7 @@ A. **新しい対象の自動検出**（毎回。軽い比較だけ）: チー�
      - uruu-yomi: data.js（うるう年の決まり・改暦）に触れる PR は、国立天文台 暦Wiki（URL は data.js の SRC）と QA の判定・表（RULE・FACT）と照らす。閏月・うるう秒は足さない。
      - yohou-kotoba: data.js（時間・雨・風・気温・雲の量・一時/時々/のち・降水確率の答え）に触れる PR は、src の気象庁「予報用語」と照らす。
      - youto-chiiki: data.js（用途地域の目的・建てられるもの）に触れる PR は、e-Gov の都市計画法 第9条・建築基準法 別表第二と照らす。
+     - nanajuniko-yomi: data.js（72候の名前・よみ・節気の位置）に触れる PR は、国立天文台 暦Wiki「七十二候」（URL は data.js の SRC）と QA の `TABLE` と照らす。ページに無い意味・新暦の日付は足さない。
      - zassetsu-yomi: data.js（雑節の決め方・手がかり）に触れる PR は、国立天文台 暦Wiki「雑節とは？」（URL は data.js の SRC）と QA の表（ANS・WHY・CLUE・FACT）と照らす。ページに無い雑節（大祓など）は足さない。
      - zeikin-nanizei: data.js（税の名前・納め先・場面）に触れる PR は、財務省「税の種類に関する資料」と e-Gov の税法の条文、QA の税の表（TB）と照らす。税制改正（毎年4月ごろ）で名前や国・地方の分け方が変わっていないか見る。
      - zeimu-kigen: data.js（期限）に触れる PR は、e-Gov の国税通則法（337AC0000000066）・所得税法・相続税法などの今の条文と照らし、qa/run.mjs の別の表も同じに直す。
