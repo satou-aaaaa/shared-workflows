@@ -40,7 +40,7 @@
 //      コントラストが足りず、写しの QA が落ちた。写す部品のコメントからゲームの名前を外した（写し元の名前が残らない検査にかかった）
 //      （incidents/2026-11-30-template-sync-red.md）
 //  12: 2026-12-18 画面（#dex など）をブラウザの「進む」で開き直したあとも、画面の「もどる」ボタンは history.back で戻る（置き換えて同じホームを重ねていた。
-//      Core.screens の onPop で、# が画面の名前なら pushed を立てる。life-mikata #1・shared-workflows #549 の CodeRabbit）
+//      Core.screens の onPop で、# が画面の名前なら pushed を立てる。新作の PR の CodeRabbit。shared-workflows #549）
 // 決まり: 外へ通信しない。ゲームの関数の名前（toast・buzz など）は上書きしない（Core.toast などで呼ぶ）。
 (function () {
   "use strict";
