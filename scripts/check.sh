@@ -33,6 +33,7 @@ node scripts/check-exit-codes.mjs
 node template/qa/depth-check.mjs template/depth.js
 node scripts/check-template-watch.mjs
 node scripts/check-sw-check.mjs
+node scripts/check-coderabbit-copies.mjs
 node scripts/check-game-patterns.mjs
 node scripts/game-ja.mjs --self-test
 node scripts/game-fun.mjs --self-test
