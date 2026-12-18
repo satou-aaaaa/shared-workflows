@@ -24,11 +24,11 @@
 | dare-bensho | 2026-12-11 | dare-bensho#25（週1・12/11） |
 | dashisugi-check | 2026-12-11 | dashisugi-check#34（週1・12/11） |
 | dema-tashikame | 2026-12-11 | dema-tashikame#38（週1・12/11） |
-| denki-kairo |  |  |
-| denkidai-ikura |  |  |
-| dento-kogei |  |  |
-| doubutsu-nakama |  |  |
-| ekisei-yomi |  |  |
+| denki-kairo | 2026-12-18 | denki-kairo#27（週1・12/18。「いちばん少ない導線は」） |
+| denkidai-ikura | 2026-12-18 | 直す所なし（週1・12/18） |
+| dento-kogei | 2026-12-18 | dento-kogei#37（週1・12/18。数の問題の説明が東京都固定） |
+| doubutsu-nakama | 2026-12-18 | 直す所なし（週1・12/18） |
+| ekisei-yomi | 2026-12-18 | 直す所なし（週1・12/18） |
 | endaka-enyasu |  |  |
 | energy-shurui |  |  |
 | funka-level |  |  |
