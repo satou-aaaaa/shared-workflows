@@ -16,6 +16,7 @@
 #  12. package.json にある Playwright を読み込めないと止まり、「✓」を出さない（版 7）
 #  14. .nvmrc が v22.1.0 の形でも読める・15. nvm install が失敗したら止まって知らせる・
 #  16. require では読めても import() で読めない Playwright（ESM の入口の欠け）で止まる・17. 2つ同時に動いても両方通る（版 10）
+#  22. alive() が「権限が無い」を動いているとみなす（pipefail）
 #  18〜19. 残ったロックを外す・動いているロックは外さない（版 11・12）・20. 外す人の札を取った1人だけが外し、npm ci を重ねない（版 13）
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -260,6 +261,24 @@ if (cd "$root" && node --input-type=module -e '
   process.exit(bad);
 ' >"$tmp/out" 2>&1); then ok "写すときの npm_dir：古い写しは package.json の所から決め、無ければ写さない"
 else ng "21. sync-template の makeSetup が npm_dir を取りちがえた"; fi
+
+# 22. alive()：ほかの人のプロセス（kill -0 が「Operation not permitted」で失敗する）は動いているとみなす。
+#     set -o pipefail のもとで `kill -0 … 2>&1 | grep -q` と書くと、kill の失敗が勝って必ず「止まった」になり、動いているロックを外してしまう
+#     （kenpo-shikumi #1・gairai-miwake #1 ほかの CodeRabbit。#329・#345）
+: > "$tmp/out"
+alive_def=$(grep -m1 '^alive()' "$root/template/scripts/setup.sh" || true)
+if [ -z "$alive_def" ]; then echo "template/scripts/setup.sh に alive() が無い" > "$tmp/out"; ng "22. alive() の定義を見つけられない"
+else
+  if bash -c 'set -euo pipefail
+    eval "$1"
+    kill() { echo "bash: kill: ($2) - Operation not permitted" >&2; return 1; }
+    alive 4242' _ "$alive_def" >"$tmp/out" 2>&1 \
+   && ! bash -c 'set -euo pipefail
+    eval "$1"
+    kill() { echo "bash: kill: ($2) - No such process" >&2; return 1; }
+    alive 4242' _ "$alive_def" >>"$tmp/out" 2>&1; then ok "alive()：権限が無くて kill できないプロセスは動いているとみなし、無いプロセスは止まったとみなす"
+  else ng "22. alive() が pipefail のもとで「権限が無い」を動いているとみなさない（または無いプロセスを動いているとみなす）"; fi
+fi
 
 [ "$bad" = 0 ] || { echo "✗ ひな形 template/scripts/setup.sh の検査が落ちた" >&2; exit 1; }
 echo "✓ ひな形の準備スクリプトの検査が通った"
