@@ -25,6 +25,10 @@ ok('template/transfer.js が外へ通信しない（fetch・XMLHttpRequest・Web
   const ctx = { window: {} }; ctx.window.window = ctx.window; vm.createContext(ctx.window); vm.runInContext(qr, ctx.window);
   const q = ctx.window.HKQR(0, 'L'); q.addData('https://example.test/#hk=HK1.abc.1', 'Byte'); q.make();
   ok('transfer-qr.js の HKQR で QR を作れる', q.getModuleCount() >= 21);
+  // MIT は「著作権表示とこの許諾文を、複製のすべてに含める」条件。許諾文の本文（全文）をファイルに入れる（kuji-kaigi・magnitude-yomi ほか #549・#721 の CodeRabbit）
+  ok('transfer-qr.js に qrcode-generator の MIT 許諾文の全文（Permission is hereby granted … AS IS）が入っている', /Permission is hereby granted, free of charge, to any person obtaining a copy/.test(qr) && /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND/.test(qr) && /Copyright \(c\) 2009 Kazuhiko Arase/.test(qr));
+  // QR の白い余白（quiet zone）は仕様で4モジュール（ISO/IEC 18004）。SVG の中に4つ分取る（2では読み取れない端末がある）
+  ok('QR の SVG の余白（m）が4モジュール', /var n = q\.getModuleCount\(\), m = 4,/.test(src));
 }
 ok('template/qa/transfer-check.mjs が checkTransfer を出している', /export async function checkTransfer\(/.test(qa));
 
@@ -333,8 +337,9 @@ function bootTab({ local, session = store(), game = 'kippu-10', keys = 'kippu-v1
     l.m.set('hk-sync:kippu-10', 'other');
     t.d.fire('win:storage', { key: 'hk-sync:kippu-10', newValue: 'other' });
     ok('保存に失敗したままの記録があるタブは、別のタブで入れ替えても自動で読み直さない', t.reloads.n === 0 && !!t.banner());
-    l.setItem('kippu-v1', '{"mine":2}');
+    const thrown1 = (() => { try { l.setItem('kippu-v1', '{"mine":2}'); return false; } catch { return true; } })();
     ok('そのタブの次の保存でも読み直さず、記録も書かない（帯で知らせる）', t.reloads.n === 0 && l.getItem('kippu-v1') === '{"a":1}');
+    ok('断った保存は成功として返さず、ゲームへ例外で返す（ゲームの手元の記録 mem を消させない。#388・#549・#721）', thrown1);
   } finally { t.restore(); }
   const l2 = new SpyStorage({ 'kippu-v1': '{"a":1}' });
   const t2 = bootTab({ local: l2 });
@@ -404,8 +409,10 @@ function bootTab({ local, session = store(), game = 'kippu-10', keys = 'kippu-v1
   const t = bootTab({ local: L2 });
   try {
     L2.m.set('hk-sync:kippu-10', fin); L2.m.set('kippu-v1', rec);
-    L2.setItem('kippu-v1', '{"old":1}');
+    let thrown2 = false;
+    try { L2.setItem('kippu-v1', '{"old":1}'); } catch { thrown2 = true; }
     ok('書き換えの途中で開いたタブは、書き換え終わったあと古い記録を保存できない（読み直す）', L2.getItem('kippu-v1') === rec && t.reloads.n === 1);
+    ok('書き換えの途中で開いたタブの断った保存も、成功として返さず例外で返す', thrown2);
   } finally { t.restore(); }
   // 入れ替えに失敗して記録が変わらなかったときは、2回目（.d）を書かず、番号を元に戻す
   const L3 = store({ 'kippu-v1': '{"old":1}', 'hk-sync:kippu-10': '1000.a' });
