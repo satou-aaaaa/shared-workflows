@@ -56,6 +56,9 @@ jobs:
       # branch-cleanup は消す直前に先端を見直す・dependabot-automerge は「自動マージしない」を見る（gh の作り物で動かす）
       - name: branch-cleanup・dependabot-automerge の手順
         run: node scripts/check-cleanup-dependabot.mjs
+      # sw.js の「追加で保存するファイル」の枠（EXTRA）：1つ取れなくても入れる・掃除で消さない・枠の無い古い写しでも動く（#278）
+      - name: sw.js の追加で保存するファイルの枠
+        run: node scripts/check-sw-extra.mjs
       # ヒント2で消した選び肢が戻る作り（hint:cut-moves）・読まれない星の表示（stars:role）を見分けるか（incidents/2026-11-07-hint-cut-comes-back.md）
       - name: ゲームの作りの見分け
         run: node scripts/check-game-patterns.mjs

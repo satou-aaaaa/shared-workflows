@@ -37,6 +37,13 @@ check('写す道具：枠のある sw.js は、枠の外の定数があっても
   check('写す道具：sw.js を写せるときは qa/sw-check.mjs も写す', plan(g).some((x) => x.path === 'qa/sw-check.mjs'));
   rmSync(g, { recursive: true, force: true });
 }
+// put の完了を待たずに waitUntil を終える sw.js（保存が間に合わず残らない）を見分ける（kansen-yobo #1・life-mikata #1 の CodeRabbit）
+{
+  const tplSw = readFileSync(new URL('../template/sw.js', import.meta.url), 'utf8');
+  const noAwait = tplSw.replace('return caches.open(CACHE).then((c) => c.put(url.pathname, make())).catch(() => {}).then(done);', 'caches.open(CACHE).then((c) => c.put(url.pathname, make())).catch(() => {}); return done();');
+  const r = noAwait === tplSw ? null : await checkSwStall(noAwait);
+  check('put の完了を待たずに waitUntil を終える sw.js は落ちる（longKept）', !!r && !r.ok && r.longKept !== true, r);
+}
 check('前の sw.js（本文を読む前に切り替えを外す）は落ちる', !bad.ok && bad.stalled !== 'cached-page', bad);
 check('切り替えが20秒の sw.js は落ちる（4秒を見る）', !slow.ok, slow);
 if (ng) process.exit(1);
