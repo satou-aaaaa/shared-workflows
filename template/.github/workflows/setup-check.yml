@@ -4,6 +4,8 @@ name: Setup check
 # 準備に関わるファイルを変えた PR と、月1回（外の変化で壊れていないか）に動く。
 on:
   pull_request:
+    # 下書きを外したときにも動かす（下書きのあいだに検査が終わると自動マージが見送られ、外しても判定し直されない。#534）
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - scripts/setup.sh
       - .nvmrc

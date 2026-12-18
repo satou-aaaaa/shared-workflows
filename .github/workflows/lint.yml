@@ -56,6 +56,9 @@ jobs:
       # ひな形の写しを、ゲームの PR の CodeRabbit に読ませない設定が消えていないか（incidents/2026-12-18-template-copy-review-pileup.md）
       - name: ひな形の写しのレビュー除外
         run: node scripts/check-coderabbit-copies.mjs
+      # 下書きを外したときにも QA・Setup check・Secret scan が動くか（自動マージの判定し直し）
+      - name: ひな形の検査の起動条件
+        run: node scripts/check-template-triggers.mjs
       # branch-cleanup は消す直前に先端を見直す・dependabot-automerge は「自動マージしない」を見る（gh の作り物で動かす）
       - name: branch-cleanup・dependabot-automerge の手順
         run: node scripts/check-cleanup-dependabot.mjs
