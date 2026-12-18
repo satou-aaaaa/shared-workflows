@@ -20,9 +20,24 @@ reviews:
   suggested_reviewers: false
   auto_review:
     enabled: true
+    # 既定は5：5回レビューしたあとのコミットは自動では読まれなくなる。ゲームの PR は修正を重ねるので止めない（0 = 止めない。2026-12-18 #345）
+    auto_pause_after_reviewed_commits: 0
     # エージェントは下書きで作業するので、下書きのうちに見てもらう
     drafts: true
-  path_filters: []
+  # ひな形の写し（ゲームでは直さず shared-workflows の template/ で直して全部へ配るファイル）は、ゲームの PR では読ませない。
+  # ゲームの PR で指摘が出ても直せず、同じ指摘が新作ごとに shared-workflows の Issue へ溜まっていた（incidents/2026-12-18-template-copy-review-pileup.md）。
+  # 写しの正は shared-workflows の PR で読まれる。sw.js は game:begin〜game:end の中がゲームのものなので除かない。
+  # 見やすさ・共通部品・保存の部品は index.html の中の写しなのでファイルでは除けない（ひな形の側の PR で見る）
+  path_filters:
+    - "!transfer.js"
+    - "!transfer-qr.js"
+    - "!depth.js"
+    - "!qa/a11y.mjs"
+    - "!qa/transfer-check.mjs"
+    - "!qa/core-check.mjs"
+    - "!qa/sw-check.mjs"
+    - "!qa/depth-check.mjs"
+    - "!scripts/setup.sh"
   path_instructions:
     - path: "**"
       instructions: |
