@@ -104,6 +104,15 @@ try {
     await page.click('#go-cal'); await page.waitForTimeout(100);
     await page.click('#back'); await page.waitForTimeout(200);
     ok('画面の「もどる」ボタンでホームへ戻ると、履歴が増えない（次の「戻る」で画面が出直さない）', (await h1()) === 'ホーム' && !/#./.test(page.url()) && (await page.evaluate(() => history.length)) <= len0 + 1);
+    // 「戻る」で戻ったあとブラウザの「進む」で画面へ入り直し、画面の「もどる」ボタンでホームへ戻る。
+    // 進むで入った画面も、ホームの次の履歴（置き換えでなく history.back で戻る）として覚えていること（重なったホームを履歴に残さない。#549・life-mikata #1 の CodeRabbit）
+    await page.click('#go-dex'); await page.waitForTimeout(100);
+    await page.goBack(); await page.waitForTimeout(150);
+    await page.goForward(); await page.waitForTimeout(150);
+    ok('「戻る」のあとブラウザの「進む」で帳へ入り直せる', (await h1()) === '帳' && page.url().endsWith('#dex'));
+    await page.click('#back'); await page.waitForTimeout(200);
+    const at = await page.evaluate(() => (window.navigation && navigation.currentEntry ? navigation.currentEntry.index : -1));
+    ok('「進む」で入った画面の「もどる」ボタンも、履歴を戻る（置き換えて同じホームを重ねない）', (await h1()) === 'ホーム' && !/#./.test(page.url()) && at === 0);
     await page.click('#go-dex'); await page.waitForTimeout(100);
     await page.evaluate(() => { location.hash = 'constructor'; }); await page.waitForTimeout(150);
     ok('# が Object の名前（#constructor）でも、その関数を呼ばずにホームへ', (await h1()) === 'ホーム');

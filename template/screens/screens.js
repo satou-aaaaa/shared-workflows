@@ -90,7 +90,8 @@
       if (foreign()) return;
       const h = hashName();
       const own = !!h && views.has(h);
-      if (!own) pushed = false;
+      // 「進む」で画面へ入ったときも、ホームの次の履歴に入っているので、画面から戻るときは history.back にする（置き換えて同じホームを重ねない）
+      pushed = own;
       // CodeQL js/unvalidated-dynamic-method-call：# から選んだものは has で確かめ、関数かどうかも見てから呼ぶ
       const fn = own ? views.get(h) : homeFn;
       quiet = true;
