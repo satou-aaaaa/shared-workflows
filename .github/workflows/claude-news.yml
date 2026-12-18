@@ -1,8 +1,8 @@
 name: Claude news
 
-# Claude Code の新機能（公式 changelog の「Added」）を毎週 Issue 1件にまとめる（Claude は使わない）。
+# Claude Code の新機能（公式 changelog の「Added」）と Anthropic の発信（claude.dev ブログ・claude.com の記事・engineering）を毎週 Issue 1件にまとめる（Claude は使わない）。
 # 見分け方は scripts/claude-news.mjs、読む回は routines/routine-review.md の 9（週次の見直し）。
-# 公開の changelog を読むだけ。GitHub の API は Issue の読み書きだけ（数回）。
+# 公開の changelog・RSS・ページを読むだけ。GitHub の API は Issue の読み書きだけ（数回）。
 on:
   schedule:
     # 毎週金曜 05:23 JST（= 木曜 20:23 UTC）。土曜 9:53 JST の見直しの回の前に出す

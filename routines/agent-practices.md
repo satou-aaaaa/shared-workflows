@@ -28,6 +28,7 @@
 
 ## 定期的に見る出典
 
+0. Anthropic 自身の発信（毎週金曜に `claude-news.yml` が Issue「Claude Code の新機能（週次）」へ自動で並べる。出典の一覧は `scripts/claude-news.mjs` の `FEEDS`）: [claude.dev ブログ](https://claude.dev/blog)（RSS `https://claude.dev/rss.xml`。Playbooks など開発者の記事）・[claude.com の記事](https://claude.com/resources/articles)（RSS `https://claude.com/blog/rss.xml`）・[Anthropic Engineering](https://www.anthropic.com/engineering)。出典を足すときは `FEEDS` に1行足す
 1. Claude Code の公式ドキュメント: [Best practices](https://code.claude.com/docs/en/best-practices) と [changelog](https://code.claude.com/docs/en/changelog)（新機能で、今の決まりを置き換えられるものがないか）
 2. Anthropic の技術ブログ（[anthropic.com/engineering](https://www.anthropic.com/engineering)）の新しい記事
 3. 実務家の記事（例: [Simon Willison](https://simonwillison.net/tags/coding-agents/)）を検索で1〜2本
@@ -44,3 +45,4 @@
 | 2026-11-28 | Claude Code changelog 2.1.332 まで（11/21 は道具が無く飛ばした分も含む） | 変更なし（直し中心。MCP サーバーから来るスキル（beta）と、スキルの中のシェルを止められる `PreSkillShellCommand` フックが入った。今の決まりを置き換えるものは無し） |
 | 2026-12-05 | Claude Code changelog 2.1.337 まで | 変更なし（直し中心。動いているスキルを背景に回す「Run in background」、上限中のクラウドの会話が通知ごとに断られる要求を送る不具合の直し。今の決まりを置き換えるものは無い） |
 | 2026-12-11 | 公式の Code Mode 解説・changelog 2.1.345 まで・Claude Code What's new | 変更なし。Code Mode は実験機能（`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`、端末の対話セッションのみ。クラウド・Desktop・`-p` では使えない）なので定期実行には使えない。代わりに新機能の一覧を `claude-news.yml` で自動化した |
+| 2026-12-18 | claude.dev「Rethinking Claude Code best practices」(Lydia Hallie, 12-16)。satou さんの依頼「Anthropic の発信を定期的に調べる」 | 記事の中身の取り入れは別スレッド（Stop フック・deny・REVIEW.md）。ここでは調べる仕組みを広げた: claude-news.mjs が claude.dev・claude.com の RSS と engineering ページも毎週 Issue に並べる |
