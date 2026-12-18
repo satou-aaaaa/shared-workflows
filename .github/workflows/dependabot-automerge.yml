@@ -25,7 +25,15 @@ jobs:
           github-token: ${{ github.token }}
       - name: patch/minor 更新の自動マージを予約
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          # ラベル「自動マージしない」が付いた PR は予約しない。予約したあとに付けられたら（labeled で呼ばれる）予約を外す
+          # （前はラベルを見ずに予約し、付けても外れなかった。#549・#311 の CodeRabbit）
+          if jq -e 'index("自動マージしない")' <<<"$LABELS" >/dev/null; then
+            gh pr merge --disable-auto "$PR_URL" || true
+          else
+            gh pr merge --auto --squash "$PR_URL"
+          fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
