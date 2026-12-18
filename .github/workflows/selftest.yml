@@ -8,6 +8,7 @@ name: Selftest
 # - 画面の検査（ui-check.mjs）を、基準どおりの見本と、ボタンを足した・はみ出した見本に当てる
 # - ページの分け方（U10〜U12）と画面の切り替え（Core.screens）を、分けた見本・ペライチの見本に当てる
 # - 見やすさの検査（template/qa/a11y.mjs）のコントラストの測り方を、薄い字・濃い字の見本に当てる
+# - 見やすさの検査の字間 0.12em が実際に効く（scripts/check-a11y-spacing.mjs）
 # - 見やすさの設定のひな形（template/a11y/a11y.html）が、開いたあとの端末の設定の変更・保存の失敗のあとの変更を正しく扱うか
 # 考え方: 全体に出す前に一部で試す（Google SRE Workbook「Canarying Releases」 https://sre.google/workbook/canarying-releases/ ）
 on:
@@ -196,6 +197,13 @@ jobs:
           export CHROME_PATH
           CHROME_PATH=$(command -v google-chrome || command -v chromium)
           node scripts/check-a11y-contrast.mjs
+      # 検査用の字間 0.12em が見やすさの設定の !important に負けず実際に効くか（#385）
+      - name: 見やすさの検査（template/qa/a11y.mjs）の字間 0.12em が効くか
+        run: |
+          set -euo pipefail
+          export CHROME_PATH
+          CHROME_PATH=$(command -v google-chrome || command -v chromium)
+          node scripts/check-a11y-spacing.mjs
       # 見やすさの設定のひな形が、開いたあとの端末の設定の変更・保存の失敗のあとの変更を正しく扱うか（2026-11-17 hatsuden-kurabe #1・nenkin-shikumi #1 の CodeRabbit）
       - name: 見やすさの設定（template/a11y/a11y.html）の動き
         run: |

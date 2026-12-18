@@ -56,6 +56,9 @@ jobs:
       # ひな形の写しを、ゲームの PR の CodeRabbit に読ませない設定が消えていないか（incidents/2026-12-18-template-copy-review-pileup.md）
       - name: ひな形の写しのレビュー除外
         run: node scripts/check-coderabbit-copies.mjs
+      # sw.js の「追加で保存するファイル」の枠（EXTRA）：1つ取れなくても入れる・掃除で消さない・枠の無い古い写しでも動く（#278）
+      - name: sw.js の追加で保存するファイルの枠
+        run: node scripts/check-sw-extra.mjs
       # ヒント2で消した選び肢が戻る作り（hint:cut-moves）・読まれない星の表示（stars:role）を見分けるか（incidents/2026-11-07-hint-cut-comes-back.md）
       - name: ゲームの作りの見分け
         run: node scripts/check-game-patterns.mjs
