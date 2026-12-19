@@ -30,7 +30,6 @@ jobs:
           - https://hyoka.coedoworks.com/api/cron/daily
           # 退会した個人会員への削除の知らせと、30日たった会員のデータの削除（coedo-kit ADR-0015）
           - https://sakiyomi.coedoworks.com/api/cron/daily
-          - https://manga.coedoworks.com/api/cron/daily
           # 助成金・納付金の期限のお知らせ・締切を過ぎた募集を閉じる・保存期間を過ぎた応募の削除（skill-saiyo。Cloudflare の定期実行は使わない）
           - https://saiyo.coedoworks.com/api/cron/daily
     steps:
@@ -40,7 +39,11 @@ jobs:
         run: |
           set -euo pipefail
           for i in 1 2 3 4 5; do
-            body=$(curl -fsS --retry 3 --retry-all-errors --max-time 60 -X POST "$URL")
+            # 410 Gone は「サービスを終了した」印（例：コエド漫画 2026-12-09）。赤にせず、飛ばしたことを書く。ほかの失敗（404・5xx・つながらない）は今までどおり赤
+            code=$(curl -sS --retry 3 --retry-all-errors --max-time 60 -o body.json -w '%{http_code}' -X POST "$URL")
+            if [ "$code" = "410" ]; then echo "::notice::$URL は 410（終了したサービス）なので飛ばした"; break; fi
+            [ "$code" = "200" ] || { echo "::error::$URL が $code"; cat body.json; exit 1; }
+            body=$(cat body.json)
             echo "$i: $body"
             more=$(printf '%s' "$body" | jq -r '.more // 0')
             [ "$more" -gt 0 ] || break
