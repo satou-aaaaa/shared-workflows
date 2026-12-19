@@ -119,6 +119,8 @@ jobs:
         run: node scripts/service-backlog.mjs --self-test
       - name: 毎朝のお知らせ（service-daily）の形
         run: node scripts/check-service-daily.mjs
+      - name: PC ランナーの見張り（runner-guard）の試験
+        run: bash ci-selfhost/runner-guard.sh --self-test
       # PR が赤のとき、原因の行だけを取り出す（routines/pr.md）
       - name: 赤い検査の原因の取り出し
         run: node scripts/ci-errors.mjs --self-test
