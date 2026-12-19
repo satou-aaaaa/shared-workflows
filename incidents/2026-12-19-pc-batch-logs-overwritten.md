@@ -18,4 +18,4 @@
 ## 対策
 - [x] 見つける: `batch_run.py` でタスクを包み、毎回のログ・`実行の一覧.csv`・`失敗の一覧.csv`（原因の分類つき）を `_checks\batch_logs\` に残す。途中で止まった回は次の回が見つける。登録し直しても包み直す（koedo-checks #31）
 - [x] 見つける: `test_batch_run.py` で、落ちた回のエラー・終了コード 0 の NG・途中で止まった回が残ることを見る。PC では 12/19 13:35 の枠切れの失敗が一覧に残った（koedo-checks #31）
-- [ ] 見つける: 自動アップのタスク（koedo_pc_upload）も包む（担当: PC 作業のスレッド、期限: 2026-12-20）
+- [x] 見つける: 自動アップのタスク（koedo_pc_upload）も包んだ（2026-12-19 17:16、koedo-checks #31 の install_pc_batch_log.ps1）
