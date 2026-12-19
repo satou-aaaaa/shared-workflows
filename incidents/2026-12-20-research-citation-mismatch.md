@@ -1,6 +1,6 @@
 # さきよみのページに、研究の出典（論文名・年）を取り違えて書いていた
 
-- 種類: 内容の誤り
+- 種類: 検査の見逃し
 - 場所: yosoku-game `public/index.html` の「予想のコツ」の注
 - 気づいた人: AI（12/20 研究を参考にした機能の出典を集めて、原典の要旨で確かめたとき）
 - 影響: 公開ページに「Mellers ら 2015」の論文に 6〜11% の数字があるように書いていた。数字は別の論文（Judgment and Decision Making、2016）のものだった。
@@ -17,4 +17,4 @@
 ## 対策
 - [x] 直す: 書名と年を正しく直し、試験で「Mellers ら 2015」を禁止した（yosoku-game #67）
 - [x] 防ぐ: 研究にもとづく機能は coedoworks-site の台帳 `tools/research-basis.mjs` に一か所で書き、機能・研究・限界・https の出典・確かめ方（checked）が揃わないと落ちる（coedoworks-site #38 の `test/research.test.js`）
-- [x] 見つける: 台帳の確かめ方に日付と確かめた場所（要旨・本文）を必ず書く。確かめられなかった数字は載せない（台帳の冒頭の決まり）
+- [x] 見つける: 台帳の各項目に確かめ方（日付と、要旨か本文か）を必ず書き、無いと落ちる（coedoworks-site #38 の `tools/research-basis.mjs` 冒頭の決まりと `test/research.test.js`）

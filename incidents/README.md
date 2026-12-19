@@ -82,6 +82,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-19 | 検査の見逃し | [自動アップの前に予約を読み直す部品が、入れてから一度も読めていなかった（yt_api が見つからない）](2026-12-19-verify-first-module-missing.md) | 対策済み |
 | 2026-12-19 | 検査の見逃し | [守りの検査（Security probe）が、終了したサービスで毎週赤になり、ZAP は動かないまま続いていた](2026-12-19-security-probe-silent-zap-and-closed-service.md) | 対策済み |
 | 2026-12-19 | 検査の見逃し | [PC のバッチの失敗の通知が電源オンのたびに出ていたのに、くわしいログが残っておらず後から調べられなかった](2026-12-19-pc-batch-logs-overwritten.md) | 対策済み |
+| 2026-12-20 | 検査の見逃し | [さきよみのページに、研究の出典（論文名・年）を取り違えて書いていた](2026-12-20-research-citation-mismatch.md) | 対策済み |
 | 2026-12-19 | 手順の抜け | [自動アップを1日4回に直したのに、PC のタスクは1週間 17:23 の1回だけで、朝の回が一度も動いていなかった](2026-12-19-upload-task-not-reregistered.md) | 対策済み |
 | 2026-12-19 | 検査の見逃し | [毎朝のお知らせ（Service daily）が、終了したサービスのせいで6日続けて赤だった](2026-12-19-service-daily-closed-service.md) | 対策済み |
 | 2026-12-19 | 検査の見逃し | [控えの見張り（Watch backup）が、チェックアウトの設定ミスで毎日失敗していた](2026-12-19-watch-backup-sparse-cone.md) | 対策済み |
