@@ -42,6 +42,7 @@
 - 非公開 repo だけ。公開 repo には付けない（フォーク PR で PC のコードが動くため）。呼ぶ側は `with: runner: ${{ vars.CI_RUNNER || '"ubuntu-latest"' }}`、変数 CI_RUNNER は `["self-hosted","coedo-linux"]`。消せば GitHub の機械に戻る。
 - 登録は PC の `E:\wsl\setup-private-runners.sh`（satou さんの短期トークンが要る）。ランナーごとにキャッシュ・PATH を分ける（incidents/2026-12-10-self-hosted-runner-shared-cache.md）。
 - 登録したら、先に check を1本回して通ってから変数を入れる。
+- PC が止まっていた・ランナーが動いているのに仕事を取らないときの自動の直し：`ci-selfhost/runner-guard.sh`（待ちが20分を超えたら Listener を止めて start-repo-runners.sh に起こし直させる／GitHub が24時間で取り消した実行を、枝の先頭が同じものだけ1回やり直す）。PC の watchdog.ps1 の `start-repo-runners.sh` の次の行で `bash /mnt/e/wsl/runner-guard.sh` を呼ぶ（PC のファイルなので satou さんの手で1回入れる）。
 
 ## 完了条件
 - Issue「Actions の無料枠」が閉じている（次の朝の Actions usage が下がったのを見て閉じる）か、月末の見込みが 100% 未満。
