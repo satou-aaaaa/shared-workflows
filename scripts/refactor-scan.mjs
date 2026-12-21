@@ -13,13 +13,13 @@
 // 設定（任意）: docs/design/quality.json の "refactor": {"max_complexity":10,"max_fn_lines":60,"max_depth":4,"dup_window":6,"include":["src/","public/"]}
 // 出典: Martin Fowler『Refactoring 第2版』（ふるまいを変えずに構造を直す・小さな歩幅・試験が前提）／
 //   McCabe「A Complexity Measure」1976（循環的複雑度）／Adam Tornhill『Software Design X-Rays』（変更が多い所×複雑な所を先に直す）。
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { symlinkSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const DEFAULTS = { max_complexity: 10, max_fn_lines: 60, max_depth: 4, dup_window: 6, include: ['src/', 'public/'] };
-const SKIP_DIR = new Set(['node_modules', '.git', '.tools', 'coverage', 'dist', 'test', 'tests', 'qa', 'vendor']);
+const SKIP_DIR = new Set(['node_modules', '.git', '.tools', '.shared-workflows', 'coverage', 'dist', 'test', 'tests', 'qa', 'vendor']);
 const NOT_FN = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'return', 'function']);
 
 // コメントと文字列の中身を空白にする（行の数は変えない）
@@ -110,8 +110,10 @@ export function score(f, cfg, cov, dup) {
 function walk(dir, root, include, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    const st = statSync(p);
-    if (st.isDirectory()) { if (!SKIP_DIR.has(name)) walk(p, root, include, out); }
+    if (SKIP_DIR.has(name)) continue;
+    let st;
+    try { st = statSync(p); } catch { continue; } // 切れたシンボリックリンクで止まらない（2026-12-21 の incident）
+    if (st.isDirectory()) { walk(p, root, include, out); }
     else if (/\.(m?js)$/.test(name) && !/\.min\.|\.test\./.test(name)) {
       const rel = relative(root, p).replace(/\\/g, '/');
       if (include.some((x) => rel.startsWith(x))) out.push(rel);
@@ -186,8 +188,11 @@ function selfTest() {
     w('src/big.js', big);
     w('src/small.js', 'export const f = (x) => {\n  return x;\n};\n');
     w('test/big.test.js', big.replace(/big/g, 'big2'));
+    // 切れたシンボリックリンクと .shared-workflows/（CI が検査部品を置く所）は読まずに飛ばす
+    symlinkSync(join(root, 'nowhere'), join(root, 'src/dangling'));
+    w('.shared-workflows/scripts/x.js', big);
     let r = scan(root);
-    ok(r.rows.length === 2, 'test/ は数えない');
+    ok(r.rows.length === 2, 'test/・.shared-workflows/・切れたリンクは数えない（落ちない）');
     ok(r.rows[0].path === 'src/big.js' && r.rows[0].score === 5 && r.rows[1].score === 0, `複雑さ15→点数5: ${JSON.stringify(r.rows.map((x) => [x.path, x.score]))}`);
     const base = { files: Object.fromEntries(r.rows.map((x) => [x.path, x.score])) };
     ok(regressions(r.rows, base).length === 0, '同じなら悪化なし');
