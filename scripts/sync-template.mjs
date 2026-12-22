@@ -27,7 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { roundSizes } from './game-patterns.mjs';
-import { rotate as hardRotate, rotateQa, rotateAgents } from './hard-rotate.mjs';
+import { rotate as hardRotate, rotateQa, rotateAgents, fromOf } from './hard-rotate.mjs';
 import { LEGACY_LOADS } from './store-legacy.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template');
@@ -486,6 +486,7 @@ export const hardBatch = () => { try { return readFileSync(join(T, '..', 'script
 
 export function plan(dir) {
   const inHardBatch = hardBatch().includes(basename(resolve(dir)));
+  const hardFrom = () => fromOf(existsSync(join(dir, 'qa/run.mjs')) ? readFileSync(join(dir, 'qa/run.mjs'), 'utf8') : '');
   const has = (p) => existsSync(join(dir, p));
   const read = (p) => readFileSync(join(dir, p), 'utf8');
   const out = [];
@@ -496,7 +497,7 @@ export function plan(dir) {
   const firstOn = has('index.html') && A11Y.test(read('index.html')) && FIRST_PLAY.test(migrateFirstPlay(migrateStore(migrateCore(read('index.html')))));
   // ホームの「文字 あ あ あ」を消すゲームは、QA の押す所も替える（dropFsRow と組）
   const fsDrop = has('index.html') && A11Y.test(read('index.html')) && dropFsRow(read('index.html')) !== read('index.html');
-  const hardQa = (x) => (inHardBatch && has('data.js') && hardRotate(read('data.js')).state !== 'manual' ? rotateQa(x) ?? x : x);
+  const hardQa = (x) => (inHardBatch && has('data.js') && hardRotate(read('data.js')).state !== 'manual' ? rotateQa(x, hardFrom()) ?? x : x);
   if (has('qa/run.mjs')) want('qa/run.mjs', hardQa(ownQa(shareQa((fsDrop ? dropFsRowQa : (x) => x)(migrateFsQa((firstOn ? migrateFirstQa : (x) => x)(roundSizes(read('qa/run.mjs')))))))), firstOn ? '押せる所の 44px を丸めてくらべる・はじめての練習の形・X の公式のリンク・写しの言葉を外して見る' : '押せる所の 44px を丸めてくらべる・X の公式のリンク・写しの言葉を外して見る');
   // sw.js を写せない（独自の働きがある）ゲームには、ひな形の sw.js を前にした sw の検査も写さない。写すと QA が「FLAGS が無い」などで落ちる
   // （2026-11-17 kokki-shuto。incidents/2026-11-17-sw-migration-drops-extras.md）
@@ -538,8 +539,8 @@ export function plan(dir) {
     else if (next === null) out.push({ path: 'sw.js', next: null, note: stuckNote });
     else want('sw.js', next);
   }
-  if (inHardBatch && has('AGENTS.md') && has('data.js') && hardRotate(read('data.js')).state === 'ok') want('AGENTS.md', rotateAgents(read('AGENTS.md')), '上級を回して選ぶ形にしたので、AGENTS.md に1行');
-  if (has('data.js')) want('data.js', migrateParts(inHardBatch ? (() => { const r = hardRotate(read('data.js')); return r.state === 'ok' ? r.out : read('data.js'); })() : read('data.js'), 'data'), '決まった乱数（template/parts/data。1字も同じものだけ）');
+  if (inHardBatch && has('AGENTS.md') && has('data.js') && hardRotate(read('data.js')).state === 'ok') want('AGENTS.md', rotateAgents(read('AGENTS.md'), hardFrom()), '上級を回して選ぶ形にしたので、AGENTS.md に1行');
+  if (has('data.js')) want('data.js', migrateParts(inHardBatch ? (() => { const r = hardRotate(read('data.js'), hardFrom()); return r.state === 'ok' ? r.out : read('data.js'); })() : read('data.js'), 'data'), '決まった乱数（template/parts/data。1字も同じものだけ）');
   if (has('scripts/setup.sh')) {
     const setup = makeSetup(read('scripts/setup.sh'), has);
     if (setup === null) out.push({ path: 'scripts/setup.sh', next: null, note: 'npm_dir に package.json が無い（npm_dir= を package.json のあるフォルダにしてから写す）' });
