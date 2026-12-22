@@ -17,9 +17,10 @@ import { execFileSync } from 'node:child_process';
 const BAD = new Set(['failure', 'timed_out']);
 const NOT_STARTED = new Set(['startup_failure', 'action_required']);
 const OK = new Set(['success', 'skipped', 'neutral']);
+export const SETTLE_SEC = 90;
 
 // 判定（副作用なし）。入力: { draft, mergeable, runs:[{name,status,conclusion}], unresolved:数, ageMin:PR の経過分, localGreen:文字 }
-export function judge({ draft = false, mergeable = true, runs = [], unresolved = 0, ageMin = 99, localGreen = '' }) {
+export function judge({ draft = false, mergeable = true, runs = [], unresolved = 0, ageMin = 99, localGreen = '', sinceLastDoneSec = 999 }) {
   const why = [];
   const bad = runs.filter((r) => r.status === 'completed' && BAD.has(r.conclusion));
   const stuck = runs.filter((r) => r.status === 'completed' && NOT_STARTED.has(r.conclusion));
@@ -38,6 +39,9 @@ export function judge({ draft = false, mergeable = true, runs = [], unresolved =
     return { code: 3, verdict: 'NOT-STARTED', why: ['Actions が始まっていない（支払い上限・承認待ちなど）。手元のテストを回し --local-green "結果" を付ける'] };
   }
   if (!runs.every((r) => OK.has(r.conclusion) || NOT_STARTED.has(r.conclusion))) return { code: 1, verdict: 'NG', why: ['見慣れない結果がある'] };
+  // 再利用ワークフローの後続のジョブ（design-doc など）は、前のジョブが終わってから check-runs に現れる。
+  // 最後の検査が終わってから SETTLE_SEC 秒は、後続が出てくるのを待つ（2026-12-22 yosoku-game #77：check が緑になった直後にマージし、あとで design-doc が赤く現れた）
+  if (sinceLastDoneSec < SETTLE_SEC) return { code: 2, verdict: 'WAIT', why: [`最後の検査が終わってから ${Math.round(sinceLastDoneSec)} 秒。後から現れる検査があるかもしれないので ${SETTLE_SEC} 秒待つ`] };
   return { code: 0, verdict: 'OK', why: [`検査 ${runs.length} 件すべて緑・未解決の指摘なし`] };
 }
 
@@ -60,7 +64,7 @@ function main(argv) {
   if (pr.merged) { console.log('すでにマージ済み'); return 0; }
   if (pr.state !== 'open') { console.log('閉じている（マージされていない）'); return 1; }
   const sha = pr.head.sha;
-  const runs = json([`repos/${repo}/commits/${sha}/check-runs?per_page=100`]).check_runs.map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion }));
+  const runs = json([`repos/${repo}/commits/${sha}/check-runs?per_page=100`]).check_runs.map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion, doneAt: r.completed_at }));
   let unresolved = 0;
   try {
     const th = json([`repos/${repo}/pulls/${num}/ccr/review_threads`]);
@@ -70,7 +74,9 @@ function main(argv) {
     return 1;
   }
   const ageMin = (Date.now() - Date.parse(pr.created_at)) / 60000;
-  const j = judge({ draft: pr.draft, mergeable: pr.mergeable, runs, unresolved, ageMin, localGreen });
+  const last = Math.max(0, ...runs.map((r) => Date.parse(r.doneAt || '') || 0));
+  const sinceLastDoneSec = last ? (Date.now() - last) / 1000 : 999;
+  const j = judge({ draft: pr.draft, mergeable: pr.mergeable, runs, unresolved, ageMin, localGreen, sinceLastDoneSec });
   console.log(`${repo}#${num} head=${sha.slice(0, 7)} → ${j.verdict}\n  ${j.why.join('\n  ')}`);
   if (j.code !== 0 || !merge) return j.code;
   if (pr.draft) gh(['-X', 'POST', `repos/${repo}/pulls/${num}/ccr/ready_for_review`]);
@@ -95,6 +101,8 @@ function selfTest() {
     [{ runs: [], ageMin: 30, localGreen: '120件緑' }, 0, 'OK-LOCAL'],
     [{ runs: [], ageMin: 30, localGreen: '緑', unresolved: 2 }, 1, 'NG'],
     [{ runs: [ok, { name: 's', status: 'completed', conclusion: 'skipped' }] }, 0, 'OK'],
+    [{ runs: [ok], sinceLastDoneSec: 20 }, 2, 'WAIT'], // 終わった直後は、後から現れる検査を待つ
+    [{ runs: [ok], sinceLastDoneSec: 91 }, 0, 'OK'],
   ];
   let bad = 0;
   for (const [inp, code, verdict] of cases) {
