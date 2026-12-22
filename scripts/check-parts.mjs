@@ -23,11 +23,18 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
 // 決まった乱数：今までと同じ数を出す（変えると、その日の問題がゲームを開き直すたびに・人ごとに変わる）
 {
   const src = PARTS.data.map((n) => partBody('data', n)).join('\n');
-  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri };`)();
+  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri, hardPick };`)();
   const R = f.rng(f.seedOf('day2026-11-27'));
   ok('seedOf("day2026-11-27") が 2664552880', f.seedOf('day2026-11-27') === 2664552880);
   ok('rng が今までと同じ数を出す', [R(), R(), R()].map((x) => x.toFixed(12)).join(',') === '0.468376626726,0.134635089664,0.560757568339');
   ok('shuffle・pickN が今までと同じ並びを出す', JSON.stringify(f.shuffle(f.rng(42), [1, 2, 3, 4, 5, 6, 7])) === '[4,2,1,6,7,3,5]' && JSON.stringify(f.pickN(f.rng(7), ['a', 'b', 'c', 'd'], 2)) === '["c","b"]');
+  // 上級の種類の選び方（2026-12-22 上級が前の日と同じ種類 63%）：前の日と重ならず、種類が足りなければ extra で足し、何日たっても同じ日は同じ
+  const days = Array.from({ length: 60 }, (_, i) => new Date(Date.parse('2026-12-24') + i * 864e5).toISOString().slice(0, 10));
+  const hp = (pool, extra) => days.map((d) => f.hardPick(d, pool, extra, 3));
+  const noRepeat = (L) => L.every((x, i) => !i || x.every((k) => !L[i - 1].includes(k)) && new Set(x).size === x.length);
+  ok('hardPick：5種類から3つ出しても、足す種類を使えば前の日と重ならない', noRepeat(hp(['a', 'b', 'c', 'd', 'e'], ['x', 'y'])));
+  ok('hardPick：6種類以上なら足さずに前の日と重ならない', [6, 7, 9, 14].every((k) => noRepeat(hp(Array.from({ length: k }, (_, i) => `k${i}`), []))));
+  ok('hardPick：同じ日・同じ引数なら同じ答え（日替わりが人ごとに変わらない）', JSON.stringify(f.hardPick('2026-12-24', ['a', 'b', 'c', 'd', 'e', 'f'], [], 3)) === JSON.stringify(f.hardPick('2026-12-24', ['f', 'e', 'd', 'c', 'b', 'a'], [], 3)));
 }
 
 // migrateParts
