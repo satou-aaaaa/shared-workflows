@@ -5,6 +5,8 @@
 //
 // 使い方: node scripts/game-fun.mjs <ゲームのフォルダ> [...]   （△ は読んで判断。失敗にはしない）
 //         node scripts/game-fun.mjs --json <フォルダ>         （数だけを JSON で）
+//         node scripts/game-fun.mjs --gate <PR の前の data.js のあるフォルダ> <フォルダ>
+//                                                              （ゲームの PR で、上級の重なり・数の真ん中・正解だけ長い偏りを「新しく持ち込んだ」ら落とす。game-qa.yml から。もとからあるものは落とさない）
 //         node scripts/game-fun.mjs --self-test                （見分けられるかの検査。scripts/check.sh から）
 // make() が無いゲーム（パズル・独自の作り）は数えられないので「遊んで見る」と出す。
 //
@@ -257,6 +259,10 @@ function selfTest() {
   });
   ok(measure(numOpts(true)).notes.join("").includes("大きさの真ん中"), "正解がいつも大きさの真ん中なのを見つけられない");
   ok(!measure(numOpts(false)).notes.join("").includes("大きさの真ん中"), "正解の大きさの順がばらけているのに △ が出た");
+  // PR の門：新しく持ち込んだ偏りだけ落とす（もとからあるものは落とさない）
+  ok(gate(numOpts(false), numOpts(true)).length === 1 && gate(numOpts(false), numOpts(true))[0].startsWith("大きさの真ん中"), "真ん中の偏りを新しく持ち込んだのに門が通した");
+  ok(gate(numOpts(true), numOpts(true)).length === 0 && gate(numOpts(false), numOpts(false)).length === 0, "もとからある偏り・偏りの無いものを門が落とした");
+  ok(gate(null, numOpts(false)).length === 0, "偏りの無い新作を門が落とした");
   // make() が無く dailyList・mainOf で作るゲーム：主役を回すなら ✓、前の日の主役をすぐ出すなら △
   const n0 = (d) => Math.round((Date.parse(d) - Date.parse("2026-01-01")) / 864e5);
   const rot = { dailyList: (d) => [0, 1, 2, 3, 4].map((j) => ({ t: (n0(d) * 5 + j) % 45 })), mainOf: (q) => q.t };
@@ -268,6 +274,24 @@ function selfTest() {
 }
 
 const args = process.argv.slice(2);
+// ゲームの PR の門：直した偏りが戻る・新作が最初から偏るのを止める（2026-12-22 4組が36本で直した3種類。検査をゆるめず、PR で新しく持ち込んだものだけ落とす）
+const GATE = [["前の日の上級", /前の日の上級/], ["大きさの真ん中", /大きさの真ん中/], ["正解だけがいちばん長い", /正解だけがいちばん長い/]];
+export function gate(baseG, headG) {
+  const notes = (G) => (G && typeof G.make === "function" ? measure(G).notes : []);
+  const before = notes(baseG), after = notes(headG);
+  return GATE.filter(([, re]) => after.some((n) => re.test(n)) && !before.some((n) => re.test(n))).map(([id, re]) => `${id}：${after.find((n) => re.test(n))}`);
+}
+if (args[0] === "--gate") {
+  const [baseDir, dir] = args.slice(1);
+  if (!dir) { console.error("使い方: node scripts/game-fun.mjs --gate <前の data.js のフォルダ> <フォルダ>"); process.exit(2); }
+  const head = load(dir);
+  if (!head || typeof head.make !== "function") { console.log("make() が無いので偏りの門は見ない（遊んで見る）"); process.exit(0); }
+  const bad = gate(load(baseDir), head);
+  for (const b of bad) console.log(`::error::この PR で持ち込んだ偏り ${b}（直し方は routines/game-fun.md「直すもの」の表）`);
+  if (bad.length) process.exit(1);
+  console.log("✓ 上級の重なり・数の真ん中・正解だけ長い偏りを、新しく持ち込んでいない");
+  process.exit(0);
+}
 if (args[0] === "--self-test") selfTest();
 else {
   const json = args[0] === "--json";
