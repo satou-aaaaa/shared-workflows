@@ -185,7 +185,7 @@ export function measure(G) {
     // 上級が前の日の上級と同じ種類（むずかしい種類が少ないと毎日の上級で同じ問いが続く。2026-11-30 暑さ指数を計算：23%）
     let prev = null, rep1 = 0, n1 = 0, per = 0; const hk = new Set();
     for (let i = 0; i < DAYS; i++) {
-      let ks = []; try { ks = (G.hardTags(day(i)) || []).map(kindOf); } catch {}
+      let ks = []; try { ks = (G.hardTags(day(i)) || []).map((t) => (typeof G.kindOfTag === "function" ? G.kindOfTag(t) : kindOf(t))); } catch {} // 上級の種類を札の中身で決めるゲーム（rekishi-narabe：札は「3|id.id.id」で種類が1つに見える）は G.kindOfTag を使って数える
       if (prev) for (const k of ks) { n1++; if (prev.has(k)) rep1++; }
       ks.forEach((k) => hk.add(k)); per = Math.max(per, new Set(ks).size);
       prev = new Set(ks);
@@ -263,6 +263,10 @@ function selfTest() {
   const five = ["a", "b", "c", "d", "e"], dayNo = (d) => Math.floor(Date.parse(d) / 864e5);
   const shuf = (d) => five.map((k, i) => [k, (dayNo(d) * 7919 + i * 104729) % 31]).sort((x, y) => x[1] - y[1]).map((x) => x[0]).slice(0, 3);
   const rotate = (d) => { const p = [...five, "x"]; return [0, 1, 2].map((i) => p[(dayNo(d) * 3 + i) % 6]); };
+  // 上級の種類が札の頭の数字しか無いゲーム（rekishi-narabe：札は「3|id.id」）は、G.kindOfTag（いちばん古い札の時代のまとまり）で数える。あると前の日と重ならないのに △ が出ない（2026-12-22）
+  const groupG = { ...hardOf(rotate), hardTags: (d) => [`3|${dayNo(d) % 2 ? "a" : "b"}1.z2`], kindOfTag: (t) => String(t).split("|")[1][0] };
+  ok(!measure(groupG).notes.join("").includes("前の日の上級"), "種類を kindOfTag で決める上級に、重ならないのに △ が出た");
+  ok(measure({ ...groupG, kindOfTag: undefined }).notes.join("").includes("前の日の上級"), "kindOfTag が無いと、札の頭が同じ上級を同じ種類と数えない");
   const hb = measure(hardOf(shuf)).notes.join("");
   ok(hb.includes("前の日の上級") && hb.includes("必ず重なる"), "5種類から3つ選ぶ上級が、前の日と必ず重なると分からない");
   ok(!measure(hardOf(rotate)).notes.join("").includes("前の日の上級"), "回して選ぶ上級に △ が出た");
