@@ -121,56 +121,65 @@
 | musekitsui-nakama | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | nanajuniko-yomi | 2026-12-22 | 上級の前日重複46%→0（12/26〜）。nanajuniko-yomi#4（マージ待ち） |
 | nancho-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）0.1%。nancho-yomi#4 |
+| nedan-timemachine | 2026-12-22 | 数の真ん中・正解だけ長い→wrongByRank＋長いまちがい候補（2027-01-02から。QA の固定日 2027-01-01 を避けた）。nedan-timemachine#15。落とし穴：候補に「気象庁」を入れると写し元の言葉検査に落ちる。 |
 | nemuri-kotsu | 2026-12-22 | 上級が前の日と同種類（60〜74%）→hardPick（12-25から）。残り：選び肢2つ固定・1番目50%（決まりなので satou さん判断）。 |
 | nenkin-shikumi | 2026-12-22 | 今日の5問は game-play が1問目で止まる（1回6秒）。上級の 26% が前の日と同じ種類 → 12/24 から前の日の種類を最後に回す（0%）。nenkin-shikumi#29。残り：正解の 60% が1番目 |
 | nijushi-sekki | 2026-12-22 | 保留：上級の種類が4つ。出典を読んで足す |
-| nou-damasu | 2026-12-22 | 上級が前の日と同じ種類36%→0（12/25から）。nou-damasu#8・#9 |
-| nukemichi-fusagi | 2026-12-22 | 上級の前日重複79%→72%（2027-01-02から）。nukemichi-fusagi#9。場面が4つで下限 |
+| nou-damasu | 2026-12-22 | 上級が前の日と同じ種類36%→0（12/25から）。nou-damasu#8・#9 12/22 後半スレッド：正解だけ長い→選び肢の言い方を長さそろいに（12/24から）。nou-damasu#10。 |
+| nukemichi-fusagi | 2026-12-22 | 上級の前日重複79%→72%（2027-01-02から）。nukemichi-fusagi#9。場面が4つで下限 12/22 後半スレッド：保留：場面が4つだけで上級の重なりを減らせない（新しい場面は出典と作り方が要る）。 |
 | okurigana-dotchi | 2026-12-22 | 上級で前の2日の種類を避ける（12/25から）。okurigana-dotchi#25 |
-| onaji-fune | 2026-12-22 | 上級の前日重複44%→0（12/24から）。onaji-fune#10。残り：4択の真ん中64/64 |
+| onaji-fune | 2026-12-22 | 上級の前日重複44%→0（12/24から）。onaji-fune#10。残り：4択の真ん中64/64 12/22 後半スレッド：数の真ん中→wrongByRank＋まちがい候補を足した（12/24から）。onaji-fune#11。 |
 | onpu-yomi | 2026-12-22 | 見た目：孤立行を直した。onpu-yomi#33 |
 | otoshimono-kimari | 2026-12-22 | 埋蔵物の真ん中 77→46%。otoshimono-kimari#24 |
 | otsukai-memo | 2026-12-22 | 見た目：見出しの折り返しを直した。otsukai-memo#35 |
 | pikuto-yomi | 2026-12-22 | game-play 4問×6回：でたらめ平均0.7/4。順番で選ぶ当たり61→39%（なかまの色の答えの偏りをならした）。pikuto-yomi#31 |
 | recycle-mark | 2026-12-22 | 直す所なし。長い選び肢は3択19%・4択10%（でたらめ33%・25%以下） |
-| rekishi-narabe | 2026-12-22 | 並べ替えで選び肢が無く game-play は使えず、3年分で数えた。上級3問が同じ種類（`3|`）で 100% 同じ → 12/24 から前の2日と同じ時代のまとまりを避ける（0.06%）。rekishi-narabe#36 |
-| rokuyo-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。rokuyo-yomi#4 |
+| rekishi-narabe | 2026-12-22 | 並べ替えで選び肢が無く game-play は使えず、3年分で数えた。上級3問が同じ種類（`3|`）で 100% 同じ → 12/24 から前の2日と同じ時代のまとまりを避ける（0.06%）。rekishi-narabe#36 12/22 後半スレッド：保留：上級の種類が1組で hardPick の形に合わない（できごとを足す案件）。 |
+| risoku-jogen | 2026-12-22 | 数の真ん中（choose）→wrongByRank。risoku-jogen#25。 |
+| rokuyo-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。rokuyo-yomi#4 12/22 後半スレッド：数の真ん中→wrongByRank（12/24から）。rokuyo-yomi#5。 |
+| rosai-shikumi | 2026-12-22 | 数の真ん中（choose）→wrongByRank＋まちがい候補（5%・3日目から）。rosai-shikumi#25。 |
 | rosen-hitofude | 2026-12-22 | 欲ばり（Warnsdorff）で各駅88・快速77・急行58・特急52%が解けた→12/25以降の急行・特急は解けない路線に。rosen-hitofude#57 |
-| ryusei-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。ryusei-yomi#3 |
+| ryusei-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。ryusei-yomi#3 12/22 後半スレッド：数の真ん中・正解だけ長い→wrongByRank＋長いまちがい候補。ryusei-yomi#4。 |
 | sagi-minuki | 2026-12-22 | make() が無いので、今日の5問と上級を3年分作って数えた。3行以上なら詐欺で 95.5% 当たる → ふつうの連絡19件に案内の行を足し最もよい境目でも 73%（何も見ずに「ぜんぶ詐欺」とほぼ同じ）。sagi-minuki#27。残り：game-fun では数えられない形（共通の数え方の案） |
 | saiban-kigen | 2026-12-22 | 正解だけが最長 51→10.5%（「14日（2週間）」を「2週間」に・最長級の誤りを混ぜた）。saiban-kigen#27。残り：やさしい24時間・48時間の2種は最長のまま |
+| saibanin-shikumi | 2026-12-22 | 数の真ん中→byRank＋まちがい数を足した。saibanin-shikumi#32。保留：上級が4種類で重なり74%（QA が hardPick の形を許さない。種類を足す案件）。 |
 | saibo-tsukuri | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | sawatta-katachi | 2026-12-22 | 上級の前日重複63%→44%（12/24から）。sawatta-katachi#7。種類を足す必要 |
 | seiza-tsunagi | 2026-12-22 | 3回つないだ星座の見本を外した。残り：直前7日と97%重なる（星座を足す案）。→ 2026-12-22 星座を19→22に（seiza-tsunagi #50）。 |
 | senkyo-shikumi | 2026-12-22 | game-play 5問×6回：でたらめ平均1.8/5。正解だけ最長 44→34%（27問のまちがいを言い足した）。senkyo-shikumi#28 |
+| sentaku-hyoji | 2026-12-22 | 保留：上級が4種類で重なり（QA が許さない）・種類が3つのもの（JIS L 0001 の記号の数が事実として3つ）。 |
 | setsuden-kotsu | 2026-12-22 | 直す所なし。長い選び肢の偏りなし（正解が長い43%・短い52%）。game-play は画面の形が合わず動かなかった |
-| settougo-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。settougo-yomi#3 |
+| settougo-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。settougo-yomi#3 12/22 後半スレッド：数の真ん中→wrongByRank＋候補を足した。settougo-yomi#4。 |
 | shigaisen-yomi | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | shindo-yomi | 2026-12-22 | 数の選び肢で正解が真ん中に偏る→まちがいの個数を等確率に（でたらめ+25pt以内）。 |
 | shio-yomi | 2026-12-22 | 上級の前日重複16%→0（12/26〜）。shio-yomi#5（マージ待ち） |
 | shiritori-saitan | 2026-12-22 | 1手先読みの欲ばりで93/86/79/74%が解けた→まよう札に戻り札・欲ばりで解ける問題は作り直し（12/25〜）。shiritori-saitan#40 |
 | shoka-koso | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | shokaki-yomi | 2026-12-22 | 数の選び肢で正解が真ん中に偏る→まちがいの個数を等確率に（でたらめ+25pt以内）。 |
-| shoku-yomi | 2026-12-22 | 上級の前日重複20%→0（12/26〜）。shoku-yomi#3（マージ待ち） |
+| shoku-yomi | 2026-12-22 | 上級の前日重複20%→0（12/26〜）。shoku-yomi#3（マージ待ち） 12/22 後半スレッド：数の真ん中→wrongByRank。shoku-yomi#4。 |
 | shokubutsu-nakama | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | shokuchudoku-yobo | 2026-12-22 | 上級が前の日と同種類（60〜74%）→hardPick（12-25から）。日本語を読み合わせて直した。 |
+| shokuhin-hyoji | 2026-12-22 | 上級の重なり44%→hardPick・数の真ん中（ナトリウム・熱量）→組を回す・正解だけ長い43%→0。shokuhin-hyoji#36。BANK 型なので過去の日の選び肢の文も新しくなる。 |
 | shotokuzei-ikura | 2026-12-22 | 今日の5問：でたらめ 0・1・2／5、長い順 1・1・1。真ん中の大きさを選ぶだけなら4択 1111/1190（93%）当たる → 12/24 から大きさの順を先に決める。shotokuzei-ikura#25。残り：上級の 22% が前の日と同じ種類 |
+| shukushaku-yomi | 2026-12-22 | 保留：上級が4種類で重なり69%（hardPick を入れると QA の「上級に上級が2つ以上」を満たせない。種類を足す案件）。 |
 | sokuho-maniau | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | souzoku-kihon | 2026-12-22 | 放棄期限100→33%・子1人分81→55%。souzoku-kihon#25 |
 | suii-yomi | 2026-12-22 | 数の選び肢で正解が真ん中に偏る→まちがいの個数を等確率に（でたらめ+25pt以内）。日本語を読み合わせて直した。 |
 | suiyoeki-ate | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。日本語を読み合わせて直した。 |
-| sunayama-doko | 2026-12-22 | 上級の前日重複48%→0（12/24から）。sunayama-doko#8。残り：toki で正解だけ最長 |
+| sunayama-doko | 2026-12-22 | 上級の前日重複48%→0（12/24から）。sunayama-doko#8。残り：toki で正解だけ最長 12/22 後半スレッド：正解だけ長い→短かったまちがい（一時 雨 など）に言葉を足した。sunayama-doko#9。保留：「呼び名なし」の選び肢。 |
 | taifu-yomi | 2026-12-22 | 数の選び肢で正解が真ん中に偏る→まちがいの個数を等確率に（でたらめ+25pt以内）。 |
 | taikyo-hiyo | 2026-12-22 | 正解だけ最長の種類 act 67→0%（答えを削り longGuard を入れた）。taikyo-hiyo#34。残り：上級32%が前の日と同じ（since の仕組みが無く出典がガイドラインで、種類を足せず飛ばした） |
 | taisen-hyo | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | taiyokei-kurabe | 2026-12-22 | 上級が前の日と同種類（60〜74%）→hardPick（12-25から）。 |
-| tamatama-atari | 2026-12-22 | 上級の前日重複35%→0（12/24から）。tamatama-atari#10。残り：正解が2番目57%・最長57% |
+| tamatama-atari | 2026-12-22 | 上級の前日重複35%→0（12/24から）。tamatama-atari#10。残り：正解が2番目57%・最長57% 12/22 後半スレッド：正解だけ長い→札の言葉をそろえ（12/24から）、「たまたま当たった」への寄りを新しい6種類で減らした。QA の表も 30種類に。tamatama-atari#11。 |
 | tani-kankaku | 2026-12-22 | 数の選び肢で正解が真ん中に偏る→まちがいの個数を等確率に（でたらめ+25pt以内）。 |
 | tanpo-kimari | 2026-12-22 | 質10年の真ん中 59→34%。tanpo-kimari#26 |
 | teate-junban | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
 | teko-tsuriai | 2026-12-22 | 3問目の76%がおもり2こで解ける→最少3〜4こに。 |
 | tenbin | 2026-12-22 | 直す所なし。正解だけ最長：宅建37%・司法39%・社労士37%。index.html は生成物で元がリポジトリ外 |
+| tenji-yomi | 2026-12-22 | 保留：上級の種類が足りず、足すには点字の一次資料が要る。 |
 | tenkizu-yomi | 2026-12-22 | 天気図の字が縁で切れるのを直した。残り：地点名だけで83%当たる。→ 2026-12-22 実は季節だけで90%当たる偏りだったので、梅雨に晴れ・春秋に雨を足し夏は天気の問題から外して60%に（tenkizu-yomi #50）。 |
+| tenso-edawakare | 2026-12-22 | 正解だけ長い→まちがい候補を足した。tenso-edawakare#8。保留：自動で作る種類（s2_*・v2_*）は種類ごとには真ん中が多い（全体は基準内）。 |
 | toan-kumitate | 2026-12-22 | game-play 20手×6回。上級が前の日と同じ種類 28→14.5%（12-24から科目ごとに hardPick）。toan-kumitate#34 |
 | tokkyo-kikan | 2026-12-22 | 上級が前の日と同じ種類 25→1.2%（審決訴え30日・実用新案から特許3年を足した）。tokkyo-kikan#27 |
 | tonari-kimari | 2026-12-22 | 境界標費用70→32%・溝77→47%・塀100→53%・測量84→53%。tonari-kimari#24 |
@@ -184,8 +193,8 @@
 | uruu-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。uruu-yomi#3 |
 | usotsuki-roppo | 2026-12-22 | 数の札で正解が真ん中のページ90→40%（札10ページ分を差し替え）。usotsuki-roppo#50。次回候補：数字の言葉をタップするだけで65%見分けられる |
 | wagamama-burger | 2026-12-22 | 見た目：見出しの折り返し・条件の半ピクセルのはみ出しを直した。wagamama-burger#45 |
-| wakusei-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。wakusei-yomi#3 |
-| wareki-yomi | 2026-12-22 | 見た目：大ボタンの孤立行を直した。wareki-yomi#25。残り：上級77%（種類4つ） |
+| wakusei-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。wakusei-yomi#3 12/22 後半スレッド：数の真ん中→wrongByRank。wakusei-yomi#4。 |
+| wareki-yomi | 2026-12-22 | 見た目：大ボタンの孤立行を直した。wareki-yomi#25。残り：上級77%（種類4つ） 12/22 後半スレッド：数の真ん中→wrongByRank（元号つきは除く）。wareki-yomi#26。保留：上級が4種類で重なり77%。 |
 | wazato-hantei | 2026-12-22 | 保留：上級の種類が4つで避けられない（69%） |
 | yarikuri-shotengai | 2026-12-22 | 見た目：説明文の孤立行を直した。yarikuri-shotengai#27 |
 | yatai-negasen | 2026-12-22 | 上級が前の日と同種類（17〜63%）→hardPick で 0%（12-25から。原因：5種類から3つの乱数。shared-workflows #944）。 |
@@ -193,6 +202,6 @@
 | yohouen-naka | 2026-12-22 | 正解だけ最長の偏り→まちがいの字を長く（最長 63〜100%→5〜13%）。 |
 | youto-chiiki | 2026-12-22 | 今日の5問：でたらめ 0・1・0／5、長い順 0、いつも A 2。上級の 48% が前の日と同じ種類（7つから3つ）→ 前の2日の種類を避ける。youto-chiiki#21 |
 | yume-kikai | 2026-12-22 | 上級の前日重複59%→49%（12/24から）。yume-kikai#8 |
-| zassetsu-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。zassetsu-yomi#3。残り：4択の正解が真ん中131/131 |
+| zassetsu-yomi | 2026-12-22 | 上級を hardPick で回す（12/24〜）。zassetsu-yomi#3。残り：4択の正解が真ん中131/131 12/22 後半スレッド：数の真ん中→wrongByRank＋候補を足した。zassetsu-yomi#4。 |
 | zeikin-nanizei | 2026-12-22 | 今日の5問：でたらめ 4・0・2／5、長い順 2・2・2。上級の 32% が前の日と同じ種類（9種類）→ 12/24 から前の日の種類を最後に回す（0%）。zeikin-nanizei#21 |
 | zeimu-kigen | 2026-12-23 | 上級の種類 6→11（12/24〜・所得税法・相続税法・通則法）。zeimu-kigen#22 |

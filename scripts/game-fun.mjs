@@ -59,7 +59,8 @@ const tagsOf = (G, k) => {
   const bank = G.BANK && typeof G.BANK === "object" ? Object.keys(G.BANK).filter((t) => kindOf(t) === k) : [];
   return bank.length ? bank : Array.from({ length: 30 }, (_, s) => `${k}|fun${s}`);
 };
-const tryMake = (G, t, hard) => { try { const P = G.make(t, hard); return P && typeof P === "object" ? P : null; } catch { return null; } };
+let makeErrs = 0; // make() が出した例外の数（1つでもあれば「✓」と出さない。直した行で ReferenceError が出ても ✓ に見えた 2026-12-22）
+const tryMake = (G, t, hard) => { try { const P = G.make(t, hard); return P && typeof P === "object" ? P : null; } catch { makeErrs++; return null; } };
 // 選び肢の数（「約2.1万杯」→21000・「1,500」→1500）。数が1つだけ入った字でなければ NaN
 function numOf(o) {
   if (typeof o === "number") return o;
@@ -351,7 +352,9 @@ else {
       continue;
     }
     if (!G || typeof G.make !== "function") { out.push({ name, make: false }); if (!json) console.log(`- ${name}: make() が無いので数えられない（遊んで見る）`); continue; }
+    makeErrs = 0;
     const m = measure(G);
+    if (makeErrs) m.notes.push(`make() が例外を出している（${makeErrs} 回。壊れた問題は数えられていないので、✓ でも信用できない。node で make() を回して直す）`);
     // make() はあっても、札（tag）で問題を作らないゲーム（パズルなど make(seed, 大きさ)）は1問も作れない。✓ と出さない
     if (!m.problems) { out.push({ name, make: false }); if (!json) console.log(`- ${name}: make() で問題を作れなかった（札で作らないゲーム）。遊んで見る`); continue; }
     out.push({ name, make: true, ...m });
