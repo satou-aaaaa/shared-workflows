@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARTS, partBody, partOld, migrateParts } from './sync-template.mjs';
+import { rotate } from './hard-rotate.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template', 'parts');
 const errors = [];
@@ -23,7 +24,7 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
 // 決まった乱数：今までと同じ数を出す（変えると、その日の問題がゲームを開き直すたびに・人ごとに変わる）
 {
   const src = PARTS.data.map((n) => partBody('data', n)).join('\n');
-  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri, hardPick };`)();
+  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri, hardPick, wrongByRank, freshTag };`)();
   const R = f.rng(f.seedOf('day2026-11-27'));
   ok('seedOf("day2026-11-27") が 2664552880', f.seedOf('day2026-11-27') === 2664552880);
   ok('rng が今までと同じ数を出す', [R(), R(), R()].map((x) => x.toFixed(12)).join(',') === '0.468376626726,0.134635089664,0.560757568339');
@@ -34,7 +35,62 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   const noRepeat = (L) => L.every((x, i) => !i || x.every((k) => !L[i - 1].includes(k)) && new Set(x).size === x.length);
   ok('hardPick：5種類から3つ出しても、足す種類を使えば前の日と重ならない', noRepeat(hp(['a', 'b', 'c', 'd', 'e'], ['x', 'y'])));
   ok('hardPick：6種類以上なら足さずに前の日と重ならない', [6, 7, 9, 14].every((k) => noRepeat(hp(Array.from({ length: k }, (_, i) => `k${i}`), []))));
+  // 数の選び肢（2026-12-22 正解がいつも大きさの真ん中）：正解より小さい選び肢の数が一様で、同じ種は同じ答え
+  {
+    const pool = [10, 20, 30, 40, 50, 60, 70, 80], cnt = [0, 0, 0, 0];
+    for (let i = 0; i < 4000; i++) { const w = f.wrongByRank(f.rng(i + 1), 45, pool, 3); cnt[w.filter((v) => v < 45).length]++; }
+    ok('wrongByRank：正解より小さい選び肢の数（0〜3）がほぼ一様', cnt.every((c) => c > 800 && c < 1200));
+    ok('wrongByRank：同じ種なら同じ答え', JSON.stringify(f.wrongByRank(f.rng(5), 45, pool, 3)) === JSON.stringify(f.wrongByRank(f.rng(5), 45, pool, 3)));
+    ok('wrongByRank：上が2つしか無いとき、小さい側を足して3つ出す', [...Array(200)].every((_, i) => { const w = f.wrongByRank(f.rng(i), 70, [10, 20, 30, 40, 80, 90], 3); return w.length === 3 && new Set(w).size === 3 && !w.includes(70); }));
+    ok('wrongByRank：候補が足りなければある分だけ返す', f.wrongByRank(f.rng(1), 5, [1, 9], 3).length === 2);
+    ok('freshTag：日付の無い問い（練習）と指定日以降は新しい作り、過去の日は前のまま', f.freshTag('k|', '2026-12-24') && f.freshTag('k|2026-12-24:d0', '2026-12-24') && !f.freshTag('k|2026-12-23:d0', '2026-12-24'));
+  }
   ok('hardPick：同じ日・同じ引数なら同じ答え（日替わりが人ごとに変わらない）', JSON.stringify(f.hardPick('2026-12-24', ['a', 'b', 'c', 'd', 'e', 'f'], [], 3)) === JSON.stringify(f.hardPick('2026-12-24', ['f', 'e', 'd', 'c', 'b', 'a'], [], 3)));
+}
+
+// hard-rotate：ひな形のまま（でたらめに3つ引く）の data.js を hardPick に直し、直したあとは何度かけても同じ・過去の日は前のまま
+{
+  const mini = `(function (root) {
+  const KINDS = ["a", "b", "c", "d", "e", "x", "y", "p", "q"].map((id, i) => ({ id, lv: i < 5 ? 2 : i < 7 ? 1 : 0 }));
+  const kindsOf = (lv) => KINDS.filter((k) => k.lv === lv).map((k) => k.id);
+  // part:seedOf:begin
+  ${partBody('data', 'seedOf')}
+  // part:seedOf:end
+  // part:rng:begin
+  ${partBody('data', 'rng')}
+  // part:rng:end
+  // part:ri:begin
+  ${partBody('data', 'ri')}
+  // part:ri:end
+  // part:shuffle:begin
+  ${partBody('data', 'shuffle')}
+  // part:shuffle:end
+  // part:pickN:begin
+  ${partBody('data', 'pickN')}
+  // part:pickN:end
+  // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない
+  function dailyTags(date) {
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
+    return [...e, ...n, ...h].map((id, i) => \`\${id}|\${date}:d\${i}\`);
+  }
+  function hardTags(date) {
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    return h.map((id, i) => \`\${id}|\${date}:h\${i}\`);
+  }
+  root.T = { dailyTags, hardTags };
+})(globalThis);`;
+  const r = rotate(mini);
+  ok('hard-rotate：ひな形のままの data.js を直せる', r.state === 'ok');
+  ok('hard-rotate：直したあとは「もう直してある」と分かる', r.state === 'ok' && rotate(r.out).state === 'done');
+  ok('hard-rotate：ひな形とちがう形は触らない', rotate('function hardTags(d){return []}').state === 'manual');
+  if (r.state === 'ok') {
+    const run = (code) => { globalThis.T = undefined; new Function(code)(); return globalThis.T; };
+    const A = run(mini), B = run(r.out), day = (n) => new Date(Date.parse('2026-12-24') + n * 864e5).toISOString().slice(0, 10);
+    ok('hard-rotate：過去の日（2026-12-23 まで）の上級は直す前と同じ', ['2026-12-01', '2026-12-23'].every((d) => JSON.stringify(A.hardTags(d)) === JSON.stringify(B.hardTags(d))));
+    let rep = 0; for (let i = 1; i < 40; i++) { const p = B.hardTags(day(i - 1)).map((t) => t.split('|')[0]); rep += B.hardTags(day(i)).filter((t) => p.includes(t.split('|')[0])).length; }
+    ok('hard-rotate：直したあとは前の日と同じ種類が出ない', rep === 0);
+    ok('hard-rotate：今日のむずかしい1問は上級の3種類のほかから選ぶ', Array.from({ length: 40 }, (_, i) => day(i)).every((d) => !B.hardTags(d).map((t) => t.split('|')[0]).includes(B.dailyTags(d)[4].split('|')[0])));
+  }
 }
 
 // migrateParts
