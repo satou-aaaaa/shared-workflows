@@ -20,4 +20,4 @@
 ## 対策
 - [x] 直す: `/contact` と `/contact.html` の両方に同じ規則を置いた（roumu-gimu-pack #115）
 - [x] 防ぐ: 個別の `.html` の規則には、`.html` を外した書き方の規則が同じ中身で要る、という試験を足した（`test/contact.test.js`）
-- [ ] 防ぐ: 同じ試験を全サービス共通のテストにする（coedo-kit の `testing/shared/`。`_headers` に個別の `.html` 規則があるサービスだけ見る）（担当: 労務の問い合わせフォームの鍵を準備する スレッド、期限: 2026-12-29）
+- [x] 防ぐ: 同じ試験を全サービス共通のテストにした（coedo-kit #116 の `testing/shared/headers-clean-url.test.js`。`_headers` に個別の `.html` 規則があるサービスだけ見る。労務・スキル採用の本物の `_headers` で通ることも確かめた。新しいサービスは `--new` で入る）
