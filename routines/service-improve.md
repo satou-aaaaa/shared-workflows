@@ -48,6 +48,7 @@
 4. 3 以下の項目は、直す前に落ちる試験（`test/ux.config.mjs` の画面・エラー・仕事の手数）にしてから直す。見本と比べた理由は PR 本文に1行（出典の URL つき）。
 5. 採点表（5項目×画面）を PR 本文に貼る。全部 4 以上なら「UI 変化なし」と書く。
 6. 仕事の手数（`tasks` の budget）が減ったら上限も下げる。増やすなら理由を config に書く。
+7. 画面を足した・変えた回は、スマホ幅（390px）でも実際に操作する：足した画面を `test/mobile.screens.mjs`（`{name, path, as, setup, ready, act}`）に書き、`NODE_PATH=/opt/node-tools/node_modules CHROMIUM_PATH=<chrome> node <shared-workflows>/scripts/mobile-audit.mjs <repo>` を回す。✗ の行（押す所が40px 未満・横はみ出し・小さい字・JS のエラー）と、`/tmp/mobile-shots` の写しを見て、断りの文・知らせが押した所の近く（画面の中）に出るか、枠・▶ がずれていないかを確かめる。見つけたものは、直す前に落ちる `test/mobile*.test.js` にしてから直す。
 ## リファクタリング（毎回、機能の実装のあとに1つ。2026-12-15 satou さん「リファクタリングを常に」・ADR-0007）
 `dev-flow.md` の K の手順 42〜46。実装の PR とは別の PR にする（題 `[整える] …`。WIP は合わせて1つ）。
 1. `node <shared-workflows>/scripts/refactor-scan.mjs <repo> --lcov coverage/lcov.info --top 5` を回し、先頭のファイルを見る。`docs/refactor-baseline.json` が無ければ `--write-baseline` で作って、その PR に入れる。
