@@ -453,7 +453,7 @@ export function migrateOgp(html, has = () => true) {
 //   - 印のあるゲーム：印のあいだをひな形に替える（直すときはひな形を直せば全部に届く）
 //   - 形のちがうゲーム（ゲームごとに変えたもの）は触らない
 //   index は index.html、data は data.js（決まった乱数。日替わりの問題が全員同じになるよう、ひな形を変えるときは同じ数が出るかを check-parts で確かめる）
-export const PARTS = { index: ['cal', 'lateDays', 'playedDays', 'achView', 'nextAch', 'achGot'], data: ['rng', 'seedOf', 'shuffle', 'pickN', 'ri', 'hardPick'] };
+export const PARTS = { index: ['cal', 'lateDays', 'playedDays', 'achView', 'nextAch', 'achGot'], data: ['rng', 'seedOf', 'shuffle', 'pickN', 'ri', 'hardPick', 'wrongByRank', 'freshTag'] };
 const partRe = (name) => new RegExp(`([ \\t]*)// part:${name}:begin[^\\n]*\\n[\\s\\S]*?// part:${name}:end`);
 export const partBody = (kind, name) => tpl(`parts/${kind}/${name}.js`).replace(/\n+$/, '');
 // 前の版の中身（template/parts/<種類>/old/<名前>.<N>.js）。部品を直したあとも、まだ印の無いゲームの前の版の写しに印を付けて新しい版に替える
