@@ -22,4 +22,4 @@
 - [x] 直す: ui の取り違えとアイコンの 404（teigaku-hyoka #104）／整える点数を基準以下に戻した（#109〜#115。worker.js 353.9→51.4・app.js→62.6・mcp.js→0・sheets.js→17 ほか。試験は弱めず、基準も書き換えず）
 - [x] 防ぐ: teigaku-hyoka の `design-doc.yml` から `paths:` を外し、全 PR で走らせた（#115）。`test/pages.test.js` が「どのページも icon の指定を持つ」を見る（#104）。AGENTS.md に「赤い Check は理由を読んでからマージ・画面を触る変更は手元で ui-check」を書いた（#104）
 - [x] 防ぐ: 画面の写しの保存（付け足し）が落ちても Check を赤にしない（`continue-on-error`）。試験本体の失敗は赤のまま
-- [ ] 見つける: 他の有料サービス・ゲームの `.github/workflows/design-doc.yml` に `paths:` が残っていないか確かめ、template に合わせる（担当: ドラえもん（評価サービスのスレッド）・期限: 2026-12-29）
+- [x] 見つける: 他の有料サービス・ゲームの `.github/workflows/design-doc.yml` に `paths:` が残っていないか確かめ、template に合わせる（担当: ドラえもん（評価サービスのスレッド）・期限: 2026-12-29） → 2026-12-22 確認：yosoku-game #86・coedo-kit #112 に残っていたので外した。ほかの6サービスは外れていた。template は元から paths なし
