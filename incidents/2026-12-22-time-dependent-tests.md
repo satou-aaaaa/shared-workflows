@@ -22,4 +22,4 @@
 - [x] 防ぐ: 全試験を「今」を日本時間23時台・大みそかの終わり・元日0時に置いて回し直す共通テスト time-sweep.test.js を `npm test` に入れ、7サービスへ配った（coedo-kit #113・ADR-0030。新しい Actions のジョブは足さない）。全部の瞬間は `node test/kit/time-sweep.mjs --full`
 - [x] 防ぐ: timezone.test.js を、子が1本も回さなかったら落ちる形に直した（`NODE_TEST_CONTEXT` は空にせず消す）。coedo-kit の AGENTS.md にも書いた
 - [x] 見つける: 6サービスを12の瞬間×日本時間・UTC で回したところ、落ちる試験・本体は無かった（労務だけ、2028年に置くと古さを知らせる試験が設計どおり落ちるので、瞬間は今から1年以内にした）。#87 の前の式に戻すと、JST 23:30 の回で落ち、昼なら通ることも確かめた
-- [x] 防ぐ: time-sweep.mjs の瞬間（今から1年以内）は、ADR-0030 の review_by（2027-06-22）で見直す
+- [x] 防ぐ: time-sweep.mjs の瞬間（今から1年以内）は、ADR-0030 の review_by（2027-06-22）で見直す（`docs/decisions/0030-time-sweep.md`・coedo-kit #113）
