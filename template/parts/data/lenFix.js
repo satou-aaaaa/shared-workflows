@@ -1,0 +1,1 @@
+function lenFix(R, ans, ws, ds) { const L = (s) => [...String(s)].length; if (ds.some((d) => L(d) >= L(ans)) || R() < 1 / (ds.length + 1)) return ds; const longer = ws.filter((w) => w !== ans && !ds.includes(w) && L(w) >= L(ans)); if (!longer.length) return ds; const out = ds.slice(); out[ri(R, 0, out.length - 1)] = longer[ri(R, 0, longer.length - 1)]; return out; }
