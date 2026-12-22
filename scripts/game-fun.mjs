@@ -35,6 +35,12 @@ export const LIMITS = {
 const FROM = Date.now() + 2 * 864e5;
 const day = (i) => new Date(FROM + i * 864e5).toISOString().slice(0, 10);
 const kindIds = (G) => (Array.isArray(G.KINDS) ? G.KINDS.map((k) => (k && typeof k === "object" ? k.id : k)).filter((x) => typeof x === "string") : []);
+// 種類 k の問題を作る札（tag）。問題を BANK に全部持つゲーム（make("種類|番号")）は BANK の札をそのまま使う。
+// 札を `${k}|fun0〜29` と決めつけると BANK 型は1問も作れず「作れるちがう問題が 0 通り」と出る（2026-12-22）
+const tagsOf = (G, k) => {
+  const bank = G.BANK && typeof G.BANK === "object" ? Object.keys(G.BANK).filter((t) => kindOf(t) === k) : [];
+  return bank.length ? bank : Array.from({ length: 30 }, (_, s) => `${k}|fun${s}`);
+};
 const tryMake = (G, t, hard) => { try { const P = G.make(t, hard); return P && typeof P === "object" ? P : null; } catch { return null; } };
 // 選び肢の数（「約2.1万杯」→21000・「1,500」→1500）。数が1つだけ入った字でなければ NaN
 function numOf(o) {
@@ -88,7 +94,7 @@ export function measure(G) {
   m.narrow = [];
   for (const k of kinds) {
     const ks = new Set();
-    for (let s = 0; s < 30; s++) { const P = tryMake(G, `${k}|fun${s}`); if (P) { ks.add(key(P)); all.push(P); } }
+    for (const t of tagsOf(G, k)) { const P = tryMake(G, t); if (P) { ks.add(key(P)); all.push(P); } }
     if (ks.size && ks.size < LIMITS.kindWidth) m.narrow.push(`${k}（${ks.size} 通り）`);
   }
   m.problems += all.length;
@@ -224,6 +230,15 @@ function selfTest() {
   const hb = measure(hardOf(shuf)).notes.join("");
   ok(hb.includes("前の日の上級") && hb.includes("必ず重なる"), "5種類から3つ選ぶ上級が、前の日と必ず重なると分からない");
   ok(!measure(hardOf(rotate)).notes.join("").includes("前の日の上級"), "回して選ぶ上級に △ が出た");
+  // 問題を BANK に持ち make("種類|番号") で作るゲームも数える（札を fun0〜29 と決めつけると 0 通りと出た。2026-12-22）
+  const bankG = {
+    KINDS: [{ id: "a" }, { id: "b" }],
+    BANK: Object.fromEntries(["a", "b"].flatMap((k) => Array.from({ length: 40 }, (_, i) => [`${k}|${i}`, { k, i }]))),
+    make(t) { const q = this.BANK[t]; if (!q) return null; const o = ["いち", "にい", "さん", "よん"]; return { tag: t, q: `問${q.k}${q.i}`, opts: o, ans: o[q.i % 4] }; },
+  };
+  const bm = measure({ ...bankG, make: bankG.make.bind(bankG) });
+  ok(bm.pool === 80, `BANK 型で作れるちがう問題を数えられない（${bm.pool} 通り。80 のはず）`);
+  ok(!bm.notes.join("").includes("通り（目安"), "BANK 型の見本に「作れるちがう問題が少ない」が出た");
   // 種類が混ざると全体では目安以下でも、1つの種類だけ長さで当たる（2026-11-21 悪質商法みやぶりの「どうする？」が 29/44）
   const mixed = {
     KINDS: [{ id: "a" }, { id: "b" }, { id: "c" }],
