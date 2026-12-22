@@ -141,14 +141,18 @@ export function measure(G) {
       if (h <= d) add(`簡単すぎ：上級の問題の段階（lv の平均 ${h.toFixed(2)}）が今日の問題（${d.toFixed(2)}）より高くない`);
     }
     // 上級が前の日の上級と同じ種類（むずかしい種類が少ないと毎日の上級で同じ問いが続く。2026-11-30 暑さ指数を計算：23%）
-    let prev = null, rep1 = 0, n1 = 0;
+    let prev = null, rep1 = 0, n1 = 0, per = 0; const hk = new Set();
     for (let i = 0; i < DAYS; i++) {
       let ks = []; try { ks = (G.hardTags(day(i)) || []).map(kindOf); } catch {}
       if (prev) for (const k of ks) { n1++; if (prev.has(k)) rep1++; }
+      ks.forEach((k) => hk.add(k)); per = Math.max(per, new Set(ks).size);
       prev = new Set(ks);
     }
     m.hardRepeat1 = n1 ? rep1 / n1 : 0;
-    if (m.hardRepeat1 > LIMITS.hardRepeat1) add(`単調：上級の問題の ${pct(m.hardRepeat1)} が前の日の上級と同じ種類（目安 ${pct(LIMITS.hardRepeat1)} 以下）`);
+    // 1日に per 種類を出すのに、28日で出る種類が per×2 より少ないと、前の日を避けても必ず重なる（2026-12-22 上級が前の日と同じ種類 63%：5種類から3つ）
+    m.hardKinds = hk.size; m.hardPerDay = per;
+    const cannot = per > 0 && hk.size < per * 2;
+    if (m.hardRepeat1 > LIMITS.hardRepeat1) add(`単調：上級の問題の ${pct(m.hardRepeat1)} が前の日の上級と同じ種類（目安 ${pct(LIMITS.hardRepeat1)} 以下）${cannot ? `。上級に出る種類が ${hk.size} しか無く、1日 ${per} 種類を出すので、前の日を避けても必ず重なる（${per * 2} 種類以上にするか、template/parts/data/hardPick.js で足りない分を易しい段階から足す）` : ""}`);
   } else if (kinds.length && typeof G.dailyTags === "function") {
     add("手ごたえ：上級（hardTags）が無い。慣れた人の次の目標があるか遊んで見る");
   }
@@ -207,6 +211,19 @@ function selfTest() {
   };
   const b = measure(bad).notes.join("\n");
   for (const want of ["前の7日", "出る種類", "通りに満たない", "番目", "いちばん長い", "当てずっぽう", "上級の問題の段階", "前の日の上級"]) ok(b.includes(want), `悪い見本で「${want}」を見つけられない`);
+  // 上級の種類：5種類から毎日3つをでたらめに選ぶと前の日と6割重なる。回して選べば（hardPick）重ならない（2026-12-22）
+  const hardOf = (pickKinds) => ({
+    KINDS: ["a", "b", "c", "d", "e", "x"].map((id, i) => ({ id, lv: i < 5 ? 2 : 1 })),
+    dailyTags: (d) => [`x|${d}`],
+    hardTags: (d) => pickKinds(d).map((k, i) => `${k}|${d}:h${i}`),
+    make: (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const o = ["いち", "にい", "さん", "よん"]; return { tag: t, q: `問${h}`, opts: o, ans: o[h % 4], lv: kindOf(t) === "x" ? 1 : 2 }; },
+  });
+  const five = ["a", "b", "c", "d", "e"], dayNo = (d) => Math.floor(Date.parse(d) / 864e5);
+  const shuf = (d) => five.map((k, i) => [k, (dayNo(d) * 7919 + i * 104729) % 31]).sort((x, y) => x[1] - y[1]).map((x) => x[0]).slice(0, 3);
+  const rotate = (d) => { const p = [...five, "x"]; return [0, 1, 2].map((i) => p[(dayNo(d) * 3 + i) % 6]); };
+  const hb = measure(hardOf(shuf)).notes.join("");
+  ok(hb.includes("前の日の上級") && hb.includes("必ず重なる"), "5種類から3つ選ぶ上級が、前の日と必ず重なると分からない");
+  ok(!measure(hardOf(rotate)).notes.join("").includes("前の日の上級"), "回して選ぶ上級に △ が出た");
   // 種類が混ざると全体では目安以下でも、1つの種類だけ長さで当たる（2026-11-21 悪質商法みやぶりの「どうする？」が 29/44）
   const mixed = {
     KINDS: [{ id: "a" }, { id: "b" }, { id: "c" }],
