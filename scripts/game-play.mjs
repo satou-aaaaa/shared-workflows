@@ -2,9 +2,10 @@
 // 学習ゲーム（ひな形の画面：開始ボタン #go-*・選び肢 .ch・次へ #next）を、決まったやり方で通しで遊ぶ（Claude は使わない）。
 // 「中身を読まずに当たるか」を見る：長い順（long）・いつも A（first）・でたらめ（rand）で、初めの1回で当たった数を数える。
 // でたらめより long・first がはっきり多く当たるなら、見ただけで当たる手がかりがある（routines/game-fun.md）。
-// 使い方: node scripts/game-play.mjs <ゲームのフォルダ> <ボタンid（go-d・go-h・go-p）> <long|first|rand> [回数]
+// 使い方: node scripts/game-play.mjs <ゲームのフォルダ> <ボタンid（go-d・go-h・go-p）> <long|first|rand|mid> [回数]
 //   出力: [{ qs: 問題の数, tries: 押した数, tries2: 2段目で押した数, first: 初めの1回で当たった数, sec: かかった秒, qtexts: 問いの頭 }]
 //   ブラウザ: クラウドの会話では CHROMIUM_PATH=/opt/pw-browsers/chromium（ゲームの playwright の版とちがうとき）
+//   mid ＝ 数の選び肢を大きさの順に並べて真ん中を選ぶ（数でない選び肢はでたらめ）。mid が rand よりはっきり多く当たるなら、まちがいの選び肢が正解を大きさで挟んでいる（game-fun の「△ 大きさの真ん中」。2026-12-22 に 税のゲーム4本で 91〜93%）
 // きっかけ: 2026-11-21 悪質商法みやぶりで、長い順に選ぶと今日の5件の8割が1回目で当たった（でたらめは2割）
 import { createRequire } from "node:module";
 const require = createRequire(process.cwd() + "/");
@@ -41,6 +42,11 @@ for (let k = 0; k < +runs; k++) {
     let c = st.ch;
     if (how === "long") c = [...c].sort((a, b2) => b2.t.length - a.t.length);
     else if (how === "rand") c = [...c].sort(() => Math.random() - 0.5);
+    else if (how === "mid") { // 数を取り出せる選び肢だけ大きさで並べ、真ん中（偶数個なら小さい方から見て真ん中の次）を先頭にする。取り出せなければでたらめ
+      const num = (t) => { const m = t.replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+      if (c.length >= 3 && c.every((x) => !Number.isNaN(num(x.t)))) { const o = [...c].sort((a, b2) => num(a.t) - num(b2.t)), mid = o.splice(Math.floor(o.length / 2), 1); c = [...mid, ...o]; }
+      else c = [...c].sort(() => Math.random() - 0.5);
+    }
     tries++;
     const before = await p.evaluate(() => document.querySelectorAll(".ch.ok").length);
     await p.click(`.ch[data-gp="${c[0].j}"]`); await p.waitForTimeout(80);

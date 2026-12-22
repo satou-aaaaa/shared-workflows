@@ -58,6 +58,8 @@ export const TODO = [
   '深さ（routines/game-dev.md「1問を深くする」）：Depth.setValid・自信のボタン（Depth.sureHtml・bindSure(鍵, 回の印 cur.id + "|" + cur.i)・judge。答えを選ばないパズルは置かず、drift-allow.json に depth:sure と理由）・2つ目の判断（2段・ひねり・挑戦条件のどれか）・復習（解き終えたときと、まちがえた・ヒントを使ったその時（keep で same を確かめたあとの early()）に Depth.mark・ホームの「復習 N問」で Depth.due・途中の復習 runs.r があれば「復習の続きから」）。sw.js の SHELL に ./depth.js、qa/run.mjs から checkDepth と画面の検査（見本は kenko-minuki・gurafu-minuki）',
   'qa/package.json と qa/run.mjs（見本のゲームの同じ所を grep して必要な所だけ写す）',
   'manifest.webmanifest・アイコン・og.png（tools/make-icons.cjs・make-og.cjs）・.github/ISSUE_TEMPLATE/feedback.yml',
+  'data.js：上級（hardTags）は、むずかしい段階の種類を 6 つ以上（1日3種類なら）用意し、選び方は template/parts/data/hardPick.js を `// part:hardPick:begin`〜`// part:hardPick:end` の印つきで写して使う（でたらめに3つ選ぶだけだと前の日と6割重なる。incidents/2026-12-22-hard-kinds-repeat.md）。数の選び肢を作るなら、正解が大きさの真ん中ばかりにならないようにする（routines/game-fun.md の「直すもの」）',
+  'PR #1 の前に: node scripts/game-fun.mjs <フォルダ> を回し、△（前の日の上級・大きさの真ん中・長さ）が無いことを確かめる。あれば公開前に直す（公開後に直す PR を出すと、全ゲームを後から1本ずつ直すことになる）',
   'PR #1 の前に: LOCAL_ROOT=<親> REPOS=<名前> node scripts/drift-check.mjs と node scripts/sync-template.mjs --check <フォルダ> と node scripts/game-ja.mjs --strict <フォルダ>（PR の Game QA と同じ日本語の検査。ゲームの qa/run.mjs には入っていない。incidents/2026-11-30-new-game-ja-check-only-in-ci.md）',
 ];
 
