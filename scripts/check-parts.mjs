@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARTS, partBody, partOld, migrateParts } from './sync-template.mjs';
-import { rotate } from './hard-rotate.mjs';
+import { rotate, rotateQa, rotateAgents } from './hard-rotate.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template', 'parts');
 const errors = [];
@@ -83,6 +83,14 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   ok('hard-rotate：ひな形のままの data.js を直せる', r.state === 'ok');
   ok('hard-rotate：直したあとは「もう直してある」と分かる', r.state === 'ok' && rotate(r.out).state === 'done');
   ok('hard-rotate：ひな形とちがう形は触らない', rotate('function hardTags(d){return []}').state === 'manual');
+  {
+    const qa = '  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";\n    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");\n';
+    const q = rotateQa(qa);
+    ok('hard-rotate：QA の上級の検査を、前の日と重ならない形に直せる', q !== null && q.includes('prevHk.some') && q.includes('prevHk = hk;') && rotateQa(q) === null);
+    ok('hard-rotate：ちがう形の QA は触らない', rotateQa('const x = 1;') === null);
+    const ag = rotateAgents('# AGENTS\n\n- 決まり\n');
+    ok('hard-rotate：AGENTS.md に1行足し、2回目は足さない', ag.includes('hardPick') && rotateAgents(ag) === null);
+  }
   if (r.state === 'ok') {
     const run = (code) => { globalThis.T = undefined; new Function(code)(); return globalThis.T; };
     const A = run(mini), B = run(r.out), day = (n) => new Date(Date.parse('2026-12-24') + n * 864e5).toISOString().slice(0, 10);

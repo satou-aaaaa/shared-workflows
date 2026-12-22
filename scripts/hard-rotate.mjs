@@ -2,6 +2,7 @@
 // 使い方: node scripts/hard-rotate.mjs [--write] <ゲームのフォルダ>   （--write なしは、直せるかを見るだけ）
 // きっかけ: incidents/2026-12-22-hard-kinds-repeat.md（5種類から3つをでたらめに選ぶと前の日と6割重なる）。
 // 直し方: 2026-12-24 以降の日だけ hardPick にして、過去の日は前のまま。今日のむずかしい1問は、上級の3種類のほかから選ぶ。
+// qa/run.mjs の「上級」の検査と AGENTS.md の1行も同じ形のものだけ直す（rotateQa・rotateAgents）。sync-template.mjs が、scripts/hard-rotate-batch.txt に名前のあるゲームにだけ使う。
 // ひな形とちがう形（半分ずつ交代・自前の計算）のゲームは触らず「手で」と出す。
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,16 @@ export function rotate(src) {
   if (dailyAt < 0) return { state: 'manual' };
   return { state: 'ok', out: out.slice(0, dailyAt) + part + gate + out.slice(dailyAt) };
 }
+
+const QA_DECL = 'const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";';
+const QA_COND = 'hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");';
+export function rotateQa(src) {
+  if (src.includes('prevHk') || !src.includes(QA_DECL) || !src.includes(QA_COND) || src.split(QA_COND).length !== 2) return null;
+  return src.replace(QA_DECL, QA_DECL.replace('prev = "";', 'prev = "", prevHk = [];'))
+    .replace(QA_COND, `(d >= "${FROM}" ? hk.filter((k) => G.BY[k].lv === 2).length < 2 || hk.some((k) => G.BY[k].lv < 1) : hk.some((k) => G.BY[k].lv !== 2)) || hk.includes(dk[4]) || (d > "${FROM}" && prevHk.some((k) => hk.includes(k)))) bad.push(d + " 上級");\n    prevHk = hk;`);
+}
+const AG_LINE = `- ${FROM} から上級の種類は前の日と重ならないよう回して選ぶ（\`hardPick\`。5種類から3つをでたらめに選ぶと前の日と6割重なったため。足りない種類は「ふつう」から1つ足す。今日のむずかしい1問は上級の3種類のほかから選ぶ）。それより前の日の問題は変えない。QA が3年分で見る。`;
+export function rotateAgents(src) { return src.includes('hardPick') ? null : src.replace(/\n*$/, '\n') + AG_LINE + '\n'; }
 
 if (process.argv[1] && process.argv[1].endsWith('hard-rotate.mjs')) {
   const args = process.argv.slice(2), write = args.includes('--write'), dir = args.find((a) => !a.startsWith('--'));
