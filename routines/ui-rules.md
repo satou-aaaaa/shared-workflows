@@ -53,6 +53,7 @@ U10〜U12 は同じ日の「AI が作るページはペライチが多く、情�
 | U32 | 機能を黙って無反応にしない：押したら必ず「始まった・できた・できなかった（理由と代わりの方法）」のどれかが画面に見える。声で入力は、使える端末・使えない端末・API の無いブラウザ・無音・マイク拒否のすべてで見える。ブラウザの機能を止めるヘッダー（Permissions-Policy など）で自分の機能を止めない | 0 | Nielsen の10原則 #1（状態の見える化）・WCAG 2.2 SC 4.1.3 Status Messages・MDN Permissions-Policy | `testing/ux.mjs` checkVoice（本物の public/_headers を付けて動かす） |
 | U33 | 1つの仕事（募集を作る・申請を出す・ログインする）の操作の数（クリック・入力・キー）に上限を決め、増やさない。減らしたら上限も下げる。増やすときは理由を config に書く | 仕事ごと | NN/g「Interaction cost」・Nielsen #7・GOV.UK「One thing per page」 | `testing/ux.mjs` counted（config の `tasks` の budget） |
 | U34 | ログインは最後まで通る：本番はメールのリンクで入れ、検証サイトはメールの代わりにリンクが画面に出て押すと入れる | 通る | Nielsen #1・#9・ADR-0007 | `testing/ux.mjs` checkLogin |
+| U35 | スマホ幅（390px）で、断られた・保存した知らせは、押した所の近く（画面の中）に出る。出る場所が画面の外になるときは、見える所へ動かす。畳みの見出し・目次など押す所は高さ44px（本文中のリンクは除く）。枠の見出しは枠の線をまたがない。`btn ○○` の種類はすべて見た目の決めがある | 守る | WCAG 2.2 SC 2.5.8・4.1.3／Apple HIG・Material の押す大きさ／2026-12-22 スマホで実際に操作して見つけた（incidents/2026-12-23-mobile-never-operated.md）。各サービスの `test/mobile*.test.js`。測る道具は `scripts/mobile-audit.mjs` |
 
 ### ページの分け方（U10〜U12。ゲームもアプリも紹介ページも）
 
