@@ -31,7 +31,23 @@ export const LIMITS = {
   pool: 60, // 作れるちがう問題の数（これより少ないと、毎日遊ぶ人は2〜3週で全部見てしまう）
   midBias: 0.25, // 数の選び肢で、正解が大きさの真ん中（いちばん小さい・大きい以外）にある割合が、でたらめより何ポイント多いと △ か
   hardRepeat1: 0.15, // 上級の問題のうち、前の日の上級と同じ種類の割合
+  cue: 0.3, // 手がかりの言葉を含む選び肢が正解の割合が、でたらめ（1/選び肢の数）よりこれ以上ずれたら △（2026-12-23 kabu-news：ただし・でも…の見出しの92%がひねり）
 };
+// 手がかりの言葉（答えを見ただけで教えてしまう言い回し）。足すときは根拠の出た言葉だけ
+export const CUES = ["ただし", "でも", "だが", "しかし", "とは限らない", "必ず", "すべて", "絶対", "だけ", "いつでも", "どんな場合も"];
+// 見本 [{ text, yes }]（yes＝正解・ひねりなどの当たり側）から、言葉ごとに「含むものの当たり率」を出す。
+// base（全体の当たり率）より limit 以上ずれた言葉と数だけ返す（n が少ない言葉は数えない）。選び肢でも見出しでも使える（kabu-news の見出しの手がかり）
+export function cueWords(samples, { cues = CUES, base, limit = LIMITS.cue, minN = 20 } = {}) {
+  const b = base ?? (samples.length ? samples.filter((x) => x.yes).length / samples.length : 0);
+  const out = [];
+  for (const c of cues) {
+    const hit = samples.filter((x) => String(x.text).includes(c));
+    if (hit.length < minN) continue;
+    const r = hit.filter((x) => x.yes).length / hit.length;
+    if (Math.abs(r - b) > limit) out.push({ cue: c, n: hit.length, rate: r, base: b });
+  }
+  return out;
+}
 
 // あさってから28日を見る（直した決まりは先の日から入れ、過去の日の問題は変えないため。2026-11-30 前は 2026-11-01 からで、直した後も古い日を数えていた）
 const FROM = Date.now() + 2 * 864e5;
@@ -137,6 +153,23 @@ export function measure(G) {
     }
     m.midBias = [...mid.entries()].filter(([k, [n, x]]) => n >= 20 && x / n - (k - 2) / k > LIMITS.midBias).map(([k, [n, x]]) => `${k}択 ${x}/${n}（でたらめなら ${pct((k - 2) / k)}）`);
     if (m.midBias.length) add(`簡単すぎ：数の選び肢で、正解が大きさの真ん中にある ${m.midBias.join("・")}（真ん中を選べば当たる）`);
+    // 手がかりの言葉・行数：ある言葉を含む選び肢ばかりが正解（または不正解）、行の多い選び肢だけが正解、なら見ただけで当たる
+    const cs = [], chance = []; let lines = 0, linesHit = 0;
+    for (const P of qs) {
+      const at = typeof P.ans === "number" && !P.opts.includes(P.ans) ? P.ans : P.opts.findIndex((o) => JSON.stringify(o) === JSON.stringify(P.ans));
+      if (at < 0 || P.opts.length < 3) continue;
+      P.opts.forEach((o, i) => { cs.push({ text: typeof o === "string" ? o : "", yes: i === at }); });
+      chance.push(1 / P.opts.length);
+      const L = P.opts.map((o) => (typeof o === "string" ? o.split("\n").length : 1)), mx = Math.max(...L);
+      if (mx > 1 && L.filter((x) => x === mx).length === 1) { lines++; if (L[at] === mx) linesHit++; }
+    }
+    if (cs.length) {
+      const base = chance.reduce((a, b) => a + b, 0) / chance.length;
+      m.cue = cueWords(cs, { base });
+      if (m.cue.length) add(`簡単すぎ：${m.cue.slice(0, 3).map((c) => `「${c.cue}」を含む選び肢の ${pct(c.rate)} が正解（${c.n} 件・でたらめなら ${pct(c.base)}）`).join("・")}（言葉で当たる）`);
+    }
+    m.lineCue = lines >= 20 ? linesHit / lines : 0;
+    if (m.lineCue > LIMITS.longest + 0.3) add(`簡単すぎ：行がいちばん多い選び肢が正解の問題が ${pct(m.lineCue)}（${linesHit}/${lines}。行数で当たる）`);
     if (m.fewOpts > 0.5) add(`簡単すぎ：選び肢が ${LIMITS.fewOpts - 1} つ以下の問題が ${pct(m.fewOpts)}（当てずっぽうで半分当たる）`);
   }
 
@@ -259,6 +292,15 @@ function selfTest() {
   });
   ok(measure(numOpts(true)).notes.join("").includes("大きさの真ん中"), "正解がいつも大きさの真ん中なのを見つけられない");
   ok(!measure(numOpts(false)).notes.join("").includes("大きさの真ん中"), "正解の大きさの順がばらけているのに △ が出た");
+  // 手がかりの言葉・行数：「ただし」の選び肢がいつも正解／行が多い選び肢がいつも正解、を見つける（2026-12-23）
+  const cueG = (rich) => ({
+    KINDS: [{ id: "c" }],
+    make: (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const at = h % 3, o = ["あ", "い", "う"].map((x, i) => rich && i === at ? `${x}（ただし条件つき）` + "\nつづき" : `${x}${h % 7}`); return { tag: t, q: `問${h}`, opts: o, ans: at }; },
+  });
+  const cn = measure(cueG(true)).notes.join("");
+  ok(cn.includes("ただし") && cn.includes("行がいちばん多い"), "言葉・行数の手がかりを見つけられない");
+  ok(!measure(cueG(false)).notes.join("").match(/ただし|行がいちばん多い/), "手がかりの無い見本に △ が出た");
+  ok(cueWords([...Array(100)].map((_, i) => ({ text: i < 25 ? "ただし" : "x", yes: i < 25 }))).length === 1 && cueWords([...Array(100)].map((_, i) => ({ text: i < 25 ? "ただし" : "x", yes: i % 4 === 0 }))).length === 0, "cueWords が言葉の偏りを見分けられない");
   // PR の門：新しく持ち込んだ偏りだけ落とす（もとからあるものは落とさない）
   ok(gate(numOpts(false), numOpts(true)).length === 1 && gate(numOpts(false), numOpts(true))[0].startsWith("大きさの真ん中"), "真ん中の偏りを新しく持ち込んだのに門が通した");
   ok(gate(numOpts(true), numOpts(true)).length === 0 && gate(numOpts(false), numOpts(false)).length === 0, "もとからある偏り・偏りの無いものを門が落とした");
