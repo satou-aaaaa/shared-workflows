@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARTS, partBody, partOld, migrateParts } from './sync-template.mjs';
-import { rotate, rotateQa, rotateAgents } from './hard-rotate.mjs';
+import { rotate, rotateQa, rotateAgents, fromOf } from './hard-rotate.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template', 'parts');
 const errors = [];
@@ -83,6 +83,8 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   ok('hard-rotate：ひな形のままの data.js を直せる', r.state === 'ok');
   ok('hard-rotate：直したあとは「もう直してある」と分かる', r.state === 'ok' && rotate(r.out).state === 'done');
   ok('hard-rotate：ひな形とちがう形は触らない', rotate('function hardTags(d){return []}').state === 'manual');
+  ok('hard-rotate：QA が 2027-01-01 の上級を固定していれば、切り替えはその翌日（2027-01-02）。固定が無ければ 2026-12-24', fromOf('  const snap = ["2026-11-24", "2026-11-25", "2027-01-01"].map((d) => 1);') === '2027-01-02' && fromOf('const x = 1;') === '2026-12-24' && fromOf('  const snap = ["2026-11-24"].map((d) => 1);') === '2026-12-24');
+  ok('hard-rotate：切り替えの日を変えると data.js にその日が入る', rotate('x', '2027-01-02').state === 'manual' && !/2026-12-24/.test(rotateAgents('# A\n', '2027-01-02')));
   {
     const qa = '  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";\n    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");\n';
     const q = rotateQa(qa);
