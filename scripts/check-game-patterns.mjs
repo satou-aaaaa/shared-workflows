@@ -83,15 +83,16 @@ for (const [name, want, src] of heights) {
 const PBR = 'const browser = await chromium.launch({});\n';
 const PTD = 'const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\n';
 const pcs = [
-  ['時計を止めていない QA → 止める', true, PBR + PTD + 'check("a", 1);\nawait checkTransfer({ browser, url });'],
+  ['時計を止めていない QA → 止める', true, PBR + PTD + 'check("a", 1);\nawait checkTransfer({ browser, url });\nawait checkCore({ browser, url });'],
   ['一部の context だけ止める QA にも入れる', true, PBR + PTD + 'await page.clock.setFixedTime(new Date());'],
+  ['QA_DATE で日を変えられる TODAY にも入れる', true, PBR + 'const TODAY = process.env.QA_DATE || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\n'],
   ['clock.install を使う QA は触らない', false, PBR + PTD + 'await page.clock.install({ time: 0 });'],
   ['今日をずらす QA は pinShift に任せる', false, PBR + 'const SHIFT = 10;\nconst TODAY = new Date(Date.now() + SHIFT * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);\n'],
   ['browser より前に TODAY があれば触らない', false, PTD + PBR],
 ];
 for (const [name, want, src] of pcs) {
   const once = pinClock(src);
-  const ok = (once !== src) === want && pinClock(once) === once && clockUnpinned(src) === want && (!want || (once.includes('unpinnedBrowser') && (!src.includes('checkTransfer(') || once.includes('checkTransfer({ browser: unpinnedBrowser,'))));
+  const ok = (once !== src) === want && pinClock(once) === once && clockUnpinned(src) === want && (!want || (once.includes('unpinnedBrowser') && (!src.includes('checkTransfer(') || (once.includes('checkTransfer({ browser: unpinnedBrowser,') && once.includes('checkCore({ browser: unpinnedBrowser,')))));
   console.log(`${ok ? '✓' : '✗'} QA の時計を今日の昼に止める：${name}`);
   if (!ok) bad++;
 }

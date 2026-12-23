@@ -91,15 +91,15 @@ export function shiftUnpinned(qa) { return pinShift(qa) !== qa; }
 // （2026-12-31 23:59:30 の QA dates で約50本。手順書の「QA の時計は始めに決めた今日の昼に止める」を、時計を止めていない QA にひな形から入れる。incidents/2026-12-23-qa-midnight-pin.md）
 // 一部の context だけ setFixedTime で止める QA にも入れる（あとから止める側が勝つ）。clock.install を使う QA・TODAY が外側に無い QA は触らない
 const PIN_MARK = '// 0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれないよう、どの context も始めに決めた今日の昼で時計を止める';
-// 引き継ぎの検査（transfer-check）は止めた時計と Node の時刻をくらべるので、止めない側の browser（unpinnedBrowser）を渡す
+// 引き継ぎの検査（transfer-check）は止めた時計と Node の時刻をくらべ、共通部品の検査（core-check）は日付に関係なく、不具合の帯の検査が止めた時計で落ちたゲームがあった（kimeta-shunkan）ので、どちらも止めない側の browser（unpinnedBrowser）を渡す
 const PIN_BLOCK = `${PIN_MARK}（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）\nconst unpinnedBrowser = Object.create(browser);\n{ const nc = browser.newContext.bind(browser); unpinnedBrowser.newContext = nc; browser.newContext = async (o) => { const c = await nc(o); await c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); return c; }; }`;
-const TODAY_PLAIN = /^const TODAY = new Date\(Date\.now\(\) \+ 9 \* 3600e3\)\.toISOString\(\)\.slice\(0, 10\);$/m;
+const TODAY_PLAIN = /^const TODAY = (?:process\.env\.QA_DATE \|\| )?new Date\(Date\.now\(\) \+ 9 \* 3600e3\)\.toISOString\(\)\.slice\(0, 10\);$/m;
 export function pinClock(src) {
   if (src.includes(PIN_MARK) || installsClock(src) || !TODAY_PLAIN.test(src) || !/\bbrowser\s*=\s*await chromium\.launch\(/.test(src)) return src;
   const at = src.search(TODAY_PLAIN);
   if (src.search(/\bbrowser\s*=\s*await chromium\.launch\(/) > at) return src; // browser を作る前に TODAY がある形は触らない
   const eol = src.indexOf('\n', at);
-  return `${src.slice(0, eol + 1)}${PIN_BLOCK}\n${src.slice(eol + 1)}`.replace(/checkTransfer\(\{ browser,/g, 'checkTransfer({ browser: unpinnedBrowser,');
+  return `${src.slice(0, eol + 1)}${PIN_BLOCK}\n${src.slice(eol + 1)}`.replace(/(checkTransfer|checkCore)\(\{ browser,/g, '$1({ browser: unpinnedBrowser,');
 }
 export function clockUnpinned(qa) { const s = stripComments(qa); return pinClock(s) !== s; }
 
