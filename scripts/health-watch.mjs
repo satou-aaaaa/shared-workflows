@@ -22,6 +22,7 @@
 //   node scripts/health-watch.mjs --ping    # PC の見張りが動いた印として health-ping.yml を起こす（gh のログインが要る）
 //   鍵: GH_TOKEN か GITHUB_TOKEN。無ければ `gh auth token`。非公開リポジトリを読むには、Actions の読み取り権限（Actions: Read）のある鍵が要る。
 //   読めなかったリポジトリは「確かめられなかった」に入れる（黙って「問題なし」にしない）。
+//   PC の留守（scripts/pc-away.json）: 期限（until）まで、PC の印が無いことと「待ち行列のまま」を Issue にしない（見張り自体は動き、期限で自動で元に戻る）。
 // 手順書は routines/health-watch.md。
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -254,6 +255,24 @@ function upsertIssue(issueRepo, title, body, wantOpen, closeNote) {
   else if (open) gh(['issue', 'close', open, '-R', issueRepo, '--comment', closeNote]);
 }
 
+// ---- PC の留守（PC を長く切る間）。until（日付）まで、PC が動かないせいで出る知らせだけを止める。見張り自体は止めない
+export function loadAway(file = join(HERE, 'pc-away.json')) {
+  let cfg;
+  try { cfg = JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } // 無ければ留守ではない
+  if (!cfg || typeof cfg.until !== 'string' || Number.isNaN(Date.parse(cfg.until))) throw new Error('pc-away.json: until（YYYY-MM-DD）が読めない');
+  return cfg;
+}
+// until の日の終わりまで（日本時間）。過ぎれば自動で留守でなくなる（直し忘れても知らせが戻る）
+export function awayActive(cfg, now = Date.now()) {
+  return !!cfg && now < Date.parse(`${cfg.until.slice(0, 10)}T23:59:59+09:00`);
+}
+export function applyAway(result, cfg, now = Date.now()) {
+  if (!awayActive(cfg, now)) return result;
+  const findings = result.findings.filter((f) => f.kind !== 'stuck-queued');
+  const dropped = result.findings.length - findings.length;
+  return { ...result, findings, scope: `${result.scope}。PC 留守中（${cfg.until} まで・${cfg.reason || '理由なし'}）のため「待ち行列のまま」${dropped}件は出していない` };
+}
+
 // PC の見張りが動いた印（health-ping の最後の成功）が古ければ true
 export function pingStale(lastSuccessAt, now = Date.now()) {
   return !lastSuccessAt || (now - Date.parse(lastSuccessAt)) / HOUR > PING_MAX_HOURS;
@@ -304,6 +323,16 @@ function selfTest() {
   ok(loadPatterns().length >= 1, 'sibling-patterns.json が読める');
   // 見張りの見張り
   ok(pingStale(null, now) && pingStale(ago(40), now) && !pingStale(ago(10), now), 'PC の見張りの印が36時間より古い・無ければ止まっていると見る');
+  // PC の留守
+  const away = { until: '2027-01-08', reason: 'PC を切る' };
+  const jan7 = Date.parse('2027-01-07T12:00:00+09:00'), jan9 = Date.parse('2027-01-09T00:30:00+09:00');
+  ok(awayActive(away, jan7) && !awayActive(away, jan9) && !awayActive(null, jan7), '留守は期限の日の終わりまで。過ぎれば自動で戻る・設定が無ければ留守でない');
+  const sample = { findings: [{ repo: 'a', kind: 'stuck-queued', severity: 'high', detail: 'x' }, { repo: 'b', kind: 'never-succeeded', severity: 'high', detail: 'y' }], unchecked: [], scope: 't' };
+  ok(applyAway(sample, away, jan7).findings.map((f) => f.kind).join() === 'never-succeeded' && applyAway(sample, away, jan7).scope.includes('1件は出していない'), '留守の間は「待ち行列のまま」だけ除き、本当の故障は残す（理由を本文に書く）');
+  ok(applyAway(sample, away, jan9).findings.length === 2, '期限を過ぎたら待ち行列も出る');
+  let bad = false; try { loadAway(join(HERE, 'sibling-patterns.json')); } catch { bad = true; }
+  ok(bad, 'until が読めない設定は黙って無視せずエラーにする');
+  ok(loadAway(join(HERE, 'no-such-away.json')) === null, '設定ファイルが無ければ留守でない');
   // 文章
   const text = render({ findings: [{ repo: 'a', kind: 'disabled', severity: 'high', workflow: 'W', detail: 'x|y' }], unchecked: [{ repo: 'b', reason: '404' }], scope: 't' }, new Date(now));
   ok(text.includes('見つけたもの **1件**') && text.includes('x／y') && text.includes('- b: 404'), '本文に件数・表・確かめられなかったものが出る');
@@ -332,11 +361,12 @@ async function main() {
     const home = opt('--repo', 'satou-aaaaa/shared-workflows');
     const j = await api(`repos/${home}/actions/workflows/${wf}/runs?status=success&per_page=1`);
     const last = j.workflow_runs[0]?.created_at || null;
-    const stale = pingStale(last);
+    const away = wf === PING_WORKFLOW ? loadAway() : null; // 留守の間は PC の印が無いのは故障でない（期限で自動で戻る）
+    const stale = pingStale(last) && !awayActive(away);
     const who = wf === PING_WORKFLOW ? 'PC の見張り' : 'Actions の見張り';
     const body = `${who}が動いた印（${wf}）の最後の成功: ${last || '一度も無い'}。${PING_MAX_HOURS}時間より古いので、${who}が止まっている（静かな故障）。\nやること: routines/health-watch.md「見張りが止まったとき」。`;
-    console.log(stale ? body : `${who}は動いている（最後の印 ${last}）`);
-    if (issueRepo) upsertIssue(issueRepo, `${TITLE}（${who}）が止まっている`, body, stale, `${who}が動いた（${last}）ので閉じます（自動）`);
+    console.log(stale ? body : awayActive(away) && pingStale(last) ? `${who}は留守（${away.until} まで・${away.reason || ''}）。最後の印 ${last || '一度も無い'}。期限を過ぎたら自動で見張りに戻る` : `${who}は動いている（最後の印 ${last}）`);
+    if (issueRepo) upsertIssue(issueRepo, `${TITLE}（${who}）が止まっている`, body, stale, awayActive(away) && pingStale(last) ? `${who}は留守（${away.until} まで）なので閉じます。期限を過ぎて印が無ければ、また開きます（自動）` : `${who}が動いた（${last}）ので閉じます（自動）`);
     if (stale) process.exitCode = 3; // 止まっている（PC の呼び出しが、代わりに動くための印。Actions の回は 3 を失敗にしない）
     return;
   }
@@ -352,7 +382,7 @@ async function main() {
   // 軽い読み方: 既定でゲームだけ（250本あり、1本ずつ全部読むと GitHub の回数を使い切る）。--light で全部、--full で全部を詳しく
   const light = new Set(args.includes('--light') ? ['private', 'app', 'game'] : args.includes('--full') ? [] : ['game']);
   const r = await run({ owner, repos, light, patterns: loadPatterns(), api });
-  const result = { ...r, scope: `${repos.length}リポジトリ（${kinds.join('・')}）` };
+  const result = applyAway({ ...r, scope: `${repos.length}リポジトリ（${kinds.join('・')}）` }, loadAway());
   if (args.includes('--json')) console.log(JSON.stringify(result, null, 1));
   const text = render(result);
   console.log(text);
