@@ -48,6 +48,13 @@
 | Issue「健全性の見張り（PC の見張り）が止まっている」 | PC の電源・WSL・タスクスケジューラ「LAST TELL runner watchdog」・`gh auth status` を順に見る。直るまで Actions の見張りだけで足りる |
 | 両方 | 手で `node scripts/health-watch.mjs --gh` を回して表を見る |
 
+## PC を長く切って留守にするとき
+PC が切れると、PC の印（health-ping）が止まり、自前ランナー待ちの実行は「待ち行列のまま」になる。本当の故障と区別がつかず知らせが埋もれるので、留守の間だけその2つを止める。
+1. `scripts/pc-away.json` の `until`（YYYY-MM-DD）と `reason` を書き、PR でマージする。
+2. `until` の日の終わり（日本時間）を過ぎると、自動で元に戻る。直し忘れても知らせが戻る。
+3. 止めるのは「PC の見張りが止まっている」の Issue と、表の `stuck-queued` の行だけ。Actions の見張り・ほかの種類（never-succeeded・stale-schedule・red-persistent など）は止めない。止めた件数は Issue の本文に出る。
+4. PC が戻ったら、watchdog が health-watch-pc.sh を呼び、印が出たことを Issue の閉じで確かめる。早く戻ったなら `pc-away.json` を消す。
+
 ## 完了条件
 - Issue「健全性の見張り」が閉じている（次の回で見つけたものが0件）。確かめ方：Issue の最終確認の時刻が12時間以内。
 - 直した件ごとに incidents/ の記録と、見つける仕組み（種類・型）の足しがある。
