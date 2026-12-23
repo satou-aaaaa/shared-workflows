@@ -23,4 +23,4 @@
 - [x] 防ぐ: 各サービスに `test/mobile*.test.js` を足した（断りの文が画面の中・押す所が44px・枠の見出しが線をまたがない・`btn ○○` に見た目がある）。どれも直す前に落ちることを確かめた。断りの文を見える所へ動かす `public/alert-visible.js` を全サービスに入れた（teigaku-hyoka#129 ほか）。
 - [x] 見つける: `scripts/mobile-audit.mjs`（この PR）。サービスの `test/ux.config.mjs` の crawl と `test/mobile.screens.mjs` の画面を 390px で開き、押す所の小ささ・横はみ出し・小さい字・JS のエラーを数えて、写しを `/tmp/mobile-shots` に残す。`routines/service-improve.md`「UI の見直し」の手順に入れた（この PR）。
 - [x] 防ぐ: 断りの文を見える所へ動かす処理と枠の見出しの直しを coedo-kit の共通部品（`ui/form-errors.js`・`ui/base.css`）に入れ、5サービスへ `sync` で配った（coedo-kit#117、各サービスは teigaku-flow#116・teigaku-hyoka#130・skill-saiyo#121・roumu-gimu-pack#118・yosoku-game#97）。試験は coedo-kit の `test/alert-visible.test.js`
-- [ ] 防ぐ: ADR-0028 の ux-e2e（全サービス共通）にも「断りの文が画面の中に出る」を足す（担当: 毎日の改善の回（coedo-kit）、期限: 2026-12-30）
+- [x] 防ぐ: ADR-0028 の ux-e2e（全サービス共通）にも「断りの文が画面の中に出る」を足した（coedo-kit#118。サービスは `test/ux.config.mjs` の `notices` に、サーバーが断る操作を足すと見る）。
