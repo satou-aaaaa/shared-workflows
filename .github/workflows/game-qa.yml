@@ -58,6 +58,7 @@ jobs:
             scripts/game-props.mjs
             scripts/game-lint.mjs
             scripts/game-ja.mjs
+            scripts/game-fun.mjs
             scripts/game-explore.mjs
             template
       # main（マージ後の push・Auto merge が起こす workflow_dispatch）で、いまの中身（tree）が、QA の通った PR の head と同じなら重い段を飛ばす。
@@ -141,6 +142,19 @@ jobs:
       - name: 問題の日本語
         if: github.event_name == 'pull_request' && (hashFiles('data.js') != '' || hashFiles('gen.js') != '')
         run: node .shared-workflows/scripts/game-ja.mjs --strict .
+      # 偏り（上級が前の日と同じ種類・数の選び肢で正解がいつも真ん中・正解だけ長い）を、この PR で新しく持ち込んだら落とす。
+      # もとからある偏りは落とさず（週1の磨きで直す）、直した偏りが戻るのと、新作が最初から偏るのを止める。
+      # 2026-12-22 4組が36本で直した3種類。incidents/2026-12-22-hard-kinds-repeat.md・routines/game-fun.md
+      - name: 問題の偏り（新しく持ち込んでいないか）
+        if: github.event_name == 'pull_request' && hashFiles('data.js') != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_DIR: ${{ runner.temp }}/fun-base
+        run: |
+          mkdir -p "$BASE_DIR"
+          git fetch -q --depth=1 origin "$BASE"
+          git show "$BASE:data.js" > "$BASE_DIR/data.js" 2>/dev/null || rm -f "$BASE_DIR/data.js"
+          node .shared-workflows/scripts/game-fun.mjs --gate "$BASE_DIR" .
       # ESLint：書き間違えた変数（no-undef）・届かない行など、遊ぶ前に止まる書き間違いを探す（sandbox の npm run lint と同じ考え方）。
       # 入れはじめなので警告だけ（--warn。PR の画面に注釈が出る）。2026-11-18 に公開中の 190 本で回して指摘は 1 件だった
       - name: ESLint（警告だけ）
