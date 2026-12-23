@@ -20,5 +20,6 @@
 
 ## 対策
 - [x] 直す: sync-template が `qa/run.mjs` の時計を TODAY の昼に止める（pinClock：どの context も。pinShift：「今日」を SHIFT 日ずらす QA）。引き継ぎの検査（transfer-check）は止めた時計と Node の時刻をくらべるので、止めない側の browser を渡す。Template sync が毎晩、全ゲームへ PR で配る（QA が緑になった PR だけマージされる）
+- [x] 直す: （続き）2本目の14本（Issue #754）も同じ型。`const TODAY = process.env.QA_DATE || …` の形（kimeta-shunkan）にも pinClock を入れ、止めた時計で不具合の帯の検査が落ちた core-check も、止めない側の browser で回す。元日0:10と 23:59:50 開始で kimeta-shunkan・kumo-namae・nenkin-shikumi が全通過
 - [x] 見つける: drift-check に `qa:clock-unpinned`・`qa:shift-unpinned` を足した。配り終えるまで残るゲームが一覧に出る
 - [x] 防ぐ: `scripts/check-game-patterns.mjs` に、書きかえの形（止める・触らない・何度かけても同じ）の検査を足した。`routines/game-dev-detail.md` の日付の項に、ひな形から入れること・年またぎを手元で再現する `faketime` の書き方（23:59:50 から）を足した
