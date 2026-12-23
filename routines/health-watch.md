@@ -46,6 +46,7 @@
 | --- | --- |
 | Issue「健全性の見張り（Actions の見張り）が止まっている」 | Actions の `Health watch` を workflow_dispatch で起こし、失敗なら ログを読む。TEMPLATE_SYNC_TOKEN の期限・schedule が止められていないか見る |
 | Issue「健全性の見張り（PC の見張り）が止まっている」 | PC の電源・WSL・タスクスケジューラ「LAST TELL runner watchdog」・`gh auth status` を順に見る。直るまで Actions の見張りだけで足りる |
+| Issue「健全性の見張り（template-sync.yml の sync）が止まっている」 | 毎晩の配布が36時間飛んでいる。実行（Actions の Template sync）の「きっかけ」の cron と、sync ジョブの `if`（`github.event.schedule == '40 17 * * *'`）を見る。GitHub の定期実行は混むと3〜6時間遅れ、実際に 12/14〜12/22 の sync は 17:40 UTC でなく 20:28〜23:47 UTC に動いた（遅れだけなら Issue は出ない。36時間飛んだときだけ出る）。急ぐときは `template-sync.yml` を workflow_dispatch で起こす（`only` に対象のゲームを入れると、そのゲームだけ） |
 | 両方 | 手で `node scripts/health-watch.mjs --gh` を回して表を見る |
 
 ## PC を長く切って留守にするとき
