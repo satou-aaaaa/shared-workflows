@@ -1,6 +1,6 @@
 // ゲームの作りの見分け（scripts/game-patterns.mjs）が、事故の形を見つけ、直した形・コメントに残った古い形では出さないかを確かめる（Lint）
 // depth:*（depth.js を写したのにつないでいない）・hint:cut-moves（ヒント2で消した選び肢が戻る）・hint:left-fixed（のこりの数が決まった数）・stars:role（星の表示が読まれない・色だけで分ける）・qa:url-includes（URL を includes で探して CodeQL が赤）
-import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, todayOnly, calMonth, copyWordHits, coreCopies } from './game-patterns.mjs';
+import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, pinClock, clockUnpinned, pinShift, shiftUnpinned, todayOnly, calMonth, copyWordHits, coreCopies } from './game-patterns.mjs';
 
 const cases = [
   ['事故の形（1行・left.length - 1）', true, 'const cutOf = () => { if (cur.hints < 2) return []; const left = P.opts.map((_, i) => i).filter((i) => i !== P.ans && !cur.wrong.includes(i)); return left.slice(0, Math.max(0, left.length - 1)); };'],
@@ -78,6 +78,36 @@ for (const [name, want, src] of heights) {
   const got = heightRaw(src);
   console.log(`${got === want ? '✓' : '✗'} ${name}（${want ? '出す' : '出さない'}）`);
   if (got !== want) bad++;
+}
+// pinClock：QA の時計を TODAY の昼に止める。clock.install を使う QA・ずらす QA・browser の前に TODAY がある形は触らない。何度かけても同じ
+const PBR = 'const browser = await chromium.launch({});\n';
+const PTD = 'const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\n';
+const pcs = [
+  ['時計を止めていない QA → 止める', true, PBR + PTD + 'check("a", 1);\nawait checkTransfer({ browser, url });'],
+  ['一部の context だけ止める QA にも入れる', true, PBR + PTD + 'await page.clock.setFixedTime(new Date());'],
+  ['clock.install を使う QA は触らない', false, PBR + PTD + 'await page.clock.install({ time: 0 });'],
+  ['今日をずらす QA は pinShift に任せる', false, PBR + 'const SHIFT = 10;\nconst TODAY = new Date(Date.now() + SHIFT * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);\n'],
+  ['browser より前に TODAY があれば触らない', false, PTD + PBR],
+];
+for (const [name, want, src] of pcs) {
+  const once = pinClock(src);
+  const ok = (once !== src) === want && pinClock(once) === once && clockUnpinned(src) === want && (!want || (once.includes('unpinnedBrowser') && (!src.includes('checkTransfer(') || once.includes('checkTransfer({ browser: unpinnedBrowser,'))));
+  console.log(`${ok ? '✓' : '✗'} QA の時計を今日の昼に止める：${name}`);
+  if (!ok) bad++;
+}
+// pinShift：ずらして遊ぶ QA の時計を TODAY の昼に止める。形の違うものは触らない。何度かけても同じ
+const SH = 'const SHIFT = +(process.env.QA_SHIFT_DAYS || 10);\nconst TODAY = new Date(Date.now() + SHIFT * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);\n';
+const SHL = 'const shift = (c) => c.addInitScript((ms) => { const n = Date.now; Date.now = () => n() + ms; }, SHIFT * 864e5);';
+const pins = [
+  ['ずらす今日の QA → 時計を止める', true, SH + SHL],
+  ['TODAY がずらした日でなければ触らない', false, 'const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\n' + SHL],
+  ['shift の形が違えば触らない', false, SH + 'const shift = (c) => c.addInitScript(() => {});'],
+];
+for (const [name, want, src] of pins) {
+  const once = pinShift(src);
+  const ok = (once !== src) === want && pinShift(once) === once && shiftUnpinned(src) === want && (!want || (once.includes('setFixedTime') && !once.includes('addInitScript')));
+  console.log(`${ok ? '✓' : '✗'} ずらす QA の時計を止める：${name}`);
+  if (!ok) bad++;
 }
 const todays = [
   ['時計を今日に止め、日付を変える口が無い', true, 'const FIXED = new Date(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) + "T03:00:00Z");\nawait page.clock.setFixedTime(FIXED);'],
