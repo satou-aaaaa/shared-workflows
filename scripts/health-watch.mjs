@@ -19,6 +19,7 @@
 //   node scripts/health-watch.mjs --self-test
 //   node scripts/health-watch.mjs [--kinds private,app,game] [--repos a,b] [--light|--full] [--gh] [--issue owner/repo] [--title "…"] [--json]
 //   node scripts/health-watch.mjs --check-fresh <workflow.yml> [--issue owner/repo]   # そのワークフローの最後の成功が36時間以内か（見張りの見張り）
+//   node scripts/health-watch.mjs --check-job <workflow.yml>:<job> [--issue owner/repo]   # その「ジョブ」が最後に成功（skipped でない）したのが36時間以内か（毎晩の配布 template-sync.yml:sync など。ワークフロー全体は3時間ごとの merge で成功し続けるので stale-schedule に出ない）
 //   node scripts/health-watch.mjs --ping    # PC の見張りが動いた印として health-ping.yml を起こす（gh のログインが要る）
 //   鍵: GH_TOKEN か GITHUB_TOKEN。無ければ `gh auth token`。非公開リポジトリを読むには、Actions の読み取り権限（Actions: Read）のある鍵が要る。
 //   読めなかったリポジトリは「確かめられなかった」に入れる（黙って「問題なし」にしない）。
@@ -354,6 +355,24 @@ async function main() {
   if (args.includes('--ping')) {
     gh(['workflow', 'run', PING_WORKFLOW, '-R', opt('--ping-repo', 'satou-aaaaa/shared-workflows')]);
     console.log('動いた印を送った（health-ping）');
+    return;
+  }
+  if (args.includes('--check-job')) {
+    // ワークフロー全体でなく1つのジョブの最後の成功を見る（skipped は成功に数えない）。2026-12-23 template-sync の sync は
+    // 毎晩の cron の回だけ動き、3時間ごとの回では skipped になる。ワークフローとしては成功し続けるので、sync が飛んでも stale-schedule に出なかった
+    const [wf, job] = opt('--check-job').split(':');
+    const home = opt('--repo', 'satou-aaaaa/shared-workflows');
+    const j = await api(`repos/${home}/actions/workflows/${wf}/runs?status=success&per_page=30`);
+    let last = null;
+    for (const r of (j.workflow_runs || []).slice(0, 12)) {
+      const jobs = await api(`repos/${home}/actions/runs/${r.id}/jobs?per_page=30`);
+      if ((jobs.jobs || []).some((x) => x.name === job && x.conclusion === 'success')) { last = r.created_at; break; }
+    }
+    const stale = pingStale(last);
+    const body = `${wf} のジョブ ${job} の最後の成功: ${last || '直近の記録に無い'}。${PING_MAX_HOURS}時間より古いので、毎晩の配布が飛んでいる（静かな故障。定期実行の遅れ・if の条件・鍵のどれか）。\nやること: 原因（実行のきっかけの cron と、そのジョブの if 条件）を見て直す。急ぐときは ${wf} を workflow_dispatch で起こす。routines/health-watch.md「見張りが止まったとき」。`;
+    console.log(stale ? body : `${wf} の ${job} は動いている（最後の成功 ${last}）`);
+    if (issueRepo) upsertIssue(issueRepo, `${TITLE}（${wf} の ${job}）が止まっている`, body, stale, `${wf} の ${job} が動いたので閉じます（最後の成功 ${last}）`);
+    if (stale) process.exitCode = 3;
     return;
   }
   if (args.includes('--check-fresh')) {
