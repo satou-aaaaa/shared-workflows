@@ -79,7 +79,7 @@ jobs:
               code=0; ( cd "$dir" && TZ=Asia/Tokyo CHROMIUM_PATH="$CHROME" timeout 900 faketime -f "@$d" node qa/run.mjs > "$log" 2>&1 ) || code=$?
               if [ "$code" -ne 0 ]; then
                 found=$((found + 1))
-                { echo "## $g（日付で落ちる QA：$d に main の QA が落ちた）"; grep -E '^- ❌|^✗' "$log" | head -5 | sed -E 's/^(- |✗ ?)//; s/^/- /'; [ -s "$log" ] || echo "- QA が動かなかった（終了 $code）"; echo; } >> "$body"
+                { echo "## $g（日付で落ちる QA：$d に main の QA が落ちた）"; { grep -E '^- ❌|^✗' "$log" || true; } | head -5 | sed -E 's/^(- |✗ ?)//; s/^/- /'; [ -s "$log" ] || echo "- QA が動かなかった（終了 $code）"; echo; } >> "$body"
               fi
             done
           done
