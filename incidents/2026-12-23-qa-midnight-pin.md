@@ -23,5 +23,6 @@
 - [x] 直す: （続き）2本目の14本（Issue #754）も同じ型。`const TODAY = process.env.QA_DATE || …` の形（kimeta-shunkan）にも pinClock を入れ、止めた時計で不具合の帯の検査が落ちた core-check も、止めない側の browser で回す。元日0:10と 23:59:50 開始で kimeta-shunkan・kumo-namae・nenkin-shikumi が全通過
 - [x] 直す: （続き2）QA dates が、共通部品を別のリポジトリから読むゲーム（kumo-namae）に core.js を置かず、毎回「QA が動かなかった」になっていた。`.github/workflows/qa-dates.yml` に、game-qa.yml と同じ core.js を置く段を足した
 - [x] 直す: （続き3）TODAY の定数が無く、ページの todayKey() で日を見る型（kippu-10・bento-zume）は pinClock が「ひな形どおり」と見て触らず、CI（遅い機械）で0時をまたいで落ちた。`scripts/game-patterns.mjs` の pinClock に、browser を作った直後に始めの今日（PIN_DAY）を決めて止める形を足した。手元の 23:59:50 で両方全通過。`scripts/check-game-patterns.mjs` に検査を足した。
+- [x] 直す: （続き4）machi-enshou の写し PR が `rankOn is not defined` で赤だった。pickN の印の中にゲーム自前の pickByRank・rankOn があり、写しで消えたため（QA が守って壊れたまま入らなかった）。machi-enshou 側は自前の関数を印の外へ出した。`scripts/sync-template.mjs` の migrateParts は、印のあいだの自前の宣言が印の外から使われていれば、その部品を替えない。`scripts/check-parts.mjs` に検査を足した。
 - [x] 見つける: drift-check に `qa:clock-unpinned`・`qa:shift-unpinned` を足した。配り終えるまで残るゲームが一覧に出る
 - [x] 防ぐ: `scripts/check-game-patterns.mjs` に、書きかえの形（止める・触らない・何度かけても同じ）の検査を足した。`routines/game-dev-detail.md` の日付の項に、ひな形から入れること・年またぎを手元で再現する `faketime` の書き方（23:59:50 から）を足した

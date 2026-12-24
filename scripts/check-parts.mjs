@@ -129,6 +129,10 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   ok('migrateParts：何度かけても同じ', migrateParts(m, 'data') === m);
   const changed = m.replace(/(\/\/ part:ri:begin[^\n]*\n)[^\n]*\n/, '$1  const ri = (R, a, b) => a;\n');
   ok('migrateParts：印のあいだはひな形に戻す', migrateParts(changed, 'data') === m);
+  const mine = m.replace(/(\/\/ part:pickN:begin[^\n]*\n[^\n]*\n)/, '$1  const rankOn = true;\n') + '  const use = rankOn;\n';
+  ok('migrateParts：印のあいだの自前の宣言が外から使われていれば、替えない（消えて is not defined になる。machi-enshou）', migrateParts(mine, 'data') === mine);
+  const unused = m.replace(/(\/\/ part:pickN:begin[^\n]*\n[^\n]*\n)/, '$1  const spare = 1;\n');
+  ok('migrateParts：自前の宣言がどこからも使われていなければ、印のあいだはひな形に戻す', migrateParts(unused, 'data') === m);
   const odd = 'function rng(seed) { return () => 0.5; }\n';
   ok('migrateParts：形のちがう関数は触らない', migrateParts(odd, 'data') === odd);
   const inline = `const x = 1; ${partBody('data', 'ri')}\n`;
