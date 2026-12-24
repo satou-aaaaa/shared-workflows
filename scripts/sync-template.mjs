@@ -471,7 +471,14 @@ export function migrateParts(text, kind) {
   let next = text;
   for (const name of PARTS[kind] || []) {
     const re = partRe(name);
-    if (re.test(next)) { next = next.replace(re, (m, ind) => partBlock(kind, name, ind)); continue; }
+    if (re.test(next)) {
+      // 印のあいだにゲーム自前の宣言（関数・定数）が足してあり、それが印の外から使われていれば、替えると消えて「…is not defined」になるので替えない
+      // （2026-12-24 machi-enshou：pickN の印の中に自前の pickByRank・rankOn があった。incidents/2026-12-23-qa-midnight-pin.md）
+      const m0 = next.match(re), own = [...m0[0].matchAll(/\b(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/g)].map((x) => x[1]).filter((n) => !partBody(kind, name).match(new RegExp(`\\b(?:function|const|let|var)\\s+${n.replace(/\$/g, '\\$')}\\b`)));
+      const outside = next.replace(m0[0], '');
+      if (own.some((n) => new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(outside))) continue;
+      next = next.replace(re, (m, ind) => partBlock(kind, name, ind)); continue;
+    }
     const body = [partBody(kind, name), ...partOld(kind, name)].find((x) => next.indexOf(x) >= 0);
     if (!body) continue;
     const i = next.indexOf(body);
