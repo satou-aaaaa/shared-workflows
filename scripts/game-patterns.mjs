@@ -94,8 +94,16 @@ const PIN_MARK = '// 0時をまたぐ実行でも、検査の「今日」とペ�
 // 引き継ぎの検査（transfer-check）は止めた時計と Node の時刻をくらべ、共通部品の検査（core-check）は日付に関係なく、不具合の帯の検査が止めた時計で落ちたゲームがあった（kimeta-shunkan）ので、どちらも止めない側の browser（unpinnedBrowser）を渡す
 const PIN_BLOCK = `${PIN_MARK}（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）\nconst unpinnedBrowser = Object.create(browser);\n{ const nc = browser.newContext.bind(browser); unpinnedBrowser.newContext = nc; browser.newContext = async (o) => { const c = await nc(o); await c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); return c; }; }`;
 const TODAY_PLAIN = /^const TODAY = (?:process\.env\.QA_DATE \|\| )?new Date\(Date\.now\(\) \+ 9 \* 3600e3\)\.toISOString\(\)\.slice\(0, 10\);$/m;
+// TODAY の定数が無い QA（ページの todayKey() で日を見る型：kippu-10・bento-zume）は、browser を作った直後に始めの今日を決めて止める
+const LAUNCH_LINE = /^const browser = await chromium\.launch\(.*\);$/m;
 export function pinClock(src) {
-  if (src.includes(PIN_MARK) || installsClock(src) || !TODAY_PLAIN.test(src) || !/\bbrowser\s*=\s*await chromium\.launch\(/.test(src)) return src;
+  if (src.includes(PIN_MARK) || installsClock(src) || !/\bbrowser\s*=\s*await chromium\.launch\(/.test(src)) return src;
+  if (!TODAY_PLAIN.test(src)) {
+    if (/\bTODAY\b/.test(src) || !LAUNCH_LINE.test(src)) return src;
+    const at0 = src.search(LAUNCH_LINE), eol0 = src.indexOf('\n', at0);
+    const block = PIN_BLOCK.replace(/\bTODAY\b/g, 'PIN_DAY').replace('const unpinnedBrowser', 'const PIN_DAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\nconst unpinnedBrowser');
+    return `${src.slice(0, eol0 + 1)}${block}\n${src.slice(eol0 + 1)}`.replace(/(checkTransfer|checkCore)\(\{ browser,/g, '$1({ browser: unpinnedBrowser,');
+  }
   const at = src.search(TODAY_PLAIN);
   if (src.search(/\bbrowser\s*=\s*await chromium\.launch\(/) > at) return src; // browser を作る前に TODAY がある形は触らない
   const eol = src.indexOf('\n', at);

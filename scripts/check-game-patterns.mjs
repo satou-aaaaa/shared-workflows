@@ -89,6 +89,8 @@ const pcs = [
   ['clock.install を使う QA は触らない', false, PBR + PTD + 'await page.clock.install({ time: 0 });'],
   ['今日をずらす QA は pinShift に任せる', false, PBR + 'const SHIFT = 10;\nconst TODAY = new Date(Date.now() + SHIFT * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);\n'],
   ['browser より前に TODAY があれば触らない', false, PTD + PBR],
+  ['TODAY の定数が無い QA（todayKey で日を見る型）も、始めの今日で止める', true, PBR + 'check("a", 1);\nawait checkTransfer({ browser, url });\nawait checkCore({ browser, url });'],
+  ['TODAY が普通の形でなければ触らない', false, PBR + 'const TODAY = fixedDay();\n'],
 ];
 for (const [name, want, src] of pcs) {
   const once = pinClock(src);
