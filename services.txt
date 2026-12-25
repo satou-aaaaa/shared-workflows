@@ -1,8 +1,0 @@
-# 毎日の回（routines/service-improve.md）が育てる有料サービス。1行1つ。ai-manga-shi は終了扱いなので入れない。
-# 足す・外すときは routines/service-improve.md の曜日の表と bootstrap/routines.md も合わせる。
-roumu-gimu-pack
-skill-saiyo
-teigaku-flow
-teigaku-hyoka
-yosoku-game
-zairyu-kigen

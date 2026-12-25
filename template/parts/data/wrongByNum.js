@@ -1,1 +1,0 @@
-function wrongByNum(R, ans, ws, n) { const f = (o) => { const m = String(o).match(/\d+/g); return m && m.length === 1 ? Number(m[0]) : NaN; }, u = [...new Set(ws)].filter((o) => o !== ans), v = [ans, ...u].map(f); if (v.some(isNaN) || new Set(v).size !== v.length) return pickN(R, u, n); return wrongByRank(R, f(ans), u.map(f), n).map((x) => u.find((o) => f(o) === x)); }
