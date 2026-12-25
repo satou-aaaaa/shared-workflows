@@ -64,7 +64,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | Claude Code の新機能の一覧 Issue「Claude Code の新機能（週次）」（公式 changelog の Added を直近9日ぶん。読むのは週次の見直しの回 [routine-review.md](routine-review.md) の 9） | このリポジトリ `claude-news.yml`（`scripts/claude-news.mjs`。公開リポジトリなので枠を使わない） | 金曜 05:23 JST |
 | 古くなる情報の見張り Issue（台帳 `freshness.md`、e-Gov 法令API v2 の改正履歴） | このリポジトリ `freshness.yml` | 火曜 05:43 JST |
 | 研究の週次まとめ Issue（研究リポジトリ3つのマージした PR・BACKLOG の済み/作業中/保留。前の AI の回は 2026-12-07 に無効化） | このリポジトリ `research-weekly.yml`（`scripts/research-weekly.mjs`） | 日曜 20:45 JST |
-| 外から届いた PR の見張り Issue（satou-aaaaa でも bot でもない人の開いた PR。あれば Issue「外部から届いた PR」、無くなれば閉じる。レビューは見回り（[supervisor.md](supervisor.md) の 3）が頼むスレッド。前の AI の毎日の巡回は 2026-12-07 に無効化） | このリポジトリ `external-prs.yml` | 毎日 09:47・15:13 JST |
+| 外から届いた PR の見張り Issue（satou-aaaaa でも bot でもない人の開いた PR。あれば Issue「外部から届いた PR」、無くなれば閉じる。レビューは見回り（[supervisor.md](supervisor.md) の 3）が頼むスレッド。AI の毎日 10:17 JST の巡回と「PR が届いたらすぐ」の起動は、12-09 に作り直されて有効（2026-12-25 に定期実行の実物で確認）。この Issue はそれと併せて拾い漏れを防ぐ） | このリポジトリ `external-prs.yml` | 毎日 09:47・15:13 JST |
 | でたらめに遊んで未知の不具合を探す Issue（15本ずつ。直し方は [game-explore.md](game-explore.md)） | このリポジトリ `game-explore.yml`（道具は `scripts/game-explore.mjs`） | 水曜 03:21 JST |
 | 成績表 Issue | このリポジトリ `scorecard.yml` | 月曜 04:07 JST（週次まとめと2時間ずらす） |
 | 死活監視・Lighthouse・リンク切れ・ブランチ片付け・ラベル・CodeQL | 各リポジトリの `.github/workflows/`（中身はこのリポジトリの共通部品） | 毎日〜週1 |

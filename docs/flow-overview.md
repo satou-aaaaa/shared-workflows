@@ -73,13 +73,13 @@ flowchart TD
 | routines/README.md・game-factory.md の見出し・game-dev.md の見出し | 新作ゲームは毎日 10:37 | 月水金の 10:37（catalog.md は 12/3 の変更を反映済み） | 直した |
 | routines/README.md・catalog.md の service-improve の行 | 有料サービス7つ | 5つ（労務は日曜の別手順）＋さきよみは月1。コエド漫画は 12/9 に閉じた | 直した |
 | routines/catalog.md の最終確認 | 2026-12-05 | 今回 12/25 に定期実行の控えと突き合わせた | 直した |
-| dungeon-issue.md（README・catalog の実行欄） | 月・木 9:54 | 控えでは毎日 9:54（名前も「毎朝9:54」） | 向きが不明 |
-| catalog.md「外部 PR の見張り」 | 毎日の AI の巡回は 12/7 に無効化 | 控えに「外部から届くPRの巡回（毎日）」が有効で残り、「届いたらすぐ」の2本も有効 | 向きが不明 |
-| autonomy.md「ルーティンの手順の修正」 | satou承認が要るのは autonomy.md と common.md | permission-guard.yml は common-detail.md も止める | 向きは実際が正だが、autonomy.md の直しは satou承認が要るので未変更 |
+| dungeon-issue.md（README・catalog の実行欄） | 月・木 9:54 | 定期実行の実物は月・木 9:54（12/9 更新）。控え（routines/triggers.json）は古く、毎日 9:54 と出る | 手順書が正（直す所なし。控えは日曜 13:41 の回が書き直す） |
+| catalog.md「外部 PR の見張り」 | 毎日の AI の巡回は 12/7 に無効化 | 定期実行の実物は毎日 10:17 で有効（12/9 作り直し、12/25 も起動）。「届いたらすぐ」の2本も有効 | 直した（catalog を実物に合わせた） |
+| autonomy.md「ルーティンの手順の修正」 | satou承認が要るのは autonomy.md と common.md | permission-guard.yml は common-detail.md も止める | 向きは実際が正。autonomy.md の直しは satou承認が要るため、別の PR（マージは satou さんの答え待ち） |
 | ops-backup の `tools/doc_drift.py` | — | 手順書の実行欄と定期実行の時刻・曜日の食い違いを見つける検査を足した（食い違いは上の dungeon-issue の1件だけが出る） | 追加 |
 
 ## 食い違いを見つける仕組み
 
 - ops-backup の `python3 tools/doc_drift.py`：定期実行の控えと、この手順書の一覧（README.md・catalog.md の「実行」欄）の時刻・曜日を突き合わせる。食い違いがあれば終了コード 1。向きは決めず並べるだけ。
-- 毎日の検査（ops-backup の `verify.py`）に組み込むかは、検査の設定を変えることになるので、satou さんか監督の判断に残してある（incidents/2026-12-25-routine-docs-drifted.md の対策）。
+- 毎日の検査（ops-backup の `verify.py`）にも「注意:」として組み込んだ（NG にはしない。控えが古いと正しい手順書を誤って指摘するため。控えが8日以上古ければその旨を添える）。控えは日曜 13:41 の「ルーティンの控え（週1）」が書き直す。
 - 手順書を直したら、この図と表のうち関係する行も同じ PR で直す。
