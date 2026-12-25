@@ -334,6 +334,9 @@ function selfTest() {
   const sk = [{ display_title: 'PC の見張りが飛んだ: node が無い', created_at: ago(5) }];
   ok(skipNote(sk, ago(1)) === '' && skipNote(sk, ago(10)).includes('node') && skipNote([{ display_title: 'PC の見張りが動いた', created_at: ago(1) }], null) === '', '飛んだ理由は、最後の成功より新しいときだけ、飛んだ実行の名前から出す');
   ok(skipNote(sk, ago(40)).includes('node が無い') && skipNote(sk, null).includes('node が無い'), '飛んだ理由が Issue の本文に入る');
+  const cfi = (on) => `name: CI failure issue\non:\n  workflow_run:\n    types: [completed]\n${on}jobs:\n  report:\n    uses: satou-aaaaa/shared-workflows/.github/workflows/ci-failure-issue.yml@main\n`;
+  const noPatrol = (t) => judgeFile({ repo: 'x', kind: 'private', path: '.github/workflows/ci-failure-issue.yml', text: t }, loadPatterns()).some((f) => f.detail.includes('ci-failure-issue-no-patrol'));
+  ok(noPatrol(cfi('')) && noPatrol(cfi('  schedule:\n    - cron: "1 * * * *"\n')) && noPatrol(cfi('  workflow_dispatch:\n')) && !noPatrol(cfi('  schedule:\n    - cron: "1 * * * *"\n  workflow_dispatch:\n')), 'ci-failure-issue の呼び出しに schedule と workflow_dispatch の片方でも無ければ知らせる（Issue が閉じない）');
   ok(pingStale(null, now) && pingStale(ago(40), now) && !pingStale(ago(10), now), 'PC の見張りの印が36時間より古い・無ければ止まっていると見る');
   // PC の留守
   const away = { until: '2027-01-08', reason: 'PC を切る' };
