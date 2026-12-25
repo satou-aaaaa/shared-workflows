@@ -22,7 +22,7 @@
 - [x] 直す: 留守の設定 `scripts/pc-away.json` を足し、期限まで「PC の見張りが止まっている」と待ち行列だけを止めた（期限で自動で戻る・他の種類は止めない）。
 - [x] 防ぐ: `health-watch.mjs` に留守の判定（loadAway・awayActive・applyAway）と self-test を足した。設定の形がおかしければ黙って無視せずエラーにする。`routines/health-watch.md` に留守の手順を足した。
 - [x] 見つける: 呼ぶ1行は12/15から PC の start-repo-runners.sh にあったが、WSL に node が無く毎回飛ばされ、ログも WSL の中にしかなかった。12/23 に、ログを E:\wsl\health-watch.log にも書く・node をランナーの道具置き場から借りる・WSL の gh が未ログインなら Windows の gh.exe を使う、の3つを入れ、同日 health-ping が成功して #872 が閉じた。
-- [ ] 防ぐ: 見張りが「飛ばした」理由を Issue に出す（今は PC のログだけ）。担当: AI、期限: 2026-12-30。
+- [x] 防ぐ: 見張りが「飛ばした」理由を Issue に出す。health-watch-pc.sh が node・gh が無いときは理由つきの印（health-ping の note。成功の印にならない）を送り、止まっている Issue の先頭に書く（`scripts/health-watch-pc.sh`・`scripts/health-watch.mjs` の skipNote の self-test、2026-12-25）。
 
 ## 再発防止の確かめ方
 - `node scripts/health-watch.mjs --self-test`（Lint）。留守の期限内は待ち行列だけが消え、期限後は戻ることを見る。

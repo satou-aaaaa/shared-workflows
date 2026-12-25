@@ -274,6 +274,14 @@ export function applyAway(result, cfg, now = Date.now()) {
   return { ...result, findings, scope: `${result.scope}。PC 留守中（${cfg.until} まで・${cfg.reason || '理由なし'}）のため「待ち行列のまま」${dropped}件は出していない` };
 }
 
+// health-ping の実行の名前から、最後の成功より新しい「飛んだ」理由を取り出す（無ければ ''）。runs は新しい順
+export const SKIP_PREFIX = 'PC の見張りが飛んだ: ';
+export function skipNote(runs, lastSuccessAt) {
+  const r = (runs || []).find((x) => typeof x.display_title === 'string' && x.display_title.startsWith(SKIP_PREFIX));
+  if (!r || (lastSuccessAt && Date.parse(r.created_at) <= Date.parse(lastSuccessAt))) return '';
+  return `最後に PC が飛ばした理由（${r.created_at}）: ${r.display_title.slice(SKIP_PREFIX.length)}\n`;
+}
+
 // PC の見張りが動いた印（health-ping の最後の成功）が古ければ true
 export function pingStale(lastSuccessAt, now = Date.now()) {
   return !lastSuccessAt || (now - Date.parse(lastSuccessAt)) / HOUR > PING_MAX_HOURS;
@@ -323,6 +331,9 @@ function selfTest() {
   ok(judgeFile({ repo: 'r', kind: 'private', path: '.github/workflows/check.yml', text: 'runs-on: ubuntu-latest\n' }, pats).length === 0, 'pathRegex に合わない名前は見ない');
   ok(loadPatterns().length >= 1, 'sibling-patterns.json が読める');
   // 見張りの見張り
+  const sk = [{ display_title: 'PC の見張りが飛んだ: node が無い', created_at: ago(5) }];
+  ok(skipNote(sk, ago(1)) === '' && skipNote(sk, ago(10)).includes('node') && skipNote([{ display_title: 'PC の見張りが動いた', created_at: ago(1) }], null) === '', '飛んだ理由は、最後の成功より新しいときだけ、飛んだ実行の名前から出す');
+  ok(skipNote(sk, ago(40)).includes('node が無い') && skipNote(sk, null).includes('node が無い'), '飛んだ理由が Issue の本文に入る');
   ok(pingStale(null, now) && pingStale(ago(40), now) && !pingStale(ago(10), now), 'PC の見張りの印が36時間より古い・無ければ止まっていると見る');
   // PC の留守
   const away = { until: '2027-01-08', reason: 'PC を切る' };
@@ -353,8 +364,9 @@ async function main() {
   const issueRepo = opt('--issue', '');
 
   if (args.includes('--ping')) {
-    gh(['workflow', 'run', PING_WORKFLOW, '-R', opt('--ping-repo', 'satou-aaaaa/shared-workflows')]);
-    console.log('動いた印を送った（health-ping）');
+    const note = opt('--note', ''); // 飛ばした理由。あると成功の印にならず、理由だけが Issue に出る
+    gh(['workflow', 'run', PING_WORKFLOW, '-R', opt('--ping-repo', 'satou-aaaaa/shared-workflows'), ...(note ? ['-f', `note=${note}`] : [])]);
+    console.log(note ? `飛ばした理由を送った（health-ping）: ${note}` : '動いた印を送った（health-ping）');
     return;
   }
   if (args.includes('--check-job')) {
@@ -383,7 +395,11 @@ async function main() {
     const away = wf === PING_WORKFLOW ? loadAway() : null; // 留守の間は PC の印が無いのは故障でない（期限で自動で戻る）
     const stale = pingStale(last) && !awayActive(away);
     const who = wf === PING_WORKFLOW ? 'PC の見張り' : 'Actions の見張り';
-    const body = `${who}が動いた印（${wf}）の最後の成功: ${last || '一度も無い'}。${PING_MAX_HOURS}時間より古いので、${who}が止まっている（静かな故障）。\nやること: routines/health-watch.md「見張りが止まったとき」。`;
+    let why = '';
+    if (wf === PING_WORKFLOW && stale) { // 飛ばした理由が送られていれば Issue に書く（ログが PC の中にしか無いと気づけない）
+      try { why = skipNote((await api(`repos/${home}/actions/workflows/${wf}/runs?per_page=10`)).workflow_runs, last); } catch { /* 理由が読めなくても本体は出す */ }
+    }
+    const body = `${why}${who}が動いた印（${wf}）の最後の成功: ${last || '一度も無い'}。${PING_MAX_HOURS}時間より古いので、${who}が止まっている（静かな故障）。\nやること: routines/health-watch.md「見張りが止まったとき」。`;
     console.log(stale ? body : awayActive(away) && pingStale(last) ? `${who}は留守（${away.until} まで・${away.reason || ''}）。最後の印 ${last || '一度も無い'}。期限を過ぎたら自動で見張りに戻る` : `${who}は動いている（最後の印 ${last}）`);
     if (issueRepo) upsertIssue(issueRepo, `${TITLE}（${who}）が止まっている`, body, stale, awayActive(away) && pingStale(last) ? `${who}は留守（${away.until} まで）なので閉じます。期限を過ぎて印が無ければ、また開きます（自動）` : `${who}が動いた（${last}）ので閉じます（自動）`);
     if (stale) process.exitCode = 3; // 止まっている（PC の呼び出しが、代わりに動くための印。Actions の回は 3 を失敗にしない）

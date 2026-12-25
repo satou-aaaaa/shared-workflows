@@ -10,6 +10,16 @@ set -u
 cd "$(dirname "$0")/.."
 git pull --ff-only -q 2>/dev/null || echo "（git pull できなかった。今ある版で続ける）"
 repo="satou-aaaaa/shared-workflows"
+# 飛ばす理由があるときは、ログだけでなく Issue に出るよう、理由つきの印（成功の印にならない）を送って終わる。
+# node が無くても送れるよう gh だけで起こす（gh も無ければ送れないので、ログに残して終わる）
+skip() {
+  echo "（見張りを飛ばした: $1）"
+  if command -v gh >/dev/null 2>&1; then gh workflow run health-ping.yml -R "$repo" -f note="$1" || true; fi
+  exit 0
+}
+command -v node >/dev/null 2>&1 || skip "node が無い"
+command -v gh >/dev/null 2>&1 || skip "gh が無い"
+gh auth status >/dev/null 2>&1 || skip "gh がログインしていない"
 node scripts/health-watch.mjs --ping || echo "（印を送れなかった）"
 node scripts/health-watch.mjs --gh --check-fresh health-watch.yml --issue "$repo"
 case $? in

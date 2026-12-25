@@ -15,7 +15,7 @@
 
 ## 使う道具
 - 見張り本体：`scripts/health-watch.mjs`（`--self-test` は Lint）。Actions の `health-watch.yml`（毎日 09:41・21:41 JST。公開リポジトリなので無料）が全リポジトリを読み、Issue「健全性の見張り」を開け閉めする。
-- PC 側：`scripts/health-watch-pc.sh`（6時間ごと。動いた印 `health-ping.yml` を送り、Actions の見張りが止まっていないか見る）。
+- PC 側：`scripts/health-watch-pc.sh`（6時間ごと。node・gh が無いなど飛ばすときは理由つきの印を送り、止まっている Issue の先頭に理由が出る。動いた印 `health-ping.yml` を送り、Actions の見張りが止まっていないか見る）。
 - 横展開の型：`scripts/sibling-patterns.json`（前に直した形が他に残っていないか見る正規表現。直したら足す）。
 - 通知：Claude はプロジェクトチャットのカード。ほかの AI・人は [tool-map.md](tool-map.md) の置き換え先。
 
