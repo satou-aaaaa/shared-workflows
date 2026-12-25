@@ -15,8 +15,8 @@
 - 手元で普通のシェルから回すと `GIT_DIR` が無く、必ず通った。フックの中でだけ起きる。
 
 ## 対策
-- [x] 直す（#1004）: `scripts/design-doc.mjs` の git 呼び出しすべてで `cleanEnv()`（GIT_DIR・GIT_WORK_TREE・GIT_INDEX_FILE など）を外して渡す。壊れた共有クローンの `core.bare`・`user.*` を消した。
-- [x] 防ぐ（#1004、`scripts/design-doc.mjs` の自己テスト）: 自己テストに「git へ渡す環境に GIT_DIR・GIT_WORK_TREE を入れない」を足した。
+- [x] 直す: （#1004）`scripts/design-doc.mjs` の git 呼び出しすべてで `cleanEnv()`（GIT_DIR・GIT_WORK_TREE・GIT_INDEX_FILE など）を外して渡す。壊れた共有クローンの `core.bare`・`user.*` を消した。
+- [x] 防ぐ: （#1004・`scripts/design-doc.mjs` の自己テスト）自己テストに「git へ渡す環境に GIT_DIR・GIT_WORK_TREE を入れない」を足した。
 
 ## 再発防止の確かめ方
 - `node scripts/design-doc.mjs --self-test`（Lint）。
