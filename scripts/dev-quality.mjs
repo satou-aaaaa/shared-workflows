@@ -25,6 +25,7 @@ import { join, dirname, normalize } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanGitEnv } from './lib/git-env.mjs';
 
 export const CHECKS = ['test-change', 'ac-trace', 'coverage', 'domain', 'glossary', 'layers', 'refactor'];
 // 整える点数のラチェット（docs/refactor-baseline.json があるときだけ。無い／読めないときは何もしない）
@@ -69,7 +70,7 @@ export const acIds = (text) => [...section(text, '受け入れ条件').matchAll(
 export const glossaryNames = (text) => section(text, '用語').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l))
   .slice(1).flatMap((l) => (l.split('|')[3] || '').split(/[・,、\s]+/).map((s) => s.replace(/[`()（）]/g, '').trim()).filter(Boolean));
 
-const git = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = (root, args) => execFileSync('git', ['-C', root, ...args], { env: cleanGitEnv(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const changed = (root, base) => {
   const mb = git(root, ['merge-base', base, 'HEAD']).trim();
   const tracked = git(root, ['diff', '--name-status', '--no-renames', mb]).split('\n').filter(Boolean).map((l) => { const [st, f] = l.split('\t'); return { st: st[0], f }; });
@@ -171,7 +172,7 @@ function selfTest() {
   const ok = (cond, msg) => { if (!cond) fail.push(msg); };
   const root = mkdtempSync(join(tmpdir(), 'dev-quality-'));
   const w = (p, t) => { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), t); };
-  const g = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  const g = (...a) => execFileSync('git', ['-C', root, ...a], { env: cleanGitEnv(), encoding: 'utf8' });
   const has = (list, check, word = '') => list.some((x) => x.check === check && x.msg.includes(word));
   try {
     const doc = (status, extra = '') => `---\nstatus: ${status}\n---\n# x\n\n## 用語\n\n| 言葉 | 意味 | コードでの名前 |\n| --- | --- | --- |\n| 期限 | 届け出の締め切り | \`dueDate\` |\n${extra}\n## 境界\n\nなし\n\n## 受け入れ条件\n\n### AC-K-1：期限が出る\n\n- 前提 a\n- もし b\n- ならば c\n\n## 設計\n`;
