@@ -261,3 +261,23 @@ export function coreCopies(page) {
     return m && !/Core\./.test(m[0]);
   }).concat(/Ko-fi でコーヒー1杯の応援/.test(own) ? ['kofi'] : []); // Ko-fi 応援の一文は Core.kofi(lead, what) で出す（2026-11-27）
 }
+
+// tallyBeforeChecks：QA の失敗の集計（const ng = results.filter(…)）より後ろに、検査（check(…)・results.push(…)）を置いていないか。
+// 置くと、後ろの検査が ❌ でも集計に入らず「すべて通過」・終了コード0になる（2026-12-25 kaireki-yomi#6 で見つかり #8 で直した。
+// 同じ形が doko-oitsuku・futan-wariai・jiko-kihon・life-mikata・menzei-ikura にもあった。incidents/2026-12-25-qa-check-after-tally.md）。
+// 集計の行は「const ng／fail／failed／failures = results.filter(…)」。検査の名前は results.push する関数（check・ok など）。
+// 集計の行より後ろにある検査の行番号（1始まり）を返す。// の行は見ない
+export function tallyBeforeChecks(qa) {
+  const lines = qa.split('\n');
+  const names = new Set(['check']);
+  for (const l of lines) {
+    const m = l.match(/^\s*(?:const|let|function)\s+(\w+)\s*(?:=\s*(?:async\s*)?\([^)]*\)\s*=>|\([^)]*\)\s*\{)\s*(?:\{\s*)?results\.push\(/);
+    if (m) names.add(m[1]);
+  }
+  const t = lines.findIndex((l) => /^(?:const|let)\s+(?:ng\d?|fail|failed|failures)\s*=\s*results\.filter/.test(l));
+  if (t < 0) return [];
+  const re = new RegExp(`(?<![\\w.])(?:${[...names].join('|')})\\(|results\\.push\\(`);
+  const bad = [];
+  for (let i = t + 1; i < lines.length; i++) if (!/^\s*\/\//.test(lines[i]) && re.test(lines[i])) bad.push(i + 1);
+  return bad;
+}

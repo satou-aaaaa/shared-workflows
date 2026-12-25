@@ -1,6 +1,6 @@
 // ゲームの作りの見分け（scripts/game-patterns.mjs）が、事故の形を見つけ、直した形・コメントに残った古い形では出さないかを確かめる（Lint）
 // depth:*（depth.js を写したのにつないでいない）・hint:cut-moves（ヒント2で消した選び肢が戻る）・hint:left-fixed（のこりの数が決まった数）・stars:role（星の表示が読まれない・色だけで分ける）・qa:url-includes（URL を includes で探して CodeQL が赤）
-import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, pinClock, clockUnpinned, pinShift, shiftUnpinned, todayOnly, calMonth, copyWordHits, coreCopies } from './game-patterns.mjs';
+import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, pinClock, clockUnpinned, pinShift, shiftUnpinned, todayOnly, calMonth, copyWordHits, coreCopies, tallyBeforeChecks } from './game-patterns.mjs';
 
 const cases = [
   ['事故の形（1行・left.length - 1）', true, 'const cutOf = () => { if (cur.hints < 2) return []; const left = P.opts.map((_, i) => i).filter((i) => i !== P.ans && !cur.wrong.includes(i)); return left.slice(0, Math.max(0, left.length - 1)); };'],
@@ -265,6 +265,25 @@ console.log('✓ hint:cut-moves・hint:left-fixed・stars:role・qa:url-includes
   for (const [name, want, src] of cases) {
     const got = calMonth(src), ok = JSON.stringify(got) === JSON.stringify(want);
     console.log(`${ok ? '✓' : '✗'} calMonth：${name}（${JSON.stringify(want)}）`);
+    if (!ok) process.exitCode = 1;
+  }
+}
+// tallyBeforeChecks：失敗の集計より後ろにある検査を見つけ、集計が最後にある形・コメント・別の名前の関数では出さない（incidents/2026-12-25-qa-check-after-tally.md）
+{
+  const head = 'const results = [];\nconst check = (name, ok) => results.push({ name, ok: !!ok });\ncheck("a", true);\n';
+  const cases = [
+    ['集計のあとに検査（事故の形）', [6], head + 'const ng = results.filter((r) => !r.ok);\n{\n  check("b", false);\n}\nprocess.exit(ng.length ? 1 : 0);'],
+    ['集計が最後（直した形）', [], head + '{\n  check("b", false);\n}\nconst ng = results.filter((r) => !r.ok);\nprocess.exit(ng.length ? 1 : 0);'],
+    ['変数の名前が failed', [5], head + 'const failed = results.filter((r) => !r.ok);\ncheck("b", false);'],
+    ['ok という名前の検査関数', [4], 'const results = [];\nconst ok = (n, v) => results.push({ name: n, ok: !!v });\nconst fail = results.filter((r) => !r.ok);\nok("b", false);'],
+    ['results.push を直に呼ぶ', [5], head + 'const ng = results.filter((r) => !r.ok);\nresults.push({ name: "b", ok: false });'],
+    ['コメントの check( は見ない', [], head + 'const ng = results.filter((r) => !r.ok);\n// check("b", false) は前に置く\nprocess.exit(ng.length ? 1 : 0);'],
+    ['p.check( のようなメソッドは見ない', [], head + 'const ng = results.filter((r) => !r.ok);\nawait p.check("#x");'],
+    ['集計が無い QA は見ない', [], head + 'check("b", false);'],
+  ];
+  for (const [name, want, src] of cases) {
+    const got = tallyBeforeChecks(src), ok = JSON.stringify(got) === JSON.stringify(want);
+    console.log(`${ok ? '✓' : '✗'} tallyBeforeChecks：${name}（${JSON.stringify(want)}）`);
     if (!ok) process.exitCode = 1;
   }
 }
