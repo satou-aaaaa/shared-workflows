@@ -117,6 +117,7 @@ kazoku-kigen game
 kazoku-kimari game
 keigen-zeiritsu game
 keigo-naoshi game
+keihanzai-dore game
 keiyaku-torikeshi game
 kenbikyo-buhin game
 kengen-check game
