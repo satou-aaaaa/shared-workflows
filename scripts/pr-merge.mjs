@@ -45,6 +45,16 @@ export function judge({ draft = false, mergeable = true, runs = [], unresolved =
   return { code: 0, verdict: 'OK', why: [`検査 ${runs.length} 件すべて緑・未解決の指摘なし`] };
 }
 
+// 赤（failure）の実行が「コードの失敗」でなく「Actions が始まれなかった」ものかを、ジョブの注記で見分ける。
+// 支払い上限・使用上限で始まれなかったジョブは、conclusion が failure で、注記に下の文が出る（startup_failure にならない）。
+// 見分けずに「全部 Actions のせい」と読むと、本物の赤を手元の試験だけでマージする（2026-12-22 teigaku-hyoka #91〜#103 の13本）。
+// 見分けずに「全部コードの赤」と読むと、支払い上限のときに手元の試験でマージする道が閉じる（2026-12-25 ops-backup #114 が NG になった）。
+export const PAYMENT_RE = /recent account payments have failed|spending limit needs to be increased|account is locked due to a billing issue/i;
+export function blockedByBilling(annotationMessages) {
+  const list = annotationMessages ?? [];
+  return list.length > 0 && list.every((m) => PAYMENT_RE.test(String(m)));
+}
+
 function gh(args, input) {
   return execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] });
 }
@@ -64,7 +74,15 @@ function main(argv) {
   if (pr.merged) { console.log('すでにマージ済み'); return 0; }
   if (pr.state !== 'open') { console.log('閉じている（マージされていない）'); return 1; }
   const sha = pr.head.sha;
-  const runs = json([`repos/${repo}/commits/${sha}/check-runs?per_page=100`]).check_runs.map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion, doneAt: r.completed_at }));
+  const runs = json([`repos/${repo}/commits/${sha}/check-runs?per_page=100`]).check_runs.map((r) => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, doneAt: r.completed_at }));
+  // 赤の実行は注記を読み、支払い上限だけで始まれなかったものは「始まっていない」に数える（本物の赤は赤のまま）
+  for (const r of runs) {
+    if (r.status !== 'completed' || !BAD.has(r.conclusion)) continue;
+    try {
+      const ann = json([`repos/${repo}/check-runs/${r.id}/annotations`]);
+      if (blockedByBilling(ann.map((a) => a.message))) r.conclusion = 'startup_failure';
+    } catch { /* 読めなければ赤のまま（安全側） */ }
+  }
   let unresolved = 0;
   try {
     const th = json([`repos/${repo}/pulls/${num}/ccr/review_threads`]);
@@ -109,8 +127,16 @@ function selfTest() {
     const r = judge(inp);
     if (r.code !== code || r.verdict !== verdict) { bad++; console.error('✗', JSON.stringify(inp), '→', r.verdict, r.code); }
   }
+  const pay = 'The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the Billing & plans section';
+  const billing = [
+    [[pay], true, '支払い上限の注記だけなら、始まれなかったもの'],
+    [[pay, '##[error]Process completed with exit code 1'], false, '本物の失敗の注記が混ざれば赤'],
+    [[], false, '注記が無ければ赤（安全側）'],
+    [['AssertionError: expected 1'], false, '試験の失敗は赤'],
+  ];
+  for (const [msgs, want, why] of billing) if (blockedByBilling(msgs) !== want) { bad++; console.error('✗ blockedByBilling:', why); }
   if (bad) process.exit(1);
-  console.log(`pr-merge: ${cases.length} 件 OK`);
+  console.log(`pr-merge: ${cases.length + billing.length} 件 OK`);
 }
 
 if (process.argv[1]?.endsWith('pr-merge.mjs')) {
