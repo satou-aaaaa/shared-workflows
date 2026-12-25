@@ -39,6 +39,7 @@ node scripts/check-coderabbit-copies.mjs
 node scripts/check-template-triggers.mjs
 node scripts/check-game-patterns.mjs
 node scripts/game-ja.mjs --self-test
+node scripts/check-copy-leftovers.mjs --self-test
 node scripts/game-fun.mjs --self-test
 node scripts/check-link-text.mjs
 bash scripts/check-link-check-judge.sh
