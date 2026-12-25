@@ -10,7 +10,7 @@
 flowchart TD
   subgraph TOP["上の層：仕事を見つけて割り振る（人は動かない）"]
     P1["全リポジトリ巡回（平日 22:38）"]
-    P2["監督の巡回（8:07・20:07）"]
+    P2["期限切れの対策・CI 失敗の依頼（全リポジトリ巡回 4b）"]
     P3["CI の週次まとめ・成績表・共通点検・健全性の見張り"]
     P4["ルーティン見直し（土曜）・調べ直し（金・月）"]
   end
@@ -50,8 +50,8 @@ flowchart TD
 | 見直し | 自動 | CodeRabbit、AI 自身の読み直し、別のエージェントの2人目の確認（法律の問題）、画面の採点（U30〜U34） | なし（人の目視は条件にしていない） | [autonomy.md](../routines/autonomy.md)「2人目の確認」、[pr.md](../routines/pr.md) 3.、service-improve.md「UI の見直し」 |
 | マージ | 自動 | CI が緑なら `scripts/pr-merge.mjs` か `automerge.yml` が squash マージ。Actions が動かないときは手元のテスト緑を PR に書いて `--local-green` | 権限の表（autonomy.md・common.md・common-detail.md）を変える PR は satou さんの「はい」とラベル「satou承認」 | `.github/workflows/permission-guard.yml`、`scripts/pr-merge.mjs`、pr.md 5. |
 | 公開 | 一部自動 | マージで Deploy と Staging が動く。公開後に壊れたら Post-deploy が自動で前の版へ戻す | 有料の受付開始（今は閉じたまま）、鍵・Stripe・本人確認の最初の1回 | `post-deploy.yml`、[paid-launch-check.md](../routines/paid-launch-check.md) |
-| 見張り | 自動 | health-watch（09:41・21:41）、site-watch、Post-deploy、監督の巡回、外部 PR の見張り、控えの見張り | なし | `health-watch.yml`、`site-watch.yml`、[supervisor.md](../routines/supervisor.md) |
-| 直す | 自動 | ci-failure Issue → 監督が担当へ指示、または修正スレッドをコーディネーターに依頼 → AI が PR を直してマージ → `incidents/` に記録して再発防止 | 2回促しても直らないもの・お金・個人情報・外への連絡 | supervisor.md 手順3・4、[common.md](../routines/common.md)「問題が起きたら」 |
+| 見張り | 自動 | health-watch（09:41・21:41）、site-watch、Post-deploy、全リポジトリ巡回（平日 22:38。監督の見回りは 12/8 から無効）、外部 PR の見張り、控えの見張り | なし | `health-watch.yml`、`site-watch.yml`、[supervisor.md](../routines/supervisor.md) |
+| 直す | 自動 | ci-failure Issue → 全リポジトリ巡回（4b）が修正スレッドをコーディネーターに依頼（監督の巡回は 12/8 から無効） → AI が PR を直してマージ → `incidents/` に記録して再発防止 | 2回促しても直らないもの・お金・個人情報・外への連絡 | supervisor.md 手順3・4、[common.md](../routines/common.md)「問題が起きたら」 |
 
 ## 自動でもカードで聞く線（autonomy.md が正）
 
@@ -76,6 +76,7 @@ flowchart TD
 | dungeon-issue.md（README・catalog の実行欄） | 月・木 9:54 | 定期実行の実物は月・木 9:54（12/9 更新）。控え（routines/triggers.json）は古く、毎日 9:54 と出る | 手順書が正（直す所なし。控えは日曜 13:41 の回が書き直す） |
 | catalog.md「外部 PR の見張り」 | 毎日の AI の巡回は 12/7 に無効化 | 定期実行の実物は毎日 10:17 で有効（12/9 作り直し、12/25 も起動）。「届いたらすぐ」の2本も有効 | 直した（catalog を実物に合わせた） |
 | autonomy.md「ルーティンの手順の修正」 | satou承認が要るのは autonomy.md と common.md | permission-guard.yml は common-detail.md も止める | 向きは実際が正。autonomy.md の直しは satou承認が要るため、別の PR（マージは satou さんの答え待ち） |
+| catalog.md・README.md・supervisor.md の「監督の巡回 8:07・20:07」 | 見回りで毎日2回動く | 定期実行 trig_013me…（見回り）は 2026-12-08 から無効（実物を get_trigger で確認）。ops-backup の控えには有効と出ていて、控えが古い | 直した（休止と書き、期限切れの対策と CI 失敗の依頼は有効な repo-patrol 4b へ移した） |
 | ops-backup の `tools/doc_drift.py` | — | 手順書の実行欄と定期実行の時刻・曜日の食い違いを見つける検査を足した（食い違いは上の dungeon-issue の1件だけが出る） | 追加 |
 
 ## 食い違いを見つける仕組み

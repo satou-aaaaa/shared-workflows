@@ -12,7 +12,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 
 | 作業 | 手順書 | 実行 |
 | --- | --- | --- |
-| 監督の巡回 | [supervisor.md](supervisor.md) | 見回りの中で1日2回（8:07・20:07 JST。2026-10-28 から） |
+| 監督の巡回 | [supervisor.md](supervisor.md) | 休止（見回りの定期実行が 2026-12-08 から無効。期限切れの対策と CI 失敗の依頼だけ repo-patrol.md 4b が代行） |
 | 全リポジトリ・全プロジェクト巡回 | [repo-patrol.md](repo-patrol.md) | 平日 22:38 JST |
 | ルーティンとスキルの定期見直し（G：トークン節約の点検 [token-check.md](token-check.md)） | [routine-review.md](routine-review.md) | 土曜 9:53 JST |
 | CI の時間短縮 | [ci-speedup.md](ci-speedup.md) | 木曜 10:26 JST |
@@ -36,7 +36,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 作業 | 手順書 | 実行 |
 | --- | --- | --- |
 | sandbox 新規Issueの提案 | satou-aaaaa/sandbox `docs/routines/weekly-issue-proposal.md` | 水曜 13:47 JST（11/10・11/17 の 8:47 が利用上限で続けて落ちたため 11/21 に移した） |
-| 見回り（監督の巡回・面接の前後。カンバンへの集約は 2026-11-05 から休止） | このプロジェクトの共有フォルダ `board/patrol.md` | 毎日 8:07・20:07 JST |
+| 見回り（監督の巡回・面接の前後。カンバンへの集約は 2026-11-05 から休止） | このプロジェクトの共有フォルダ `board/patrol.md` | 休止（定期実行は 2026-12-08 から無効） |
 | 見回りの届き先を新しいスレッドに替える | このプロジェクトの共有フォルダ `board/patrol-weekly-reset.md` | 月曜・木曜 7:47 JST（木曜は 2026-12-03 から） |
 | カンバンの頼みごとを片付ける | このプロジェクトの共有フォルダ `board/app-requests.md` | アプリでの答え・依頼のたび（ops-backup の app-inbox への push が合図）。GitHub の合図は Web の画面でしか付けられず、付くまでは見回り（8:07・20:07）が拾う（11/5 の1週間の振り返り：取りこぼし0） |
 | 週1の開発レポート | このプロジェクトの共有フォルダ `dev-report/README.md` | 月曜 7:13 JST |
