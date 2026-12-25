@@ -94,8 +94,8 @@ const pcs = [
 ];
 for (const [name, want, src] of pcs) {
   const once = pinClock(src);
-  const ok = (once !== src) === want && pinClock(once) === once && clockUnpinned(src) === want && (!want || (once.includes('unpinnedBrowser') && (!src.includes('checkTransfer(') || (once.includes('checkTransfer({ browser: unpinnedBrowser,') && once.includes('checkCore({ browser: unpinnedBrowser,')))));
-  console.log(`${ok ? '✓' : '✗'} QA の時計を今日の昼に止める：${name}`);
+  const ok = (once !== src) === want && pinClock(once) === once && clockUnpinned(src) === want && clockUnpinned(once) === false && (!want || (once.includes('unpinnedBrowser') && (!src.includes('checkTransfer(') || (once.includes('checkTransfer({ browser: unpinnedBrowser,') && once.includes('checkCore({ browser: unpinnedBrowser,')))));
+  console.log(`${ok ? '✓' : '✗'} QA の時計を今日の昼に止める（止めたあとは「止めていない」と出ない）：${name}`);
   if (!ok) bad++;
 }
 // pinShift：ずらして遊ぶ QA の時計を TODAY の昼に止める。形の違うものは触らない。何度かけても同じ
