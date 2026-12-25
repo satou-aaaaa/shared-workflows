@@ -101,15 +101,24 @@ async function main() {
   const priv = await privateIssues(api, owner, readRepos().filter((r) => r.kind === 'private').map((r) => r.name));
   const seen = new Set(issues.map((i) => `${i.repo}#${i.number}`));
   for (const it of priv.issues) if (!seen.has(`${it.repo}#${it.number}`)) issues.push(it);
-  if (priv.unreadable.length) console.log(`::warning title=非公開リポジトリの Issue を読めない::${priv.unreadable.join(' ')}（鍵 TEMPLATE_SYNC_TOKEN に Issues: Read が要る）。そこの ci-failure の Issue が閉じる見回りを起こせない`);
+  // Issue を読めない非公開リポジトリ（鍵に Issues: Read が無い）は、Issue があるかもしれないものとして、見回りだけ起こす（Actions の権限だけで足りる）。
+  // 見回りの無いリポジトリ（workflow が 404）は飛ばす。起こす間隔は、ふだんの schedule（6時間）に合わせて長くする
+  if (priv.unreadable.length) console.log(`::warning title=非公開リポジトリの Issue を読めない::${priv.unreadable.join(' ')}（鍵 TEMPLATE_SYNC_TOKEN に Issues: Read があれば、Issue のあるものだけ起こせる。今は見回りだけ6時間おきに起こす）`);
   const lastSweep = {};
-  for (const repo of [...new Set(issues.map((i) => i.repo))]) {
+  const blind = new Set();
+  for (const repo of [...new Set([...issues.map((i) => i.repo), ...priv.unreadable])]) {
     const j = await api(`repos/${owner}/${repo}/actions/workflows/${sweepFile(repo)}/runs?per_page=20`, { nullOn404: true });
+    if (!j && priv.unreadable.includes(repo)) continue; // 見回りの workflow が無い
+    if (priv.unreadable.includes(repo) && !issues.some((i) => i.repo === repo)) blind.add(repo);
     const runs = (j?.workflow_runs || []).filter((r) => r.event === 'schedule' || r.event === 'workflow_dispatch');
     lastSweep[repo] = runs[0]?.created_at || null;
   }
-  const pick = pickRepos(issues, lastSweep, Date.now(), minAgeH);
-  console.log(`開いた ci-failure の Issue ${issues.length} 件（${Object.keys(lastSweep).length} 本）。見回りを起こす: ${pick.join(' ') || 'なし'}`);
+  const known = issues.filter((i) => !blind.has(i.repo));
+  const pick = [...new Set([
+    ...pickRepos(known, lastSweep, Date.now(), minAgeH),
+    ...pickRepos([...blind].map((repo) => ({ repo })), lastSweep, Date.now(), Math.max(minAgeH, 6)),
+  ])];
+  console.log(`開いた ci-failure の Issue ${known.length} 件（${new Set(known.map((i) => i.repo)).size} 本）、Issue を読めない非公開 ${blind.size} 本。見回りを起こす: ${pick.join(' ') || 'なし'}`);
   const fails = {};
   for (const repo of pick) {
     const r = await dispatchWithRetry(() => fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/${sweepFile(repo)}/dispatches`, {
