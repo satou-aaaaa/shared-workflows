@@ -37,6 +37,7 @@
 //   - ゲームの save が、localStorage に書けなかったときに黙っている（開き直すと記録が消える。incidents/2026-11-07-save-failure-silent.md）
 //   - ゲームのヒント2（cutOf）が、まちがいの数で消す数を変える（しぼったあとにまちがいを選ぶと、消した選び肢が戻る。incidents/2026-11-07-hint-cut-comes-back.md）
 //   - 星の表示（class="stars"）に role="img" が無い・取れなかった星も ★（読まれない・色だけで分ける）
+//   - 2段目（data.js の GROUPS・gwhy）があるゲームの qa/run.mjs に、場面に2段目の答えが入っていない検査が無い（incidents/2026-12-25-game-stage2-answer-in-scene.md）
 //   - ゲームの qa/run.mjs が URL を文字のまま includes・indexOf で探している（CodeQL が赤になる。incidents/2026-11-11-codeql-url-includes-in-qa.md）
 //   - ゲームの index.html に、手で写した小さな関数の古い形（buzz が動きを減らすでも震える・esc が " を変えない・num が配列を数にする・toast が読み上げに届かない）が残っている（共通部品 game-core に切り替える。incidents/2026-11-21-hand-copied-helpers-drift.md）
 //   - ゲームの qa/run.mjs の回数で区切るくり返しが、相手（AI）の番を待つ回まで数えている（遅い CI で回数が尽きて落ちる。incidents/2026-11-11-qa-loop-counts-waits.md）
@@ -51,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { formProblems } from './check-issue-forms.mjs';
 import { readRepos, repoNames } from './repos.mjs';
 import { repoOf } from './game-wip.mjs';
-import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, coreCopies, heightRaw, clockUnpinned, shiftUnpinned, todayOnly, calMonth, copyWordHits, tallyBeforeChecks } from './game-patterns.mjs';
+import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, coreCopies, heightRaw, clockUnpinned, shiftUnpinned, todayOnly, calMonth, copyWordHits, tallyBeforeChecks, stage2LeakUnchecked } from './game-patterns.mjs';
 import { bareUrls, linkFiles, checkedMd } from './link-text.mjs';
 
 const OWNER = process.env.OWNER || 'satou-aaaaa';
@@ -355,6 +356,7 @@ const results = await pool(REPOS, 4, async (r) => {
       if (heightRaw(qa)) flag('qa:height-raw', 'qa/run.mjs が押せる所の高さを丸めずに 44 とくらべている（出てくる動きの途中で 43.98… と測れ、ときどきだけ落ちる。Math.round(…height) < 44 にする。node scripts/sync-template.mjs が書きかえる。incidents/2026-11-17-qa-44px-subpixel.md）');
       if (clockUnpinned(qa)) flag('qa:clock-unpinned', 'qa/run.mjs が時計を止めていない（23:59 に始まって途中で0時をまたぐと、始めに覚えた TODAY とページの今日が1日ずれ、今日の5問・復習の期限・カレンダーの検査が落ちる。node scripts/sync-template.mjs が、どの context も TODAY の昼に止める。incidents/2026-12-23-qa-midnight-pin.md）');
       if (shiftUnpinned(qa)) flag('qa:shift-unpinned', 'qa/run.mjs が「今日」をずらす QA の時計を止めていない（0時をまたぐと、始めに覚えた TODAY とページの今日が1日ずれて、カレンダー・「続けて」の検査が落ちる。node scripts/sync-template.mjs が shift を時計の固定に書きかえる。incidents/2026-12-23-qa-midnight-pin.md）');
+      if (paths.has('data.js') && stage2LeakUnchecked(await src.read('data.js'), qa)) flag('qa:stage2-leak', 'qa/run.mjs に「場面の文に、2段目の答えの言葉が入っていない」検査が無い（2段目の答えが1段目の場面にそのまま入ると、読めば2段目が分かる。2026-12-25 keihanzai-dore。検査の名前に「場面の文に、2段目の答え」を入れる。見本：keihanzai-dore の qa/run.mjs。incidents/2026-12-25-game-stage2-answer-in-scene.md）');
       const cw = copyWordHits(qa, CORE_TEXTS);
       if (cw.length) flag('qa:copy-words', `qa/run.mjs の「写し元の言葉が残っていない」検査が共通部品の文にかかる（${cw.map(([k, w]) => `${k}「${w}」`).join('・')}。共通部品を写す PR が QA で止まる。共通部品の言葉を変えるか、検査を「写し元」だけに絞る。incidents/2026-11-22-core-text-tripped-game-qa.md）`);
       const tb = tallyBeforeChecks(qa);

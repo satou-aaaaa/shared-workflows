@@ -283,3 +283,11 @@ export function tallyBeforeChecks(qa) {
   for (let i = t + 1; i < lines.length; i++) if (!/^\s*\/\//.test(lines[i]) && re.test(lines[i])) bad.push(i + 1);
   return bad;
 }
+
+// stage2LeakUnchecked：2段目（data.js の GROUPS と gwhy）がある学習ゲームの qa/run.mjs に、「場面の文に、2段目の答えの言葉が入っていない」検査が無い。
+// 1段目の場面に2段目の答え（例：「正当な理由がなくて」）がそのまま入っていて、読めば2段目が分かった（2026-12-25 keihanzai-dore。incidents/2026-12-25-game-stage2-answer-in-scene.md）。
+// 2段目の名前に引用符「」が付いていて、問いの文にそのまま入るかを見る検査では見逃した。検査の名前に「場面の文に、2段目の答え」を入れる（keihanzai-dore の qa/run.mjs が見本）
+export function stage2LeakUnchecked(data, qa) {
+  if (!/\bGROUPS\b/.test(data) || !/\bgwhy\b/.test(data)) return false;
+  return !/check\(\s*[`"'][^`"'\n]*場面の文に、2段目の答え/.test(stripComments(qa));
+}

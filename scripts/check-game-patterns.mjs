@@ -1,6 +1,6 @@
 // ゲームの作りの見分け（scripts/game-patterns.mjs）が、事故の形を見つけ、直した形・コメントに残った古い形では出さないかを確かめる（Lint）
 // depth:*（depth.js を写したのにつないでいない）・hint:cut-moves（ヒント2で消した選び肢が戻る）・hint:left-fixed（のこりの数が決まった数）・stars:role（星の表示が読まれない・色だけで分ける）・qa:url-includes（URL を includes で探して CodeQL が赤）
-import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, pinClock, clockUnpinned, pinShift, shiftUnpinned, todayOnly, calMonth, copyWordHits, coreCopies, tallyBeforeChecks } from './game-patterns.mjs';
+import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, heightRaw, roundSizes, pinClock, clockUnpinned, pinShift, shiftUnpinned, todayOnly, calMonth, copyWordHits, coreCopies, tallyBeforeChecks, stage2LeakUnchecked } from './game-patterns.mjs';
 
 const cases = [
   ['事故の形（1行・left.length - 1）', true, 'const cutOf = () => { if (cur.hints < 2) return []; const left = P.opts.map((_, i) => i).filter((i) => i !== P.ans && !cur.wrong.includes(i)); return left.slice(0, Math.max(0, left.length - 1)); };'],
@@ -285,5 +285,21 @@ console.log('✓ hint:cut-moves・hint:left-fixed・stars:role・qa:url-includes
     const got = tallyBeforeChecks(src), ok = JSON.stringify(got) === JSON.stringify(want);
     console.log(`${ok ? '✓' : '✗'} tallyBeforeChecks：${name}（${JSON.stringify(want)}）`);
     if (!ok) process.exitCode = 1;
+  }
+}
+// stage2LeakUnchecked：2段目がある学習ゲームで、場面に2段目の答えが入っていない検査が無い形を見つけ、ある形・2段目の無いゲーム・コメントでは出さない（incidents/2026-12-25-game-stage2-answer-in-scene.md）
+{
+  const data = 'const GROUPS = { g0: { name: "「みだりに」" } }; P.gwhy = GWHY[0];';
+  const cases = [
+    ['検査が無い（事故の形）', true, data, 'check("問題：13種類", true);'],
+    ['問いに2段目のわけが出ていない、だけの弱い検査', true, data, 'if (GNAME.some((g) => P.q.includes(g))) why.push("問いに2段目のわけが出ている");'],
+    ['検査がある（直した形）', false, data, 'check("場面の文に、2段目の答えの言葉が入っていない", hit.length === 0);'],
+    ['コメントにだけある', true, data, '// check("場面の文に、2段目の答えの言葉が入っていない", true)\ncheck("a", true);'],
+    ['2段目の無いゲーム', false, 'const KINDS = [];', 'check("a", true);'],
+  ];
+  for (const [name, want, d, qa] of cases) {
+    const got = stage2LeakUnchecked(d, qa);
+    console.log(`${got === want ? '✓' : '✗'} stage2LeakUnchecked：${name}（${want ? '出す' : '出さない'}）`);
+    if (got !== want) process.exitCode = 1;
   }
 }
