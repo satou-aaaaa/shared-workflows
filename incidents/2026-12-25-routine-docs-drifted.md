@@ -20,8 +20,8 @@
 - [x] 直す: README.md・game-factory.md・game-dev.md・catalog.md の時刻・曜日・数を実際に合わせた（この PR）
 - [x] 見つける: 定期実行の控えと手順書の「実行」欄の時刻・曜日を突き合わせる `tools/doc_drift.py`（ops-backup）を足した。向きは決めず食い違いを並べる。自己テストは `tools/test_doc_drift.py`（ops-backup の tools-test で回る）
 - [x] 防ぐ: 全体の流れと食い違いの一覧を `docs/flow-overview.md` に置き、手順書を直す PR では関係する行も同じ PR で直す、と書いた（この PR）
-- [ ] 見つける: `doc_drift.py` を毎日の検査（ops-backup の `verify.py`）に組み込む（検査の設定を変えるので、satou さんか監督の判断。担当: 監督の巡回、期限: 2027-01-08）
-- [ ] 弱める: ダンジョンボドゲの回・外部 PR の巡回の、手順書と実際のどちらが正かを決めて直す（担当: ルーティンとスキルの定期見直し、期限: 2027-01-08）
+- [x] 見つける: `doc_drift.py` を毎日の検査 `tools/verify.py`（ops-backup）に「注意:」として組み込んだ（ops-backup #115。NG にはしない）
+- [x] 直す: 外部 PR の巡回は実物が有効だったので catalog を直した。ダンジョンボドゲの回は手順書が正（実物は月・木で、古かったのは控えのほう）（この PR）
 
 ## 再発防止の確かめ方
 - ops-backup で `python3 tools/doc_drift.py --sw <shared-workflows の clone>` を回す。食い違いが出なくなれば直った。いまは dungeon-issue の1件が出る（上の「弱める」）。
