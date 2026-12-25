@@ -4,7 +4,9 @@
     "text": "非公開リポジトリの Deploy・Backup・Watch が ubuntu-latest 固定。Actions の無料枠・支払い上限で止まる。vars.CI_RUNNER で自前ランナーに切り替えられる形にする",
     "regex": "^\\s*runs-on:\\s*ubuntu-(latest|24\\.04)\\s*$",
     "flags": "m",
-    "kinds": ["private"],
+    "kinds": [
+      "private"
+    ],
     "pathRegex": "(deploy|backup|watch|staging|usage|monitor)",
     "severity": "high",
     "source": "incidents/2026-12-15-silent-failures-not-detected.md"
@@ -14,8 +16,25 @@
     "text": "Design doc の呼び出しの with: が重なっている疑い（ジョブが作られず赤になる）。dup-key の検査でも見る",
     "regex": "uses:\\s*satou-aaaaa/shared-workflows/\\.github/workflows/design-doc\\.yml@main[\\s\\S]*?\\n\\s+with:[\\s\\S]*?\\n\\s+with:",
     "flags": "",
-    "kinds": ["private", "app"],
+    "kinds": [
+      "private",
+      "app"
+    ],
     "severity": "high",
     "source": "incidents/2026-12-14-duplicate-with-key.md"
+  },
+  {
+    "id": "ci-failure-issue-no-patrol",
+    "text": "ci-failure-issue.yml の呼び出しに見回り（schedule か workflow_dispatch）が無い。緑に戻った ci-failure の Issue を閉じるのは見回りだけなので、Issue が開いたままになる（共通の sweep も起こせない）",
+    "regex": "^(?=[\\s\\S]*ci-failure-issue\\.yml@main)(?:(?![\\s\\S]*\\n\\s*schedule:)|(?![\\s\\S]*\\n\\s*workflow_dispatch:))",
+    "flags": "i",
+    "kinds": [
+      "private",
+      "app",
+      "game"
+    ],
+    "pathRegex": "ci-failure-issue\\.yml$",
+    "severity": "medium",
+    "source": "incidents/2026-12-25-ci-failure-issue-no-patrol.md"
   }
 ]
