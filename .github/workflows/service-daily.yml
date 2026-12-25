@@ -62,9 +62,9 @@ jobs:
           curl -sS --retry 3 --retry-all-errors --max-time 60 -o q.json https://sakiyomi.coedoworks.com/api/questions
           now=$(date -u +%s)
           # 開いている問い（結果なし・無効でない・締切前）が3件未満
-          open=$(jq --argjson now "$now" '[.questions[] | select(.outcome == null and .annulled == null and (.closes_at | fromdateiso8601) > $now)] | length' q.json)
+          open=$(jq --argjson now "$now" '[.questions[] | select(.outcome == null and .annulled == null and (.closes_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) > $now)] | length' q.json)
           # 結果が未入力：日ごとの問いは締切の2日後、月の気温の問い（題に「平均気温」）は締切の32日後を過ぎても結果が無い
-          stale=$(jq -r --argjson now "$now" '.questions[] | select(.outcome == null and .annulled == null) | select((.closes_at | fromdateiso8601) + (if (.title | test("平均気温")) then 32 else 2 end) * 86400 < $now) | .title' q.json)
+          stale=$(jq -r --argjson now "$now" '.questions[] | select(.outcome == null and .annulled == null) | select((.closes_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + (if (.title | test("平均気温")) then 32 else 2 end) * 86400 < $now) | .title' q.json)
           echo "開いている問い: $open 件"
           bad=0
           if [ "$open" -lt 3 ]; then echo "::error::さきよみの開いている問いが $open 件（3件未満）。yosoku-game で node tools/questions-auto.mjs plan を回して PR（docs/questions-routine.md）"; bad=1; fi
