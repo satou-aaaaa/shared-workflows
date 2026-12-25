@@ -81,6 +81,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 日付 | 種類 | 何が起きたか | 状態 |
 | 2026-12-25 | 公開・CI | [design-doc が import 先の scripts/lib を取らず、全リポジトリの新しい PR の Design doc が赤になった](2026-12-25-design-doc-sparse-lib.md) | 対策済み |
 | 2026-12-25 | 手順の抜け | [手順書の「いつ動くか」が実際の定期実行とずれていた](2026-12-25-routine-docs-drifted.md) | 対策済み |
+| 2026-12-25 | 公開・CI | [外の相手の一時的な不調でも CI 失敗の Issue が立っていた](2026-12-25-transient-errors-made-issues.md) | 対策済み |
 | 2026-12-25 | 公開・CI | [PC の WSL に書き出しの道具を入れたら E: が満杯になり、WSL と WSL の CI ランナー3台が約15分止まった](2026-12-25-wsl-install-filled-e.md) | 対策中 |
 | 2026-12-25 | 動作 | [pre-push フックから design-doc の自己テストを回すと、呼び出し元のリポジトリを壊した（core.bare・user.name・ゴミコミット）](2026-12-25-hook-git-env.md) | 対策済み |
 | 2026-12-25 | 検査の見逃し | [pre-push が GIT_* を残したまま自己テストを回し、作業中の repo にごみコミット（ADR の削除など）を作って push した](2026-12-25-prepush-git-env-leak.md) | 対策済み |

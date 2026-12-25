@@ -46,6 +46,7 @@ node scripts/game-fun.mjs --self-test
 node scripts/check-link-text.mjs
 bash scripts/check-link-check-judge.sh
 bash scripts/check-post-deploy-judge.sh
+bash scripts/check-ci-failure-transient.sh
 bash scripts/check-create-repo-topic.sh
 bash scripts/check-site-watch-pages.sh
 node scripts/check-budgets.mjs
