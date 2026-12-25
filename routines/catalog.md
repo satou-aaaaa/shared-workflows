@@ -4,7 +4,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 新しいルーティン・定期の CI・決まった手順のスキルを作ったら、同じ PR でこの表に1行足す。止めたら消す。
 ルーティンとスキルの定期見直し（[routine-review.md](routine-review.md) の A）が、毎週 list_triggers とこの表を突き合わせる。
 
-最終確認: 2026-12-05（有効なルーティンを list_triggers で全件見た）
+最終確認: 2026-12-25（定期実行の控え routines/triggers.json と時刻・曜日を突き合わせた。食い違いは [docs/flow-overview.md](../docs/flow-overview.md)）
 
 ## Claude のルーティン（手順書がこのリポジトリにあるもの）
 
@@ -22,7 +22,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | X（@coedogameclub）の運用 | [x-account.md](x-account.md) | 土曜 10:47 JST |
 | ダンジョンボドゲ issue 自動対応（てつみくんの提案は基本入れる） | [dungeon-issue.md](dungeon-issue.md) | 月・木 9:54 JST（毎回新しい会話。2026-12-06 にこのプロジェクトで作り直した。12-09 トークン節約で毎朝から変更） |
 | 労務の義務パックをよくする（やることの一覧の上から1つ実装・毎月1〜7日の回は見直し） | [roumu-improve.md](roumu-improve.md) | 日曜 13:47 JST（service-improve の日曜の回。12-09 トークン節約で毎日 14:47 の定期実行は止めた） |
-| 有料サービス7つを日替わりで1つずつよくする（各 docs/roadmap.md の上から1つ実装・日曜は労務・毎月1〜7日の回は競合の見直し） | [service-improve.md](service-improve.md) | 毎日 13:47 JST（毎回新しい会話） |
+| 有料サービス5つを日替わりで1つずつよくする（各 docs/roadmap.md の上から1つ実装・日曜は労務・毎月1〜7日の回は競合の見直し） | [service-improve.md](service-improve.md) | 毎日 13:47 JST（毎回新しい会話） |
 | LAST TELL ソースの控え | [last-tell-backup.md](last-tell-backup.md) | 日曜 8:52 JST |
 | sandbox Issue/PR定期対応（kensetsu-kyoka-toolkit） | [sandbox-issue-pr.md](sandbox-issue-pr.md) | 月曜 4:35 JST |
 | 研究を毎日1件ずつ進める（carcassonne・gem-merchant・isle-routes の研究を日替わり） | [research-loop.md](research-loop.md) | 毎日 14:23 JST（重い計算は各リポジトリの research-run.yml） |
