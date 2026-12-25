@@ -81,6 +81,8 @@ jobs:
         run: |
           node scripts/check-release-download.mjs --self-test
           node scripts/check-release-download.mjs
+          node scripts/check-sparse-imports.mjs --self-test
+          node scripts/check-sparse-imports.mjs
           node scripts/check-exit-codes.mjs --self-test
           node scripts/check-exit-codes.mjs
       # ゲームの古くなる情報の台帳（freshness.md）に repos.txt の game が全部あり、形が正しいか。見分け方そのものも（routines/freshness.md）
