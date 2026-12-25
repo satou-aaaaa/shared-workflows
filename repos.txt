@@ -125,6 +125,7 @@ kengen-check game
 kenketsu-dekiru game
 kenko-minuki game
 kenpo-shikumi game
+kenshin-kimari game
 kifukin-ikura game
 kikenbutsu-rui game
 kikigaki-techo game
