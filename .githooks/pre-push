@@ -4,8 +4,9 @@
 # main への push・タグだけの push でも回す（ここが壊れると全リポジトリの CI が止まるため）。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-# フックの中は GIT_DIR などが入っている。check.sh の試験が /tmp に作る別の git が、この作業フォルダを触らないよう外す（2026-12-25 design-doc の試験が worktree からの push で、作業フォルダに commit を作り index を壊した）
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+# フックには GIT_DIR・GIT_WORK_TREE・GIT_INDEX_FILE などが残っていることがある。check.sh の自己テストが作る git が一時 repo でなく
+# この作業ツリーを触ってごみコミットを作った（2026-12-25 incidents/2026-12-25-prepush-git-env-leak.md）。リポジトリを指す変数は全部外す。
+for v in $(git rev-parse --local-env-vars); do unset "$v"; done
 # 通ったときは1行だけ出す（AI の会話に何十行も流さない。2026-11-07 トークン節約）。全部見たいときは PREPUSH_VERBOSE=1
 log="$(mktemp)"
 if [ "${PREPUSH_VERBOSE:-}" = 1 ]; then bash scripts/check.sh && ok=0 || ok=$?; else bash scripts/check.sh >"$log" 2>&1 && ok=0 || ok=$?; fi

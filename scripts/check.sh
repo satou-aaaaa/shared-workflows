@@ -2,6 +2,8 @@
 # push する前の確認を1コマンドで行う（CI の Lint と同じ中身）。先に bash scripts/setup.sh を1回。
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# フック（pre-push）から呼ばれても、自己テストの git が一時 repo だけを触るよう、リポジトリを指す GIT_* を外す（incidents/2026-12-25-prepush-git-env-leak.md）
+for v in $(git rev-parse --local-env-vars 2>/dev/null); do unset "$v"; done
 # 道具は scripts/setup.sh が .tools/bin に入れた版を使う（CI の Lint と同じ版）
 export PATH="$PWD/.tools/bin:$PATH"
 # shellcheck が無いと actionlint は run: を調べず、手元だけ通って CI で落ちる（shared-workflows #83）
@@ -67,6 +69,7 @@ node scripts/dora-keys.mjs --self-test
 node scripts/refactor-scan.mjs --self-test
 node scripts/red-first.mjs --self-test
 node scripts/design-doc.mjs check .
+bash scripts/check-prepush-git-env.sh
 # Issue の重なりを見るのに検索（--search）を使わない。索引が遅れて、閉じた・作ったばかりの Issue を取りちがえる（incidents/2026-11-05-ci-time-report-missing-repos.md）
 if grep -rn 'gh issue list.*-[-]search' .github/workflows template/.github/workflows; then echo "✗ Issue の一覧で検索の索引を使わない（--json と --jq で題を見る）" >&2; exit 1; fi
 # apt の取り置きを dpkg -i で入れるときは --auto-deconfigure を付ける。名前の順に入れるので、新しい -data が入れ済みの古い本体を Breaks で断り、

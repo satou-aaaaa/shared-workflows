@@ -27,6 +27,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanGitEnv } from './lib/git-env.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template', 'docs');
 
@@ -286,10 +287,8 @@ export function check(root, now = today()) {
 }
 
 // ---- PR の段階（比べる元 base と、いまの作業の木） ----
-// フック（pre-push）から呼ばれると GIT_DIR などが入っていて、-C で別の場所を指しても呼び出し元のリポジトリを触ってしまう（incidents/2026-12-25-hook-git-env.md）。git へ渡す環境から外す
-const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|PREFIX)$/.test(k)));
-const git = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: cleanEnv() });
-const atBase = (root, base, path) => { try { return execFileSync('git', ['-C', root, 'show', `${base}:${path}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: cleanEnv() }); } catch { return null; } };
+const git = (root, args) => execFileSync('git', ['-C', root, ...args], { env: cleanGitEnv(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const atBase = (root, base, path) => { try { return execFileSync('git', ['-C', root, 'show', `${base}:${path}`], { env: cleanGitEnv(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 // 比べる元からいまの作業の木まで（まだ commit していない変更も入れる。git diff <base> は作業の木と比べる）
 export function changedFiles(root, base) {
   const mb = git(root, ['merge-base', base, 'HEAD']).trim();
@@ -513,10 +512,10 @@ function selfTest() {
     try { create(root, 'design', 'Login_Mail'); } catch { threw = true; }
     ok(threw, '英小文字でない名前は断る');
     // フックの GIT_DIR・GIT_WORK_TREE を git へ渡さない（呼び出し元のリポジトリを汚さない）
-    { const keep = { d: process.env.GIT_DIR, w: process.env.GIT_WORK_TREE }; process.env.GIT_DIR = '/nonexistent/.git'; process.env.GIT_WORK_TREE = '/nonexistent'; const e = cleanEnv(); ok(!('GIT_DIR' in e) && !('GIT_WORK_TREE' in e), 'git へ渡す環境に GIT_DIR・GIT_WORK_TREE を入れない'); for (const [k, v] of [['GIT_DIR', keep.d], ['GIT_WORK_TREE', keep.w]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+    { const e = cleanGitEnv({ GIT_DIR: '/nonexistent/.git', GIT_WORK_TREE: '/nonexistent', GIT_INDEX_FILE: '/nonexistent/index', PATH: '/x' }); ok(!('GIT_DIR' in e) && !('GIT_WORK_TREE' in e) && !('GIT_INDEX_FILE' in e) && e.PATH === '/x', 'git へ渡す環境に GIT_DIR・GIT_WORK_TREE・GIT_INDEX_FILE を入れない'); }
 
     // PR の段階：git で base を作る
-    const g = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: cleanEnv() });
+    const g = (...a) => execFileSync('git', ['-C', root, ...a], { env: cleanGitEnv(), encoding: 'utf8' });
     g('init', '-q', '-b', 'main'); g('config', 'user.email', 't@example.invalid'); g('config', 'user.name', 't');
     writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { a: '1' } }));
     writeFileSync(join(root, 'wrangler.jsonc'), '{\n  "name": "x",\n  "compatibility_date": "2026-01-01"\n}\n');

@@ -13,12 +13,13 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanGitEnv } from './lib/git-env.mjs';
 
 export const FIX = /直[すし]|修正|fix|revert|hotfix|再発防止|不具合/i;
 export const isTestFile = (p) => /^(test|tests)\/.+\.(m?js)$/.test(p);
 export const waived = (body) => /(落ちる試験|テスト)不要[:：]\s*\S{4,}/.test(body || '');
 
-const git = (root, ...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+const git = (root, ...a) => execFileSync('git', ['-C', root, ...a], { env: cleanGitEnv(), encoding: 'utf8' });
 
 // 直す前のコードに、いまの試験だけを載せて走らせる。戻り値 { red: 落ちたか, tests: 走らせた試験, out }
 export function runAtBase(root, base, cmd = 'node --test') {
