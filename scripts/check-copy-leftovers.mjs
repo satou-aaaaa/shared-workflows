@@ -4,10 +4,34 @@
 // 見る所: 新作の index.html（ひな形の写し <!-- 名前:begin〜end --> は外す）・data.js・gen.js・README.md・感想フォーム（.github/ISSUE_TEMPLATE/feedback.yml）・manifest.webmanifest。新作の答えの名前と同じ言葉は数えない。
 // きっかけ: 2026-12-03 日食月食よみ（shoku-yomi #1）で、雑節よみから写した2段目のまちがいの案内（「春分・秋分か、太陽の位置か」）と、
 //           自分で書いたまちがいの選び肢「春分の日のころ」が、各ゲームの「写し元の言葉」の検査（手で書いた言葉の表）をすり抜けた（incidents/2026-12-03-game-copy-leftover-hint.md）。
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+// 絵文字の写し残し（2026-12-25 雪よみから写した新作4本で、カード見出しの ❄️ が残った）。
+// 写し元の index.html（自分で書いた所）にあり、新作にもあり、写し元のまわりのほかのゲームでは2本以下しか使わない絵文字は、題材の絵とみなして知らせる。
+const EMO = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu;
+const ownOf = (t) => t.replace(/<!-- ([a-z0-9-]+):begin[\s\S]*?<!-- \1:end -->/g, '');
+export const emojisIn = (dir) => { const f = path.join(dir, 'index.html'); return existsSync(f) ? new Set(ownOf(readFileSync(f, 'utf8')).match(EMO) || []) : new Set(); };
+export function emojiLeftovers(from, to) {
+  const f = path.resolve(from), t = path.resolve(to), sib = path.dirname(f);
+  const others = readdirSync(sib).map((d) => path.join(sib, d)).filter((d) => d !== f && d !== t && existsSync(path.join(d, 'index.html')));
+  const count = new Map();
+  for (const d of others) for (const e of emojisIn(d)) count.set(e, (count.get(e) || 0) + 1);
+  const toSet = emojisIn(to);
+  return [...emojisIn(from)].filter((e) => toSet.has(e) && (count.get(e) || 0) <= 2);
+}
+if (process.argv[2] === '--self-test') {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'cl-emoji-'));
+  const mk = (n, e) => { mkdirSync(path.join(root, n)); writeFileSync(path.join(root, n, 'index.html'), `<div>${e.join(' ')}</div>`); };
+  mk('src', ['📰', '❄️', '🎯']); mk('o1', ['📰', '🎯']); mk('o2', ['📰', '🎯']); mk('o3', ['📰', '🎯']); mk('copy', ['📰', '❄️', '🎯']); mk('fixed', ['📰', '🐾', '🎯']);
+  const bad = emojiLeftovers(path.join(root, 'src'), path.join(root, 'copy')), ok = emojiLeftovers(path.join(root, 'src'), path.join(root, 'fixed'));
+  rmSync(root, { recursive: true, force: true });
+  if (bad.join() !== '❄️' || ok.length) { console.error('✗ check-copy-leftovers 絵文字の自己試験', bad, ok); process.exit(1); }
+  console.log('✓ check-copy-leftovers 絵文字の自己試験');
+  process.exit(0);
+}
 const [from, to] = process.argv.slice(2);
 if (!from || !to) { console.error('使い方: node scripts/check-copy-leftovers.mjs <写し元のフォルダ> <新作のフォルダ>'); process.exit(2); }
 // フォルダの名前をまちがえたときに「何も無いので通った」にしない（CodeRabbit #760）
@@ -32,6 +56,8 @@ const own = (t) => t.replace(/<!-- ([a-z0-9-]+):begin[\s\S]*?<!-- \1:end -->/g, 
 const texts = ['index.html', 'data.js', 'gen.js', 'README.md', '.github/ISSUE_TEMPLATE/feedback.yml', 'manifest.webmanifest'].filter((f) => existsSync(path.join(to, f))).map((f) => [f, own(readFileSync(path.join(to, f), 'utf8'))]);
 const hits = [];
 for (const w of old) for (const [f, t] of texts) if (t.includes(w)) hits.push(`${f}: 「${w}」`);
+const emo = emojiLeftovers(from, to);
+if (emo.length) { console.log(`✗ 写し元（${path.basename(path.resolve(from))}）の題材の絵文字が残っている：${emo.join(' ')}（index.html の自分で書いた所。題材に合う絵に替える）`); process.exit(1); }
 if (!old.length) { console.log('△ 写し元の data.js・gen.js から言葉を読めなかった（TERMS・GROUPS・SRC が無い）。手で確かめる'); process.exit(0); }
 if (hits.length) { console.log(`✗ 写し元（${path.basename(path.resolve(from))}）の言葉が残っている：\n  ${hits.join('\n  ')}`); process.exit(1); }
 console.log(`✓ 写し元（${path.basename(path.resolve(from))}）の言葉 ${old.length}個は残っていない`);
