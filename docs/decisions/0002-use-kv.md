@@ -7,7 +7,6 @@ confidence: 中
 review_by: 2099-01-01
 enforced_by: なし（試し）
 supersedes: ADR-0001
-superseded_by:
 ---
 
 <!-- ADR（決めたことの記録）のひな形。MADR 4.0 に、Y 文の要約・確信の度合い・取り消しやすさ・守らせる検査を足した形。
@@ -18,12 +17,6 @@ superseded_by:
      「書く:」で始まる注は、状態を「提案」から進める前に全部消す。書くかどうか・書き方は shared-workflows の routines/dev-flow.md「ADR」。 -->
 
 # KV にする
-
-## 要約
-
-小さな会社で、保存の置き場に困り、D1 を選び、KV は選ばなかった。無料で SQL が使えるためで、移しにくさは受け入れる。
-
-
 
 ## 背景と問題
 
