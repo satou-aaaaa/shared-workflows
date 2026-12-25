@@ -10,6 +10,7 @@
 - 共通の sweep（ci-failure-sweep.mjs）も、このリポジトリの Issue を見つけられず（検索の対象外）、`workflow_dispatch` が無くても起こせなかった。
 
 ## 原因
+- 見回りを足したあとの最初の実行も赤だった。共通部品が呼び出し側の `workflows: [...]` の行を「行末が ] で終わる」前提で読んでおり、last-tell-godot は名前のあとに説明のコメントがあって読めなかった（「見張る名前を読めませんでした」）。共通部品を、行末のコメントを許す読み方に直した。
 - ひな形には schedule・workflow_dispatch があるが、last-tell-godot は非公開で、ひな形の写し先（game・app）でなく、drift-check（game・app だけを読む）の対象外だった。呼び出し側を手で書いたときの抜けを見る所が無かった。
 - 12/20 の contents: read の件で同じファイルを直したときも、見回りの有無は見なかった。
 

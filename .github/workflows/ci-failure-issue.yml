@@ -247,10 +247,11 @@ jobs:
             exit 0
           fi
 
-          # 見回り: 呼び出し元のファイル（例 .github/workflows/ci-failure-issue.yml）の workflows: ["A", "B"] を読む
+          # 見回り: 呼び出し元のファイル（例 .github/workflows/ci-failure-issue.yml）の workflows: ["A", "B"] を読む（行の終わりの # コメントは許す。
+          # last-tell-godot は名前のあとに説明のコメントがあり、読めずに見回りが赤になった 2026-12-25）
           path=${CALLER_REF#"${GH_REPO}/"}; path=${path%@*}
           names=$(gh api "repos/${GH_REPO}/contents/${path}?ref=${DEFAULT_BRANCH}" -H "Accept: application/vnd.github.raw" |
-            python3 -c 'import json,re,sys; m=re.search(r"^\s*workflows:\s*(\[.*\])\s*$", sys.stdin.read(), re.M); print("\n".join(json.loads(m.group(1))) if m else "")')
+            python3 -c 'import json,re,sys; m=re.search(r"^\s*workflows:\s*(\[[^\]]*\])\s*(?:#.*)?$", sys.stdin.read(), re.M); print("\n".join(json.loads(m.group(1))) if m else "")')
           if [ -z "$names" ]; then
             echo "::error title=見張る名前を読めませんでした::${path} に workflows: [\"名前\", …] の行（1行で書く）が要ります"
             exit 1
