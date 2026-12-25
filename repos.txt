@@ -278,6 +278,7 @@ yohou-kotoba game
 yohouen-naka game
 yosoku-game private # 商用アプリ（Cloudflare Workers）
 youto-chiiki game
+yuki-yomi game
 yume-kikai game
 zairyu-kigen private # 商用アプリ（Cloudflare Workers）
 zassetsu-yomi game
