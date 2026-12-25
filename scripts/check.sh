@@ -55,6 +55,7 @@ node scripts/health-watch.mjs --self-test
 node scripts/service-backlog.mjs --self-test
 node scripts/check-service-daily.mjs
 bash ci-selfhost/runner-guard.sh --self-test
+if command -v pwsh >/dev/null 2>&1; then pwsh -NoProfile -File ci-selfhost/space-preflight.ps1 -SelfTest; elif command -v powershell >/dev/null 2>&1; then powershell -NoProfile -ExecutionPolicy Bypass -File ci-selfhost/space-preflight.ps1 -SelfTest; fi
 node scripts/ci-errors.mjs --self-test
 node scripts/fit-body.mjs
 node scripts/check-game-wip.mjs
