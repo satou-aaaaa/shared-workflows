@@ -20,7 +20,7 @@
 ## 対策
 - [x] 直す: last-tell-godot に schedule・workflow_dispatch・checks: read を足した（last-tell-godot #338）。
 - [x] 防ぐ: `scripts/sibling-patterns.json` に `ci-failure-issue-no-patrol` を足し、健全性の見張りが非公開・app・game の ci-failure-issue.yml に schedule か workflow_dispatch が無ければ Issue にする（`scripts/health-watch.mjs` の self-test）。
-- [ ] 見つける: ci-failure sweep が非公開リポジトリの開いた Issue も見つけられるか（検索の対象と鍵の権限）を確かめる。担当: AI、期限: 2027-01-08。
+- [x] 見つける: ci-failure sweep が、repos.txt の private を1本ずつ読んで Issue を集めるようにした（`scripts/ci-failure-sweep.mjs` の privateIssues と self-test）。鍵が読めないリポジトリは警告に出す（2026-12-25）。
 
 ## 再発防止の確かめ方
 - `node scripts/health-watch.mjs --self-test`（Lint）。片方でも欠けた呼び出しが知らされることを見る。
