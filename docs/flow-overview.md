@@ -99,7 +99,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | [Claude Code Best practices](https://code.claude.com/docs/en/best-practices.md) | 「できた」は証拠つきで。例外の無い決まりは文章でなく hook・CI に。CLAUDE.md は短く。レビューには「見た目の指摘は要らない」と添える | `.claude/hooks/on-stop.sh`・permission-guard・AGENTS.md の短さの検査がすでにある | 採用済み。今回は赤の読み分けを文章でなく `pr-merge.mjs` の判定に移した（取り入れた） |
 | [GitHub「Reducing flaky builds by 18x」](https://github.blog/engineering/infrastructure/reducing-flaky-builds-by-18x/) | 失敗した検査をその場で再実行して原因を分け、一時的なものは緑のまま記録し、回数が溜まったものだけ担当つきの Issue にする（赤いビルド 1/11 → 1/200） | 一時的な失敗は、GitHub の内部エラーだけを見分けて「再実行して」と Issue に書く。外のサービスの一時エラーは1件ずつ別の直し | 次に入れる（共通部品 ci-failure-issue を変えるので、1本ずつ試験つきで） |
-| [DORA AI capabilities model](https://cloud.google.com/blog/products/ai-machine-learning/introducing-doras-inaugural-ai-capabilities-model) | 小さな単位・バージョン管理と巻き戻し・質の高い共通基盤が AI の効果を増やす。ユーザー中心でないと「間違った方向に速く動く」 | 小さな PR・自動差し戻し・共通部品は入っている。有料サービスの足す機能は、AI が競合の表から選んでいて、お客様の声が入る入口が無い | 提案（satou さんの判断。お客様の声は satou さんしか取れない） |
+| [DORA AI capabilities model](https://cloud.google.com/blog/products/ai-machine-learning/introducing-doras-inaugural-ai-capabilities-model) | 小さな単位・バージョン管理と巻き戻し・質の高い共通基盤が AI の効果を増やす。ユーザー中心でないと「間違った方向に速く動く」 | 小さな PR・自動差し戻し・共通部品は入っている。有料サービスの足す機能は、AI が競合の表から選んでいて、お客様の声の入口を 2026-12-25 に作った（service-improve.md 3c：Issue ラベル voice を週1件、roadmap の一番上へ） | 採用（satou さん承認 12/25） |
 
 今回入れたもの（どちらも無料で、戻せる）。
 - `scripts/pr-merge.mjs`：赤い実行のジョブの注記を読み、「支払い上限で始まれなかった」だけのものは終了コード 3（手元の結果でマージできる）、試験などの本物の失敗が混ざるものは赤（マージしない）に分ける。自己テスト18件。
