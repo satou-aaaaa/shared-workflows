@@ -84,6 +84,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-25 | 動作 | [pre-push フックから design-doc の自己テストを回すと、呼び出し元のリポジトリを壊した（core.bare・user.name・ゴミコミット）](2026-12-25-hook-git-env.md) | 対策済み |
 | 2026-12-25 | 検査の見逃し | [pre-push が GIT_* を残したまま自己テストを回し、作業中の repo にごみコミット（ADR の削除など）を作って push した](2026-12-25-prepush-git-env-leak.md) | 対策済み |
 | 2026-12-25 | 見回りの見落とし | [last-tell-godot の CI失敗 Issue 4件が、緑に戻っても閉じなかった（見回りが一度も動かない呼び出しだった）](2026-12-25-ci-failure-issue-no-patrol.md) | 対策済み |
+| 2026-12-25 | 検査の見逃し | [2段目の答えが、1段目の場面の文にそのまま入っていた](2026-12-25-game-stage2-answer-in-scene.md) | 対策済み |
 | 2026-12-25 | 検査の見逃し | [drift-check が、時計を止めているゲームの QA にも「QA が時計を止めていない」と出した](2026-12-25-drift-clock-false-positive.md) | 対策済み |
 | 2026-12-25 | 検査の見逃し | [game-fun が、選び肢の「G1」「G2」を数と読み、格の3択を「真ん中ばかり」と誤って出した](2026-12-25-game-fun-grade-label-as-number.md) | 対策済み |
 | 2026-12-25 | 検査の見逃し | [雪よみから写した新作4本に、題材の絵文字（❄️）が残った（写し残しの検査が文字だけだった）](2026-12-25-game-copy-theme-emoji.md) | 対策済み |
