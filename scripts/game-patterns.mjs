@@ -109,7 +109,9 @@ export function pinClock(src) {
   const eol = src.indexOf('\n', at);
   return `${src.slice(0, eol + 1)}${PIN_BLOCK}\n${src.slice(eol + 1)}`.replace(/(checkTransfer|checkCore)\(\{ browser,/g, '$1({ browser: unpinnedBrowser,');
 }
-export function clockUnpinned(qa) { const s = stripComments(qa); return pinClock(s) !== s; }
+// 目印（PIN_MARK）は // のコメントなので、コメントを除いた文では見えない。目印は元の文で見て、そのほかはコメントを除いて見る
+// （コメントを除いた文だけで pinClock を呼ぶと、止めているゲームも「止めていない」と出た。incidents/2026-12-25-drift-clock-false-positive.md）
+export function clockUnpinned(qa) { if (qa.includes(PIN_MARK)) return false; const s = stripComments(qa); return pinClock(s) !== s; }
 
 // todayOnly：QA が時計を「今日」（Date.now() から作った日）に止めているのに、日付を外から変える口（QA_DATE・QA_SHIFT_DAYS）が無い（drift-check の qa:today-only）
 // 今日の問題は日付で変わるので、QA が日によって通ったり落ちたりし、翌日には手元で同じ日の問題を作れず再現できない
