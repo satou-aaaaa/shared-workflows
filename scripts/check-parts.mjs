@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARTS, partBody, partOld, migrateParts } from './sync-template.mjs';
-import { rotate, rotateQa, rotateAgents } from './hard-rotate.mjs';
+import { rotate, rotateQa, rotateAgents, fromOf } from './hard-rotate.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template', 'parts');
 const errors = [];
@@ -24,7 +24,7 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
 // 決まった乱数：今までと同じ数を出す（変えると、その日の問題がゲームを開き直すたびに・人ごとに変わる）
 {
   const src = PARTS.data.map((n) => partBody('data', n)).join('\n');
-  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri, hardPick, wrongByRank, freshTag };`)();
+  const f = new Function(`${src}\nreturn { rng, seedOf, shuffle, pickN, ri, hardPick, wrongByRank, freshTag, wrongByNum, lenFix };`)();
   const R = f.rng(f.seedOf('day2026-11-27'));
   ok('seedOf("day2026-11-27") が 2664552880', f.seedOf('day2026-11-27') === 2664552880);
   ok('rng が今までと同じ数を出す', [R(), R(), R()].map((x) => x.toFixed(12)).join(',') === '0.468376626726,0.134635089664,0.560757568339');
@@ -44,6 +44,22 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
     ok('wrongByRank：上が2つしか無いとき、小さい側を足して3つ出す', [...Array(200)].every((_, i) => { const w = f.wrongByRank(f.rng(i), 70, [10, 20, 30, 40, 80, 90], 3); return w.length === 3 && new Set(w).size === 3 && !w.includes(70); }));
     ok('wrongByRank：候補が足りなければある分だけ返す', f.wrongByRank(f.rng(1), 5, [1, 9], 3).length === 2);
     ok('freshTag：日付の無い問い（練習）と指定日以降は新しい作り、過去の日は前のまま', f.freshTag('k|', '2026-12-24') && f.freshTag('k|2026-12-24:d0', '2026-12-24') && !f.freshTag('k|2026-12-23:d0', '2026-12-24'));
+  }
+  // 数が入った文字の選び肢（「明治9年」「3つのとき」）：数の大きさで同じ割合に分け、数にならない候補があれば今までどおり引く（2026-12-22 kaireki-yomi・menzei-ikura の真ん中）
+  {
+    const ws = ['明治5年', '明治6年', '明治7年', '明治12年', '明治22年', '明治31年'], cnt = [0, 0, 0, 0];
+    for (let i = 0; i < 4000; i++) { const w = f.wrongByNum(f.rng(i + 1), '明治9年', ws, 3); cnt[w.filter((x) => Number(x.match(/\d+/)[0]) < 9).length]++; if (w.includes('明治9年') || new Set(w).size !== 3) cnt[0] -= 9999; }
+    ok('wrongByNum：正解より小さい選び肢の数（0〜3）がほぼ一様で、正解を含まず重ならない', cnt.every((c) => c > 700 && c < 1300), cnt.join());
+    ok('wrongByNum：数にならない候補（文）が混じるときは pickN と同じ', JSON.stringify(f.wrongByNum(f.rng(3), 'いちご', ['みかん', 'りんご', 'もも', 'ぶどう'], 3)) === JSON.stringify(f.pickN(f.rng(3), ['みかん', 'りんご', 'もも', 'ぶどう'], 3)));
+    ok('wrongByNum：同じ種なら同じ答え', JSON.stringify(f.wrongByNum(f.rng(9), '3年', ['1年', '5年', '10年', '20年'], 3)) === JSON.stringify(f.wrongByNum(f.rng(9), '3年', ['1年', '5年', '10年', '20年'], 3)));
+  }
+  // 文の選び肢（2026-12-22 正解だけがいちばん長い 242/308）：正解と同じかそれより長いまちがいを、選び肢の数に応じた割合で入れる
+  {
+    const ans = 'こたえはながい文', ws = ['みじかい', 'ふつうの', 'みじかいけど少しだけ長い', 'こたえよりながいまちがいの文です'];
+    let strict = 0; const N = 4000;
+    for (let i = 0; i < N; i++) { const ds = f.pickN(f.rng(i + 1), ws.slice(0, 2), 2), out = f.lenFix(f.rng(i + 7), ans, ws, ds); if (out.length !== 2 || new Set(out).size !== 2 || out.includes(ans)) strict -= N; if (out.every((o) => [...o].length < [...ans].length)) strict++; }
+    ok('lenFix：正解だけがいちばん長い割合が、でたらめ（1/選び肢の数）に近い', strict / N > 0.25 && strict / N < 0.42, String(strict / N));
+    ok('lenFix：長いまちがいが候補に無ければそのまま', JSON.stringify(f.lenFix(f.rng(1), 'あいうえおかき', ['あ', 'い', 'う'], ['あ', 'い'])) === '["あ","い"]');
   }
   ok('hardPick：同じ日・同じ引数なら同じ答え（日替わりが人ごとに変わらない）', JSON.stringify(f.hardPick('2026-12-24', ['a', 'b', 'c', 'd', 'e', 'f'], [], 3)) === JSON.stringify(f.hardPick('2026-12-24', ['f', 'e', 'd', 'c', 'b', 'a'], [], 3)));
 }
@@ -83,6 +99,8 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   ok('hard-rotate：ひな形のままの data.js を直せる', r.state === 'ok');
   ok('hard-rotate：直したあとは「もう直してある」と分かる', r.state === 'ok' && rotate(r.out).state === 'done');
   ok('hard-rotate：ひな形とちがう形は触らない', rotate('function hardTags(d){return []}').state === 'manual');
+  ok('hard-rotate：QA が 2027-01-01 の上級を固定していれば、切り替えはその翌日（2027-01-02）。固定が無ければ 2026-12-24', fromOf('  const snap = ["2026-11-24", "2026-11-25", "2027-01-01"].map((d) => 1);') === '2027-01-02' && fromOf('const x = 1;') === '2026-12-24' && fromOf('  const snap = ["2026-11-24"].map((d) => 1);') === '2026-12-24');
+  ok('hard-rotate：切り替えの日を変えると data.js にその日が入る', rotate('x', '2027-01-02').state === 'manual' && !/2026-12-24/.test(rotateAgents('# A\n', '2027-01-02')));
   {
     const qa = '  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";\n    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");\n';
     const q = rotateQa(qa);
@@ -111,6 +129,10 @@ for (const [kind, names] of Object.entries(PARTS)) for (const n of names) {
   ok('migrateParts：何度かけても同じ', migrateParts(m, 'data') === m);
   const changed = m.replace(/(\/\/ part:ri:begin[^\n]*\n)[^\n]*\n/, '$1  const ri = (R, a, b) => a;\n');
   ok('migrateParts：印のあいだはひな形に戻す', migrateParts(changed, 'data') === m);
+  const mine = m.replace(/(\/\/ part:pickN:begin[^\n]*\n[^\n]*\n)/, '$1  const rankOn = true;\n') + '  const use = rankOn;\n';
+  ok('migrateParts：印のあいだの自前の宣言が外から使われていれば、替えない（消えて is not defined になる。machi-enshou）', migrateParts(mine, 'data') === mine);
+  const unused = m.replace(/(\/\/ part:pickN:begin[^\n]*\n[^\n]*\n)/, '$1  const spare = 1;\n');
+  ok('migrateParts：自前の宣言がどこからも使われていなければ、印のあいだはひな形に戻す', migrateParts(unused, 'data') === m);
   const odd = 'function rng(seed) { return () => 0.5; }\n';
   ok('migrateParts：形のちがう関数は触らない', migrateParts(odd, 'data') === odd);
   const inline = `const x = 1; ${partBody('data', 'ri')}\n`;

@@ -73,13 +73,20 @@ jobs:
             git clone -q --depth 1 "https://github.com/satou-aaaaa/$g.git" "$dir" || { echo "- $g：取ってこれなかった" >> "$body"; continue; }
             [ -f "$dir/qa/run.mjs" ] && [ -f "$dir/qa/package-lock.json" ] || continue
             ( cd "$dir/qa" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund >/dev/null 2>&1 ) || { echo "- $g：npm ci が通らなかった" >> "$body"; continue; }
+            # 共通部品 game-core を ../game-core/core.js から読むゲーム（scripts/core-remote.txt）は、公開と同じ core.js を置く。
+            # 置かないと「Core is not defined」で QA が動かず、kumo-namae が毎回「QA が動かなかった」になった（incidents/2026-12-23-qa-midnight-pin.md）
+            if grep -q 'src="\.\./game-core/core\.js"' "$dir/index.html" 2>/dev/null; then
+              mkdir -p "$dir/game-core" "$dir/../game-core"
+              curl -fsSL --retry 3 https://raw.githubusercontent.com/satou-aaaaa/game-core/main/core.js -o "$dir/game-core/core.js" || { echo "- $g：game-core の core.js を取れなかった" >> "$body"; continue; }
+              cp "$dir/game-core/core.js" "$dir/../game-core/core.js"
+            fi
             for d in "${dates[@]}"; do
               log="$out/$g-${d%% *}.txt"
               # run: は bash -e。落ちた番号は || で拾う（incidents/2026-11-24-common-check-exit-code-under-bash-e.md）
               code=0; ( cd "$dir" && TZ=Asia/Tokyo CHROMIUM_PATH="$CHROME" timeout 900 faketime -f "@$d" node qa/run.mjs > "$log" 2>&1 ) || code=$?
               if [ "$code" -ne 0 ]; then
                 found=$((found + 1))
-                { echo "## $g（日付で落ちる QA：$d に main の QA が落ちた）"; grep -E '^- ❌|^✗' "$log" | head -5 | sed -E 's/^(- |✗ ?)//; s/^/- /'; [ -s "$log" ] || echo "- QA が動かなかった（終了 $code）"; echo; } >> "$body"
+                { echo "## $g（日付で落ちる QA：$d に main の QA が落ちた）"; { grep -E '^- ❌|^✗' "$log" || true; } | head -5 | sed -E 's/^(- |✗ ?)//; s/^/- /'; [ -s "$log" ] || echo "- QA が動かなかった（終了 $code）"; echo; } >> "$body"
               fi
             done
           done

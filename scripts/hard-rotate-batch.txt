@@ -12,3 +12,10 @@ menzei-ikura
 shitsugyo-teate
 shotokuzei-ikura
 zoyozei-ikura
+# 第2弾（2026-12-22。どの組にも割り当てが無く、開いている PR が無いと確認した6本）
+ame-pool
+enshoku-ate
+kenketsu-dekiru
+tsuki-imei
+tsunami-hayasa
+yohouen-naka

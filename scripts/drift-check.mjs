@@ -51,7 +51,7 @@ import { fileURLToPath } from 'node:url';
 import { formProblems } from './check-issue-forms.mjs';
 import { readRepos, repoNames } from './repos.mjs';
 import { repoOf } from './game-wip.mjs';
-import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, coreCopies, heightRaw, todayOnly, calMonth, copyWordHits } from './game-patterns.mjs';
+import { cutMoves, starsBare, leftFixed, urlIncludes, depthGaps, waitCounted, playerBugs, coreCopies, heightRaw, clockUnpinned, shiftUnpinned, todayOnly, calMonth, copyWordHits } from './game-patterns.mjs';
 import { bareUrls, linkFiles, checkedMd } from './link-text.mjs';
 
 const OWNER = process.env.OWNER || 'satou-aaaaa';
@@ -353,6 +353,8 @@ const results = await pool(REPOS, 4, async (r) => {
       if (wc.length) flag('qa:wait-count', `qa/run.mjs の ${wc.join('・')} 行目のくり返しが、待つだけの回（{ await p.waitForTimeout(…); continue; }）まで回数に数えている（遅い CI では回数が尽きて落ちる。待つ回は数えず、Date.now() で時間を区切る。incidents/2026-11-11-qa-loop-counts-waits.md）`);
       if (urlIncludes(qa)) flag('qa:url-includes', 'qa/run.mjs が URL を文字のまま includes・indexOf で探している（CodeQL が high の警告にして PR が赤のまま止まる。出典の定義を正規表現で見る。routines/game-dev.md の QA の行。incidents/2026-11-11-codeql-url-includes-in-qa.md）');
       if (heightRaw(qa)) flag('qa:height-raw', 'qa/run.mjs が押せる所の高さを丸めずに 44 とくらべている（出てくる動きの途中で 43.98… と測れ、ときどきだけ落ちる。Math.round(…height) < 44 にする。node scripts/sync-template.mjs が書きかえる。incidents/2026-11-17-qa-44px-subpixel.md）');
+      if (clockUnpinned(qa)) flag('qa:clock-unpinned', 'qa/run.mjs が時計を止めていない（23:59 に始まって途中で0時をまたぐと、始めに覚えた TODAY とページの今日が1日ずれ、今日の5問・復習の期限・カレンダーの検査が落ちる。node scripts/sync-template.mjs が、どの context も TODAY の昼に止める。incidents/2026-12-23-qa-midnight-pin.md）');
+      if (shiftUnpinned(qa)) flag('qa:shift-unpinned', 'qa/run.mjs が「今日」をずらす QA の時計を止めていない（0時をまたぐと、始めに覚えた TODAY とページの今日が1日ずれて、カレンダー・「続けて」の検査が落ちる。node scripts/sync-template.mjs が shift を時計の固定に書きかえる。incidents/2026-12-23-qa-midnight-pin.md）');
       const cw = copyWordHits(qa, CORE_TEXTS);
       if (cw.length) flag('qa:copy-words', `qa/run.mjs の「写し元の言葉が残っていない」検査が共通部品の文にかかる（${cw.map(([k, w]) => `${k}「${w}」`).join('・')}。共通部品を写す PR が QA で止まる。共通部品の言葉を変えるか、検査を「写し元」だけに絞る。incidents/2026-11-22-core-text-tripped-game-qa.md）`);
       const cm = calMonth(qa);

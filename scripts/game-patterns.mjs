@@ -69,6 +69,48 @@ export function heightRaw(qa) {
   return roundSizes(s) !== s;
 }
 
+const installsClock = (s) => /clock\.install\(/.test(s);
+
+// pinShift：「今日」を SHIFT 日ずらして遊ぶ QA（const shift = (c) => c.addInitScript(… Date.now …)）の時計を、ずらした今日（TODAY）の昼に止める
+// 始めに覚えた TODAY と、動いているページの「今日」が、0時をまたぐ実行で1日ずれて落ちた（カレンダーの取りこぼした日・「続けて」。
+// 2026-12-31 23:59:30 の QA dates。incidents/2026-12-23-qa-midnight-pin.md）。ずらし方が別の形のゲームは触らない
+const SHIFT_LINE = 'const shift = (c) => c.addInitScript((ms) => { const n = Date.now; Date.now = () => n() + ms; }, SHIFT * 864e5);';
+const SHIFT_PINNED = '// 時計を、ずらした今日（TODAY）の昼に止める。0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれない（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）\nconst shift = (c) => c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z"));';
+// ずらす今日を、その検査の中だけで作る形（const SHIFT = …, TODAY = …+ SHIFT; … await cx.addInitScript((sh) => { …Date.now… }, SHIFT);）
+const SHIFT_BLOCK = /(TODAY = new Date\(Date\.now\(\) \+ 9 \* 3600e3 \+ SHIFT\)[^\n]*\n(?:[^\n]*\n){0,4}?[ \t]*)await (\w+)\.addInitScript\(\(sh\) => \{ const o = Date\.now; Date\.now = \(\) => o\(\) \+ sh; \}, SHIFT\);/g;
+export function pinShift(src) {
+  src = src.replace(SHIFT_BLOCK, (m, head, ctx) => `${head}await ${ctx}.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); // 時計をずらした今日の昼に止める（0時をまたいでも検査の今日とずれない）`);
+  if (!src.includes(SHIFT_LINE) || !/^const TODAY = new Date\(Date\.now\(\) \+ SHIFT \* 864e5 \+ 9 \* 3600e3\)/m.test(src)) return src;
+  return src.replace(SHIFT_LINE, () => SHIFT_PINNED);
+}
+// shiftUnpinned：ずらす QA の時計を止めていない（drift-check の qa:shift-unpinned）
+export function shiftUnpinned(qa) { return pinShift(qa) !== qa; }
+
+// pinClock：QA の時計を、始めに決めた今日（TODAY）の昼に止める（どの context も。browser.newContext を包む）
+// 0時をまたぐ実行では、検査が始めに覚えた TODAY と、動いているページの「今日」が1日ずれ、今日の5問・記録・復習の期限・カレンダーの検査が落ちる
+// （2026-12-31 23:59:30 の QA dates で約50本。手順書の「QA の時計は始めに決めた今日の昼に止める」を、時計を止めていない QA にひな形から入れる。incidents/2026-12-23-qa-midnight-pin.md）
+// 一部の context だけ setFixedTime で止める QA にも入れる（あとから止める側が勝つ）。clock.install を使う QA・TODAY が外側に無い QA は触らない
+const PIN_MARK = '// 0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれないよう、どの context も始めに決めた今日の昼で時計を止める';
+// 引き継ぎの検査（transfer-check）は止めた時計と Node の時刻をくらべ、共通部品の検査（core-check）は日付に関係なく、不具合の帯の検査が止めた時計で落ちたゲームがあった（kimeta-shunkan）ので、どちらも止めない側の browser（unpinnedBrowser）を渡す
+const PIN_BLOCK = `${PIN_MARK}（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）\nconst unpinnedBrowser = Object.create(browser);\n{ const nc = browser.newContext.bind(browser); unpinnedBrowser.newContext = nc; browser.newContext = async (o) => { const c = await nc(o); await c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z")); return c; }; }`;
+const TODAY_PLAIN = /^const TODAY = (?:process\.env\.QA_DATE \|\| )?new Date\(Date\.now\(\) \+ 9 \* 3600e3\)\.toISOString\(\)\.slice\(0, 10\);$/m;
+// TODAY の定数が無い QA（ページの todayKey() で日を見る型：kippu-10・bento-zume）は、browser を作った直後に始めの今日を決めて止める
+const LAUNCH_LINE = /^const browser = await chromium\.launch\(.*\);$/m;
+export function pinClock(src) {
+  if (src.includes(PIN_MARK) || installsClock(src) || !/\bbrowser\s*=\s*await chromium\.launch\(/.test(src)) return src;
+  if (!TODAY_PLAIN.test(src)) {
+    if (/\bTODAY\b/.test(src) || !LAUNCH_LINE.test(src)) return src;
+    const at0 = src.search(LAUNCH_LINE), eol0 = src.indexOf('\n', at0);
+    const block = PIN_BLOCK.replace(/\bTODAY\b/g, 'PIN_DAY').replace('const unpinnedBrowser', 'const PIN_DAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);\nconst unpinnedBrowser');
+    return `${src.slice(0, eol0 + 1)}${block}\n${src.slice(eol0 + 1)}`.replace(/(checkTransfer|checkCore)\(\{ browser,/g, '$1({ browser: unpinnedBrowser,');
+  }
+  const at = src.search(TODAY_PLAIN);
+  if (src.search(/\bbrowser\s*=\s*await chromium\.launch\(/) > at) return src; // browser を作る前に TODAY がある形は触らない
+  const eol = src.indexOf('\n', at);
+  return `${src.slice(0, eol + 1)}${PIN_BLOCK}\n${src.slice(eol + 1)}`.replace(/(checkTransfer|checkCore)\(\{ browser,/g, '$1({ browser: unpinnedBrowser,');
+}
+export function clockUnpinned(qa) { const s = stripComments(qa); return pinClock(s) !== s; }
+
 // todayOnly：QA が時計を「今日」（Date.now() から作った日）に止めているのに、日付を外から変える口（QA_DATE・QA_SHIFT_DAYS）が無い（drift-check の qa:today-only）
 // 今日の問題は日付で変わるので、QA が日によって通ったり落ちたりし、翌日には手元で同じ日の問題を作れず再現できない
 // （2026-11-18 sagi-minuki #12：11/18 の問題でだけ古いタブの検査が止まった。incidents/2026-11-18-qa-passes-only-some-days.md）

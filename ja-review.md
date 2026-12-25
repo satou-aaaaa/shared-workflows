@@ -29,11 +29,11 @@
 | dento-kogei | 2026-12-18 | dento-kogei#37（週1・12/18。数の問題の説明が東京都固定） |
 | doubutsu-nakama | 2026-12-18 | 直す所なし（週1・12/18） |
 | ekisei-yomi | 2026-12-18 | 直す所なし（週1・12/18） |
-| endaka-enyasu |  |  |
-| energy-shurui |  |  |
-| funka-level |  |  |
-| fuyo-ikura |  |  |
-| gairai-miwake |  |  |
+| endaka-enyasu | 2026-12-25 | 直す所なし（週1・12/25） |
+| energy-shurui | 2026-12-25 | energy-shurui#24（週1・12/25。長い一文を2文に） |
+| funka-level | 2026-12-25 | funka-level#33（週1・12/25。「ほど以上」） |
+| fuyo-ikura | 2026-12-25 | fuyo-ikura#27（週1・12/25。特定親族特別控除に説明） |
+| gairai-miwake | 2026-12-25 | gairai-miwake#30（週1・12/25。条件付も法律上は特定外来生物なので、正解が2つに読めたのを直した） |
 | gamen-no-wana |  |  |
 | ganseki-nakama |  |  |
 | gensen-ikura |  |  |

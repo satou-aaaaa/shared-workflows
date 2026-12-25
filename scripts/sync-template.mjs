@@ -16,6 +16,8 @@
 //   scripts/setup.sh …… ひな形を写し、npm_dir= と next= の行はゲームのものを残す
 //   qa/run.mjs …… 押せる所の高さ・幅を丸めずに 44 とくらべる所だけを Math.round(…) < 44 に書きかえる（ほかは変えない。2026-11-17 から。
 //            動きの途中で 43.98px と測れてときどき落ちる。incidents/2026-11-17-qa-44px-subpixel.md）
+//            時計を止めていない QA は、どの context も始めに決めた今日の昼で時計を止める（pinClock）。「今日」を SHIFT 日ずらす QA は、ずらした今日の昼に止める（pinShift）
+//            （23:59 に始まる QA が途中で0時をまたぐと、始めに覚えた TODAY とページの今日が1日ずれて落ちた。2026-12-23 から。incidents/2026-12-23-qa-midnight-pin.md）
 //   .github/workflows/{qa,setup-check,link-check,ci-failure-issue}.yml …… jobs: から下（呼び出しと設定値）がひな形と同じときだけ写す
 //            （きっかけ・権限・concurrency だけを直す。設定値を変えているゲームは手で。.github/ を変える PR は自動マージされないので手でマージ）
 // 写す前に、手元の shared-workflows のひな形が origin/main より古くないかを見る（古ければ止める。2026-11-17 二重に配るおそれ。
@@ -26,8 +28,8 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { roundSizes } from './game-patterns.mjs';
-import { rotate as hardRotate, rotateQa, rotateAgents } from './hard-rotate.mjs';
+import { roundSizes, pinClock, pinShift } from './game-patterns.mjs';
+import { rotate as hardRotate, rotateQa, rotateAgents, fromOf } from './hard-rotate.mjs';
 import { LEGACY_LOADS } from './store-legacy.mjs';
 
 const T = join(dirname(fileURLToPath(import.meta.url)), '..', 'template');
@@ -454,7 +456,7 @@ export function migrateOgp(html, has = () => true) {
 //   - 印のあるゲーム：印のあいだをひな形に替える（直すときはひな形を直せば全部に届く）
 //   - 形のちがうゲーム（ゲームごとに変えたもの）は触らない
 //   index は index.html、data は data.js（決まった乱数。日替わりの問題が全員同じになるよう、ひな形を変えるときは同じ数が出るかを check-parts で確かめる）
-export const PARTS = { index: ['cal', 'lateDays', 'playedDays', 'achView', 'nextAch', 'achGot'], data: ['rng', 'seedOf', 'shuffle', 'pickN', 'ri', 'hardPick', 'wrongByRank', 'freshTag'] };
+export const PARTS = { index: ['cal', 'lateDays', 'playedDays', 'achView', 'nextAch', 'achGot'], data: ['rng', 'seedOf', 'shuffle', 'pickN', 'ri', 'hardPick', 'wrongByRank', 'freshTag', 'wrongByNum', 'lenFix'] };
 const partRe = (name) => new RegExp(`([ \\t]*)// part:${name}:begin[^\\n]*\\n[\\s\\S]*?// part:${name}:end`);
 export const partBody = (kind, name) => tpl(`parts/${kind}/${name}.js`).replace(/\n+$/, '');
 // 前の版の中身（template/parts/<種類>/old/<名前>.<N>.js）。部品を直したあとも、まだ印の無いゲームの前の版の写しに印を付けて新しい版に替える
@@ -469,7 +471,14 @@ export function migrateParts(text, kind) {
   let next = text;
   for (const name of PARTS[kind] || []) {
     const re = partRe(name);
-    if (re.test(next)) { next = next.replace(re, (m, ind) => partBlock(kind, name, ind)); continue; }
+    if (re.test(next)) {
+      // 印のあいだにゲーム自前の宣言（関数・定数）が足してあり、それが印の外から使われていれば、替えると消えて「…is not defined」になるので替えない
+      // （2026-12-24 machi-enshou：pickN の印の中に自前の pickByRank・rankOn があった。incidents/2026-12-23-qa-midnight-pin.md）
+      const m0 = next.match(re), own = [...m0[0].matchAll(/\b(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/g)].map((x) => x[1]).filter((n) => !partBody(kind, name).match(new RegExp(`\\b(?:function|const|let|var)\\s+${n.replace(/\$/g, '\\$')}\\b`)));
+      const outside = next.replace(m0[0], '');
+      if (own.some((n) => new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(outside))) continue;
+      next = next.replace(re, (m, ind) => partBlock(kind, name, ind)); continue;
+    }
     const body = [partBody(kind, name), ...partOld(kind, name)].find((x) => next.indexOf(x) >= 0);
     if (!body) continue;
     const i = next.indexOf(body);
@@ -486,6 +495,7 @@ export const hardBatch = () => { try { return readFileSync(join(T, '..', 'script
 
 export function plan(dir) {
   const inHardBatch = hardBatch().includes(basename(resolve(dir)));
+  const hardFrom = () => fromOf(existsSync(join(dir, 'qa/run.mjs')) ? readFileSync(join(dir, 'qa/run.mjs'), 'utf8') : '');
   const has = (p) => existsSync(join(dir, p));
   const read = (p) => readFileSync(join(dir, p), 'utf8');
   const out = [];
@@ -496,8 +506,8 @@ export function plan(dir) {
   const firstOn = has('index.html') && A11Y.test(read('index.html')) && FIRST_PLAY.test(migrateFirstPlay(migrateStore(migrateCore(read('index.html')))));
   // ホームの「文字 あ あ あ」を消すゲームは、QA の押す所も替える（dropFsRow と組）
   const fsDrop = has('index.html') && A11Y.test(read('index.html')) && dropFsRow(read('index.html')) !== read('index.html');
-  const hardQa = (x) => (inHardBatch && has('data.js') && hardRotate(read('data.js')).state !== 'manual' ? rotateQa(x) ?? x : x);
-  if (has('qa/run.mjs')) want('qa/run.mjs', hardQa(ownQa(shareQa((fsDrop ? dropFsRowQa : (x) => x)(migrateFsQa((firstOn ? migrateFirstQa : (x) => x)(roundSizes(read('qa/run.mjs')))))))), firstOn ? '押せる所の 44px を丸めてくらべる・はじめての練習の形・X の公式のリンク・写しの言葉を外して見る' : '押せる所の 44px を丸めてくらべる・X の公式のリンク・写しの言葉を外して見る');
+  const hardQa = (x) => (inHardBatch && has('data.js') && hardRotate(read('data.js')).state !== 'manual' ? rotateQa(x, hardFrom()) ?? x : x);
+  if (has('qa/run.mjs')) want('qa/run.mjs', hardQa(ownQa(shareQa((fsDrop ? dropFsRowQa : (x) => x)(migrateFsQa((firstOn ? migrateFirstQa : (x) => x)(pinShift(pinClock(roundSizes(read('qa/run.mjs')))))))))), firstOn ? '押せる所の 44px を丸めてくらべる・はじめての練習の形・X の公式のリンク・写しの言葉を外して見る' : '押せる所の 44px を丸めてくらべる・X の公式のリンク・写しの言葉を外して見る');
   // sw.js を写せない（独自の働きがある）ゲームには、ひな形の sw.js を前にした sw の検査も写さない。写すと QA が「FLAGS が無い」などで落ちる
   // （2026-11-17 kokki-shuto。incidents/2026-11-17-sw-migration-drops-extras.md）
   const swStuck = has('sw.js') && makeSw(read('sw.js')) === null;
@@ -538,8 +548,8 @@ export function plan(dir) {
     else if (next === null) out.push({ path: 'sw.js', next: null, note: stuckNote });
     else want('sw.js', next);
   }
-  if (inHardBatch && has('AGENTS.md') && has('data.js') && hardRotate(read('data.js')).state === 'ok') want('AGENTS.md', rotateAgents(read('AGENTS.md')), '上級を回して選ぶ形にしたので、AGENTS.md に1行');
-  if (has('data.js')) want('data.js', migrateParts(inHardBatch ? (() => { const r = hardRotate(read('data.js')); return r.state === 'ok' ? r.out : read('data.js'); })() : read('data.js'), 'data'), '決まった乱数（template/parts/data。1字も同じものだけ）');
+  if (inHardBatch && has('AGENTS.md') && has('data.js') && hardRotate(read('data.js')).state === 'ok') want('AGENTS.md', rotateAgents(read('AGENTS.md'), hardFrom()), '上級を回して選ぶ形にしたので、AGENTS.md に1行');
+  if (has('data.js')) want('data.js', migrateParts(inHardBatch ? (() => { const r = hardRotate(read('data.js'), hardFrom()); return r.state === 'ok' ? r.out : read('data.js'); })() : read('data.js'), 'data'), '決まった乱数（template/parts/data。1字も同じものだけ）');
   if (has('scripts/setup.sh')) {
     const setup = makeSetup(read('scripts/setup.sh'), has);
     if (setup === null) out.push({ path: 'scripts/setup.sh', next: null, note: 'npm_dir に package.json が無い（npm_dir= を package.json のあるフォルダにしてから写す）' });
