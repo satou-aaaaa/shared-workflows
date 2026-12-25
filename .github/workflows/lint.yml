@@ -123,6 +123,10 @@ jobs:
         run: node scripts/check-service-daily.mjs
       - name: PC ランナーの見張り（runner-guard）の試験
         run: bash ci-selfhost/runner-guard.sh --self-test
+      # 大きな物を PC（E: の WSL）に入れる前の空き確認（incidents/2026-12-25-wsl-install-filled-e.md）
+      - name: PC の空き確認（space-preflight）の試験
+        shell: pwsh
+        run: ./ci-selfhost/space-preflight.ps1 -SelfTest
       # PR が赤のとき、原因の行だけを取り出す（routines/pr.md）
       - name: 赤い検査の原因の取り出し
         run: node scripts/ci-errors.mjs --self-test

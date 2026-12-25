@@ -51,3 +51,4 @@
 | --- | --- | --- | --- |
 | 渡したコマンドの `/d/...` が無く、途中で止まる | 手順書の「D: など」をそのまま使った。その PC に D: が無かった | 渡す前に device_list_dir（または PC の Remote Control）で使うドライブ・フォルダがあるか確かめる。最後に `&& echo OK` を付け、できたかを satou さんが見分けられるようにする（`incidents/2026-12-09-pc-command-wrong-drive.md`） | 2026-12-09 |
 | Git Bash で `openssl req ... -subj "/CN=..."` が止まる | Git Bash（MSYS）が `/` で始まる引数を Windows のパスに書き換える | 先頭に `MSYS_NO_PATHCONV=1` を付ける（同上） | 2026-12-09 |
+| WSL（Ubuntu-24.04）に conda・VOICEVOX などを入れたら E: が 0GB になり、WSL が起動しなくなった（WSL の CI ランナーも止まった） | WSL の ext4.vhdx は E:\wsl にあり、中に入れた分だけ E: が減る。E: は 12/24 から見張りの基準（20GB）を下回っていた | 1GB を超えるものを入れる・ダウンロードする・書き出す前に `powershell -File ci-selfhost/space-preflight.ps1 -NeedGB <見込み>` を回す（WSL なら既定の E:）。NG なら始めない。空きを作るかは satou さんの判断（`incidents/2026-12-25-wsl-install-filled-e.md`） | 2026-12-25 |
