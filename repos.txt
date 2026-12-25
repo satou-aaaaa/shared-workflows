@@ -263,6 +263,7 @@ toppu-yomi game
 toukyu-yomi game
 tsuki-imei game
 tsuki-katachi game
+tsumi-dore game
 tsunami-hayasa game
 tsunami-yomi game
 tsuyosa-suji game
