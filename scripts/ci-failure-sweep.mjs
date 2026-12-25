@@ -9,6 +9,7 @@
 // 使い方: GH_TOKEN=<全リポジトリの Actions を起こせる鍵> OWNER=satou-aaaaa node scripts/ci-failure-sweep.mjs
 //         node scripts/ci-failure-sweep.mjs --self-test   （決め方だけを調べる。Lint）
 import { makeApi, searchIssues } from './gh-api.mjs';
+import { readRepos } from './repos.mjs';
 
 // shared-workflows 自身の見回りは watch-failures.yml。ほかは各リポジトリの呼び出し側 ci-failure-issue.yml
 export const sweepFile = (repo) => (repo === 'shared-workflows' ? 'watch-failures.yml' : 'ci-failure-issue.yml');
@@ -20,6 +21,20 @@ export function pickRepos(issues, lastSweep, now, minAgeH) {
     const t = lastSweep[r];
     return !t || now - Date.parse(t) >= minAgeH * 3600 * 1000;
   });
+}
+
+// 非公開リポジトリの開いた ci-failure の Issue。search/issues は、鍵が Issues を読めない非公開リポジトリを黙って返さない
+// （2026-12-25 last-tell-godot の Issue 4件が「開いた Issue 6件（5本）」に入らず、見回りが一度も起きなかった）。
+// repos.txt の private を1本ずつ読み、読めなかったものは unreadable に返す（呼ぶ側が警告に出す）。
+export async function privateIssues(api, owner, names) {
+  const issues = [], unreadable = [];
+  for (const name of names) {
+    let j;
+    try { j = await api(`repos/${owner}/${name}/issues?labels=ci-failure&state=open&per_page=100`, { nullOn404: true }); } catch { j = null; }
+    if (!Array.isArray(j)) { unreadable.push(name); continue; }
+    for (const it of j) if (!it.pull_request) issues.push({ ...it, repo: name });
+  }
+  return { issues, unreadable };
 }
 
 // 見回りを起こす（workflow_dispatch）。GitHub 側の一時的な失敗（5xx・接続が切れた）は少し待って3回まで試す。
@@ -64,6 +79,9 @@ function selfTest() {
     [[404], { ok: false, kind: 'caller', tries: 1 }],
   ];
   return (async () => {
+    const fake = async (path) => (path.includes('/open-one/') ? [{ number: 1 }, { number: 2, pull_request: {} }] : path.includes('/none/') ? [] : null);
+    const pi = await privateIssues(fake, 'o', ['open-one', 'none', 'hidden']);
+    if (pi.issues.length !== 1 || pi.issues[0].repo !== 'open-one' || JSON.stringify(pi.unreadable) !== '["hidden"]') { console.error(`✗ ci-failure-sweep: 非公開の Issue の読み方 ${JSON.stringify(pi)}`); process.exit(1); }
     for (const [codes, want] of cases) {
       const got = await dispatchWithRetry(seq(codes), { wait: noWait });
       const g = { ok: got.ok, kind: got.kind, tries: got.tries };
@@ -80,14 +98,27 @@ async function main() {
   if (!token) { console.error('::error::GH_TOKEN が空（環境 template-sync の TEMPLATE_SYNC_TOKEN）'); process.exit(1); }
   const api = makeApi(token);
   const issues = await searchIssues(api, `user:${owner} label:ci-failure is:issue is:open`, 'issue');
+  const priv = await privateIssues(api, owner, readRepos().filter((r) => r.kind === 'private').map((r) => r.name));
+  const seen = new Set(issues.map((i) => `${i.repo}#${i.number}`));
+  for (const it of priv.issues) if (!seen.has(`${it.repo}#${it.number}`)) issues.push(it);
+  // Issue を読めない非公開リポジトリ（鍵に Issues: Read が無い）は、Issue があるかもしれないものとして、見回りだけ起こす（Actions の権限だけで足りる）。
+  // 見回りの無いリポジトリ（workflow が 404）は飛ばす。起こす間隔は、ふだんの schedule（6時間）に合わせて長くする
+  if (priv.unreadable.length) console.log(`::warning title=非公開リポジトリの Issue を読めない::${priv.unreadable.join(' ')}（鍵 TEMPLATE_SYNC_TOKEN に Issues: Read があれば、Issue のあるものだけ起こせる。今は見回りだけ6時間おきに起こす）`);
   const lastSweep = {};
-  for (const repo of [...new Set(issues.map((i) => i.repo))]) {
+  const blind = new Set();
+  for (const repo of [...new Set([...issues.map((i) => i.repo), ...priv.unreadable])]) {
     const j = await api(`repos/${owner}/${repo}/actions/workflows/${sweepFile(repo)}/runs?per_page=20`, { nullOn404: true });
+    if (!j && priv.unreadable.includes(repo)) continue; // 見回りの workflow が無い
+    if (priv.unreadable.includes(repo) && !issues.some((i) => i.repo === repo)) blind.add(repo);
     const runs = (j?.workflow_runs || []).filter((r) => r.event === 'schedule' || r.event === 'workflow_dispatch');
     lastSweep[repo] = runs[0]?.created_at || null;
   }
-  const pick = pickRepos(issues, lastSweep, Date.now(), minAgeH);
-  console.log(`開いた ci-failure の Issue ${issues.length} 件（${Object.keys(lastSweep).length} 本）。見回りを起こす: ${pick.join(' ') || 'なし'}`);
+  const known = issues.filter((i) => !blind.has(i.repo));
+  const pick = [...new Set([
+    ...pickRepos(known, lastSweep, Date.now(), minAgeH),
+    ...pickRepos([...blind].map((repo) => ({ repo })), lastSweep, Date.now(), Math.max(minAgeH, 6)),
+  ])];
+  console.log(`開いた ci-failure の Issue ${known.length} 件（${new Set(known.map((i) => i.repo)).size} 本）、Issue を読めない非公開 ${blind.size} 本。見回りを起こす: ${pick.join(' ') || 'なし'}`);
   const fails = {};
   for (const repo of pick) {
     const r = await dispatchWithRetry(() => fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/${sweepFile(repo)}/dispatches`, {

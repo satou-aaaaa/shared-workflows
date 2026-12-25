@@ -36,6 +36,7 @@ denki-kairo game
 denkidai-ikura game
 dento-kogei game
 doko-oitsuku game
+dosha-zencho game
 doubutsu-nakama game
 dungeon-boardgame app # ゲーム一覧に載せない：ゲーム開発のプロジェクトで、学習ゲームの共通部品（game-core・game-qa）と作りがちがう。載せるなら game にする
 ekisei-yomi game
@@ -262,6 +263,7 @@ toppu-yomi game
 toukyu-yomi game
 tsuki-imei game
 tsuki-katachi game
+tsumi-dore game
 tsunami-hayasa game
 tsunami-yomi game
 tsuyosa-suji game

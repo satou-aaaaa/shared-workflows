@@ -65,6 +65,8 @@ const tryMake = (G, t, hard) => { try { const P = G.make(t, hard); return P && t
 function numOf(o) {
   if (typeof o === "number") return o;
   if (typeof o !== "string") return NaN;
+  // 「G1」「G2」「L1」のような記号（格・等級の名前）は大きさではない。数と数えると、G1・G2・G3 の3つだけが数の組になり（リステッド・格なしは数でない）、真ん中ばかりと誤って出る（2026-12-25 jusho-kakuzuke：54/79）
+  if (/^\s*[A-Za-zＡ-Ｚａ-ｚ]{1,3}[-‐]?\d{1,2}\s*$/.test(o)) return NaN;
   const ms = o.replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g);
   if (!ms || ms.length !== 1) return NaN;
   return ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]);
@@ -297,6 +299,13 @@ function selfTest() {
   });
   ok(measure(numOpts(true)).notes.join("").includes("大きさの真ん中"), "正解がいつも大きさの真ん中なのを見つけられない");
   ok(!measure(numOpts(false)).notes.join("").includes("大きさの真ん中"), "正解の大きさの順がばらけているのに △ が出た");
+  // 格の名前（G1・G2・G3）は数として数えない：3択の格の選び肢で、リステッドが数でないために G1〜G3 の組だけが数えられ、真ん中ばかりと出た（2026-12-25 jusho-kakuzuke）
+  ok(Number.isNaN(numOf("G2")) && Number.isNaN(numOf("L1")) && numOf("約2.1万杯") === 21000 && numOf("1,500") === 1500 && numOf("3つ") === 3, "numOf：格の名前を数にしている／ふつうの数を読めない");
+  const gradeG = {
+    KINDS: [{ id: "g" }],
+    make: (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const G = ["G1", "G2", "G3", "リステッド", "格なし"], g = h % 3; return { tag: t, q: `問${h % 997}`, opts: G.slice(0, 3), ans: G[g === 0 ? 1 : g] }; },
+  };
+  ok(!measure(gradeG).notes.join("").includes("大きさの真ん中"), "格の名前（G1〜G3）を数と数えて、真ん中の △ が出た");
   // 手がかりの言葉・行数：「ただし」の選び肢がいつも正解／行が多い選び肢がいつも正解、を見つける（2026-12-23）
   const cueG = (rich) => ({
     KINDS: [{ id: "c" }],
