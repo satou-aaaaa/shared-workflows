@@ -88,13 +88,21 @@ jobs:
             echo cancelled
           }
 
+          # ログの終わり（標準入力）から、外の相手の一時的な不調の印を1行出す（無ければ何も出さない）。
+          # scripts/check-ci-failure-transient.sh が見本で試す。広めに拾ってよい（拾っても Issue が6時間遅れるだけで、失敗は消えない）
+          # ==transient-begin==
+          transient_signature() {
+            grep -iE -o -m1 "ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|Connection reset by peer|unknown error code:? ?10013|code: 10013|Request failed with status code 5[0-9]{2}|HTTP (error )?5[0-9]{2}|50[023] (Bad Gateway|Service Unavailable|Gateway Time-?out)|TLS handshake timeout|fonts\.(googleapis|gstatic)\.com[^ ]* (failed|timed out)" | head -n1 || true
+          }
+          # ==transient-end==
+
           # 失敗した実行 $1 が GitHub 側の一時的な失敗（コードと関係ない）かを見る。そうなら理由を1行出す（違えば何も出さない）。
           # 落ちたジョブが全部「実行機が付かないまま終わった（手順0・runner_name なし）」か、注記が GitHub の内部エラー・実行機との
           # 接続切れのときだけそう見なす。ログも残らないので、Issue から直すスレッドを立てても調べようがない
           # （2026-11-29 hataraku-kigen の Post-deploy check・magnitude-yomi の Auto merge。再実行で両方緑。
           # incidents/2026-11-29-github-internal-error-as-ci-failure.md）
           github_side() {
-            local jobs ids id ann reason=""
+            local jobs ids id ann log sig reason=""
             jobs=$(gh api "repos/${GH_REPO}/actions/runs/$1/jobs?per_page=100" 2>/dev/null) || return 0
             ids=$(jq -r '.jobs[] | select(.conclusion == "failure") | .id' <<<"$jobs")
             [ -n "$ids" ] || return 0
@@ -106,6 +114,13 @@ jobs:
               if grep -qiE "encountered an internal error|lost communication with the server|was not acquired by Runner" <<<"$ann"; then
                 reason="GitHub Actions の内部エラー（注記: $(grep -iE 'internal error|lost communication|not acquired' <<<"$ann" | head -n1 | cut -c1-120)）"; continue
               fi
+              # 注記に印が無いときは、落ちたジョブのログの終わりに、外の相手の一時的な不調の印があるかを見る
+              # （接続の切断・Cloudflare の 10013・5xx など。incidents/2026-12-03・12-15 ほか、12月だけで5件以上）。
+              # ログを読めなければ（権限・保存期間）一時的とは見なさない。見なしても失敗は消さず、Issue を6時間の見回りまで待つだけ
+              # （GitHub の「Reducing flaky builds by 18x」の、再実行で分けて続くものだけ人に回す考え方）
+              log=$(gh api "repos/${GH_REPO}/actions/jobs/${id}/logs" 2>/dev/null | tail -n 300) || return 0
+              sig=$(transient_signature <<<"$log")
+              if [ -n "$sig" ]; then reason="外の相手の一時的な不調（ログ: ${sig}）"; continue; fi
               return 0
             done
             echo "$reason"
@@ -222,6 +237,11 @@ jobs:
             fi
             local infra="" why=""
             if [ "$conclusion" = "failure" ] && [ -n "$rid" ]; then why=$(github_side "$rid"); fi
+            # 立ち上がりの知らせ（workflow_run）では、一時的な失敗の Issue をまだ立てない。見回り（6時間ごと）が、まだ直っていなければ立てる。
+            # その間に再実行や次の実行で緑になれば、Issue は立たない（一時的な失敗ごとの Issue と、直すスレッドの空振りを減らす）
+            if [ -n "$why" ] && [ "$EVENT_NAME" = "workflow_run" ]; then
+              echo "${wf}: 一時的な失敗らしい（${why}）。Issue は次の見回りまで待つ"; return 0
+            fi
             if [ -n "$why" ]; then
               infra="
 
