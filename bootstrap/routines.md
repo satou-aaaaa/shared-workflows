@@ -47,6 +47,7 @@
 | 15b | 静かな故障の見張り | [health-watch.md](../routines/health-watch.md) | 定期実行は作らない。Actions の Health watch（毎日2回）が Issue「健全性の見張り」を作り、PC の `health-watch-pc.sh` と見張り合う | — | 既定 |
 | 15c | 個人データの漏えいの疑い・サービスの障害が起きたときの対応（期限の判断・お客様への連絡の雛形） | [incident-response.md](../routines/incident-response.md) | 定期実行は作らない。見つけた人（health-watch の Issue・巡回・satou さんの知らせ）が最初に読む | — | 既定 |
 | 15d | 有料サービスの公開前・月1の運用の点検（法令・お金・メール・目標の数字） | [paid-launch-check.md](../routines/paid-launch-check.md) | 定期実行は作らない。受付を開く前と、公開後は月1で service-improve の回が読む | — | 既定 |
+| 15e | 本番に出した版を戻す手順（revert・Workers ロールバック・D1 の注意） | [rollback.md](../routines/rollback.md) | 定期実行は作らない。壊れたとき読む |
 
 ## ほかのプロジェクトのルーティン（手順書がこのリポジトリにあるもの）
 
