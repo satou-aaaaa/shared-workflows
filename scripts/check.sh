@@ -12,6 +12,7 @@ actionlint .github/workflows/*.yml
 (cd template && actionlint .github/workflows/*.yml)
 if command -v uvx >/dev/null; then z=(uvx zizmor==1.31.1); else z=(pipx run zizmor==1.31.1); fi
 "${z[@]}" --offline --config zizmor.yml --min-severity medium .github/workflows template/.github/workflows
+bash scripts/check-semgrep.sh
 node scripts/check-bootstrap.mjs
 node scripts/check-routines.mjs
 node scripts/check-incidents.mjs

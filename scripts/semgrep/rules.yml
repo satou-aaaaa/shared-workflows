@@ -1,0 +1,30 @@
+# ひな形（template/）の JS・HTML を Semgrep で見る規則。全ゲームがここの写しを使うので、危ない書き方が入ると 200 本に広がる。
+# 規則は自分で書いた少数だけ（外の規則集は取りに行かない・コードを外へ送らない）。足すときは scripts/semgrep/bad.js に当たる例も足す（check-semgrep.sh が見る）。
+rules:
+  - id: no-eval
+    languages: [javascript]
+    severity: ERROR
+    message: eval と new Function は使わない（文字列を実行すると、入力が混ざったときに乗っ取られる）
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: no-document-write
+    languages: [javascript]
+    severity: ERROR
+    message: document.write は使わない
+    pattern: document.write(...)
+  - id: no-math-random-token
+    languages: [javascript]
+    severity: WARNING
+    message: 鍵・トークン・パスワードに Math.random は使わない（crypto.getRandomValues）。タブの区別などの番号は対象外
+    patterns:
+      - pattern-either:
+          - pattern: $V = Math.random().toString($R)
+      - metavariable-regex:
+          metavariable: $V
+          regex: '(?i).*(token|secret|key|pass|nonce|csrf|session).*'
+  - id: blank-without-noopener
+    languages: [generic]
+    severity: WARNING
+    message: target="_blank" の a に rel="noopener" が無い
+    pattern-regex: '<a\b[^>]*target="_blank"(?![^>]*noopener)[^>]*>'
