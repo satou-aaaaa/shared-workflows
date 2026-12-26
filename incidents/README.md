@@ -156,6 +156,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-09 | 動作 | [Setup service が、指定の無い Stripe で止まり、D1 の無い Worker に D1 を作りかけた](2026-12-09-setup-service-optional-steps.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [サブドメインへ移したあとも、古い workers.dev のアドレスを Google OAuth に入れかけた](2026-12-09-old-url-after-move.md) | 対策済み |
 | --- | --- | --- | --- |
+| 2026-12-26 | 検査の見逃し | [3D ゲームで橋を渡ると、主人公がはまって動けなくなった](2026-12-26-game-player-stuck.md) | 対策中 |
 | 2026-12-09 | 動作 | [ADR の形を厳しくしたら、採用済みの ADR が直せずに PR が止まった](2026-12-09-adr-format-locks-old-adrs.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [別のスレッドの Create repo の実行を、自分の作成の成功と読み違えた](2026-12-09-create-repo-read-other-run.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [非公開の商用アプリ6つが repos.txt に無く、監督の点検から漏れていた](2026-12-09-private-apps-missing-from-repos-txt.md) | 対策済み |
