@@ -202,7 +202,8 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 | 分野 | 今 | 候補 | 決め | 出典 |
 | --- | --- | --- | --- | --- |
 | コードの静的検査 | actionlint・zizmor・ゲームの ESLint 警告 | Semgrep OSS（自前の規則・外へ送らない） | **入れた**：ひな形に（#1033）。有料サービスへは各 repo の PR が落ち着いてから1本ずつ時間差で | [Semgrep](https://semgrep.dev/docs/) |
-| ESLint をサービスに | 無し | 未使用の変数・未定義・到達しない行など、Semgrep の危ない書き方の規則と重ならない物 | 次に：重なりは小さく（Semgrep は危ない書き方、ESLint は書き間違い）。devDependency が増えるので ADR を付けて1サービスで試す | [Semgrep の比較](https://semgrep.dev/blog/2021/javascript-static-analysis-comparison-eslint-semgrep/) |
+| ESLint をサービスに | 無し | 未使用の変数・未定義・到達しない行など、Semgrep の危ない書き方の規則と重ならない物 | **1本で試して入れた**（roumu-gimu-pack #136）：書き間違い36件のうち、外の名前・意図した正規表現は設定で除き、死んだコード2件を直した（本物の不具合は0）。約2秒・依存は package.json に足さず `npx eslint@10.17.0` で固定（ADR不要）。ほかの5本へは1本ずつ時間差で。設定は coedo-kit の共通部品にするのがおすすめ | [Semgrep の比較](https://semgrep.dev/blog/2021/javascript-static-analysis-comparison-eslint-semgrep/) |
+| Workers 向け Semgrep 規則 | 無し | SQL の文字列連結・秘密のログ・絞り込みなしの問い合わせ | **見送り**：roumu-gimu-pack の src で17件当たり、本物は0件（連結は表名の許可リストか定数、絞り込みなしは全体の掃除・全体上限で意図した物）。誤検知が本物より多い。代わりに既存の権限の表・分離の試験（isolation）が見る | 同上 |
 | 本番の戻し方 | どの手順書にも無かった | revert の PR・Workers のロールバック | **入れた**：[rollback.md](rollback.md) | [Cloudflare Rollbacks](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks) |
 | 依存の更新 | Dependabot 月1・同時2本・自動マージ | cooldown（新しい版を数日待つ）・Renovate | 見送り：2026-07-14 から Dependabot は既定で3日待つ（セキュリティ更新は待たない）うえ、月1なので足さない。Renovate は新しいアプリの登録が要る | [GitHub changelog](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/) |
 | CI の速さ・待ち | PR ごとの取り消し・同じ tree の飛ばし・ジョブ数の削減・毎週の集計（[ci-speedup.md](ci-speedup.md)） | キャッシュ・paths で飛ばす・大きい実行機 | 見送り：待ちの主因は同時20枠で、キャッシュでは減らない。paths の丸ごと飛ばしは必須チェックが詰まる。大きい実行機は有料 | [GitHub Docs](https://docs.github.com/en/actions/using-jobs/using-concurrency) |
