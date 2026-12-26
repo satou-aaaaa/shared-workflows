@@ -195,6 +195,21 @@ ADR はデザインドックがあってもなくても書く。PR の Design do
 
 出典：[Extreme Programming Rules](http://www.extremeprogramming.org/rules.html)・[Scrum Guide 2020](https://scrumguides.org/scrum-guide.html)・[Kanban Guide](https://kanbanguides.org/)・[Patton「User Story Mapping」](https://www.jpattonassociates.com/user-story-mapping/)・[DORA「Continuous delivery」](https://dora.dev/capabilities/continuous-delivery/)・[トランクベース開発](https://trunkbaseddevelopment.com/)・[Cucumber「BDD」](https://cucumber.io/docs/bdd/)
 
+### M. 道具・仕組みの調べ（2026-12-26・satou さん「もっと良いツールや仕組みを調べて導入」）
+
+無料で取り消せるものだけ入れた。有料・新しいアカウント・コードを外へ送るものは入れていない。
+
+| 分野 | 今 | 候補 | 決め | 出典 |
+| --- | --- | --- | --- | --- |
+| コードの静的検査 | actionlint・zizmor・ゲームの ESLint 警告 | Semgrep OSS（自前の規則・外へ送らない） | **入れた**：ひな形に（#1033）。有料サービスへは各 repo の PR が落ち着いてから1本ずつ時間差で | [Semgrep](https://semgrep.dev/docs/) |
+| ESLint をサービスに | 無し | 未使用の変数・未定義・到達しない行など、Semgrep の危ない書き方の規則と重ならない物 | 次に：重なりは小さく（Semgrep は危ない書き方、ESLint は書き間違い）。devDependency が増えるので ADR を付けて1サービスで試す | [Semgrep の比較](https://semgrep.dev/blog/2021/javascript-static-analysis-comparison-eslint-semgrep/) |
+| 本番の戻し方 | どの手順書にも無かった | revert の PR・Workers のロールバック | **入れた**：[rollback.md](rollback.md) | [Cloudflare Rollbacks](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks) |
+| 依存の更新 | Dependabot 月1・同時2本・自動マージ | cooldown（新しい版を数日待つ）・Renovate | 見送り：2026-07-14 から Dependabot は既定で3日待つ（セキュリティ更新は待たない）うえ、月1なので足さない。Renovate は新しいアプリの登録が要る | [GitHub changelog](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/) |
+| CI の速さ・待ち | PR ごとの取り消し・同じ tree の飛ばし・ジョブ数の削減・毎週の集計（[ci-speedup.md](ci-speedup.md)） | キャッシュ・paths で飛ばす・大きい実行機 | 見送り：待ちの主因は同時20枠で、キャッシュでは減らない。paths の丸ごと飛ばしは必須チェックが詰まる。大きい実行機は有料 | [GitHub Docs](https://docs.github.com/en/actions/using-jobs/using-concurrency) |
+| 止まった・壊れたに気づく | health-watch・ci-failure-issue・watch-failures・health-ping | 外の監視サービス | 見送り：今ので足り、外の登録・有料になる | [health-watch.md](health-watch.md) |
+| 画面の見た目の差分 | ui-check（ずれ・重なり）・写真差分 | Playwright の `toHaveScreenshot` | 見送り：自前の検査が同じ働き。環境ごとの描画差で赤が増える | [Playwright](https://playwright.dev/docs/test-snapshots) |
+| Claude Code の新機能 | 週次の一覧 Issue（claude-news.yml）・SessionStart と Stop のフック | 新しい機能を読み、合う物を足す | 続ける：週次の見直し（[routine-review.md](routine-review.md)）が見る | [Claude Code hooks](https://code.claude.com/docs/en/hooks) |
+
 ### ADR が要る変更（PR の Design doc が見つけるもの）
 
 | 変更 | 見分け方 |
