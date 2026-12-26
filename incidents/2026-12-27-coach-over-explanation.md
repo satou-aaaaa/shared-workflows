@@ -15,6 +15,6 @@
 共通の画面の検査は「吹き出しが押す所を隠さない」だけで、押す所でない文字を隠すかは見ていなかった。検査用の作り物の画面も、吹き出しを出す場面を持っていなかった。
 
 ## 対策
-- [x] 直す: Core v13。案内のあいだだけ末尾に空きを足してページを動かし、吹き出しを下へ出す。実績は「実績「5種類」まで、あと4種類」に（sync-template の migrateNextAch）
-- [x] 防ぐ: scripts/check-core-qa.mjs に、答えの画面で吹き出しがわけにかぶらないこと・空きを消した画面では落ちることを足した。migrateNextAch の検査を check-core.mjs に足した
-- [ ] 配る: 全ゲームへ時間差で写す（Actions の同時枠は20）
+- [x] 直す: Core v13（`template/core/core.js`）。案内のあいだだけ末尾に空きを足してページを動かし、吹き出しを下へ出す。実績は「実績「5種類」まで、あと4種類」に（sync-template の migrateNextAch）
+- [x] 防ぐ: `scripts/check-core-qa.mjs` に、答えの画面で吹き出しがわけにかぶらないこと・空きを消した画面では落ちることを足した。migrateNextAch の検査を `scripts/check-core.mjs` に足した
+- [ ] 防ぐ: 全ゲームへ時間差で写す（`scripts/sync-template.mjs`、Actions の同時枠は20。担当: ゲーム共通の画面を直すスレッド、期限: 2027-01-09）
