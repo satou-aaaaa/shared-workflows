@@ -79,6 +79,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-26 | 検査の見逃し | [3D ゲームで橋を渡ると、主人公がはまって動けなくなった](2026-12-26-game-player-stuck.md) | 対策中 |
 | 2026-12-25 | 公開・CI | [design-doc が import 先の scripts/lib を取らず、全リポジトリの新しい PR の Design doc が赤になった](2026-12-25-design-doc-sparse-lib.md) | 対策済み |
 | 2026-12-25 | 手順の抜け | [手順書の「いつ動くか」が実際の定期実行とずれていた](2026-12-25-routine-docs-drifted.md) | 対策済み |
 | 2026-12-25 | 公開・CI | [外の相手の一時的な不調でも CI 失敗の Issue が立っていた](2026-12-25-transient-errors-made-issues.md) | 対策済み |
