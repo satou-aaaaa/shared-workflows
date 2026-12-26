@@ -529,6 +529,7 @@ export function plan(dir) {
     if (A11Y.test(html)) next = migrateOgp(migrateShare(migrateBack(migrateFirstPlay(migrateStore(migrateCore(next))))), has); // 見やすさの設定のあるゲーム（ひな形からできたゲーム）だけ game-core・GameStore に切り替える
     if (A11Y.test(html)) next = migrateFs(next); // 文字の大きさを見やすさの設定（共通）へ（a11y v9）
     if (A11Y.test(html)) next = dropFsRow(next); // ホームの「文字 あ あ あ」を消す（見やすさと二重。ui-rules.md U2）
+    if (A11Y.test(html)) next = migrateNextAch(next); // 実績の「あと○で…」の言い回し
     if (A11Y.test(html)) next = migrateKiroku(next); // 成績・お知らせ・長く遊んだら知らせる（kiroku）
     if (KIROKU.test(next)) next = next.replace(KIROKU, () => kirokuBlock());
     if (remote && CORE.test(next)) next = next.replace(CORE, () => coreRemoteBlock()); // 試し：1か所から読む（scripts/core-remote.txt）
@@ -691,6 +692,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (check && diff) process.exit(1);
   if (!check && diff) console.log('写したあとは、ゲームで node qa/run.mjs を回す。sw.js の動きを大きく変えたときは CACHE の版を上げる');
+}
+
+// 「あと4種類で「5種類」」は、実績の名前が数と単位だけのとき、同じことを2回言っているように読めて分かりにくい（2026-12-27 公開ゲームを遊んで）。
+// 「実績「5種類」まで、あと4種類」にする（何を目指しているかを先に言う）。何度かけても同じ。形のちがうゲームは触らない
+export function migrateNextAch(html) {
+  return html.replace(/あと\$\{nx\.left\}\$\{nx\.unit\}で「\$\{nx\.name\}」/g, '実績「${nx.name}」まで、あと${nx.left}${nx.unit}');
 }
 
 // 「戻る」でゲームから出ないように（Core.screens.mark・route。routines/ui-rules.md「ページの分け方」6。2026-11-23 satou さん「#で戻れるように全部直す」）。

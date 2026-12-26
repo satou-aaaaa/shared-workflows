@@ -324,5 +324,14 @@ ok('Core.coach に start・stop・active がある', ['start', 'stop', 'leave', 
   }
 }
 
+{
+  // 実績の「あと○で…」の言い回し（migrateNextAch）
+  const { migrateNextAch } = await import('./sync-template.mjs');
+  const a = '<p class="achnext" id="achnext">🎯 あと${nx.left}${nx.unit}で「${nx.name}」</p>';
+  const m = migrateNextAch(a);
+  ok('migrateNextAch：「実績「名前」まで、あと○」にする', m.includes('実績「${nx.name}」まで、あと${nx.left}${nx.unit}') && !m.includes('で「${nx.name}」'));
+  ok('migrateNextAch：何度かけても同じ・形のちがう文は触らない', migrateNextAch(m) === m && migrateNextAch('<p>あと3日</p>') === '<p>あと3日</p>');
+}
+
 if (errors.length) { for (const e of errors) console.error(`✗ ${e}`); process.exit(1); }
 console.log('✓ game-core（template/core/core.js）');
