@@ -1,7 +1,7 @@
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
 // ゲームでは直さない。index.html の core:begin〜core:end の印のあいだに node scripts/sync-template.mjs <ゲームのフォルダ> で写す
 // （ファイルを足さないので sw.js の SHELL は変えない）。ゲームからは window.Core で使う。
-// 共通部品の版: 12
+// 共通部品の版: 13
 //   1: 2026-11-21 ゲームごとに手で写していた小さな関数を1か所に集めた。40本で同じ役目の関数が何通りにも分かれ
 //      （お知らせの帯 11通り・振動 10通り・文字を安全にする esc 4通り・数の読み込み num 2通り）、
 //      「動きを減らす」でも振動する・お知らせが読み上げられない・num の直し（#410）が22本に届かない・esc が " を変えない、が起きていた
@@ -41,6 +41,7 @@
 //      （incidents/2026-11-30-template-sync-red.md）
 //  12: 2026-12-18 画面（#dex など）をブラウザの「進む」で開き直したあとも、画面の「もどる」ボタンは history.back で戻る（置き換えて同じホームを重ねていた。
 //      Core.screens の onPop で、# が画面の名前なら pushed を立てる。新作の PR の CodeRabbit。shared-workflows #549）
+//  13: 2026-12-27 はじめての吹き出しを答えの画面で「正解のわけ」の上に出して読めなくしていたのを、下に出せるよう案内のあいだだけ末尾に空きを足して直した（pad）。
 // 決まり: 外へ通信しない。ゲームの関数の名前（toast・buzz など）は上書きしない（Core.toast などで呼ぶ）。
 (function () {
   "use strict";
@@ -164,6 +165,11 @@
     }
     const visible = (el) => !!(el && el.isConnected && el.getClientRects().length);
     const find = (sel) => { if (!sel) return null; const all = doc.querySelectorAll(sel); for (const el of all) if (visible(el)) return el; return null; };
+    let padEl = null;
+    function pad(px) {
+      if (!padEl) { padEl = doc.createElement("div"); padEl.id = "core-coach-pad"; padEl.setAttribute("aria-hidden", "true"); padEl.style.cssText = "pointer-events:none;width:1px"; doc.body.appendChild(padEl); }
+      padEl.style.height = Math.round(px) + "px";
+    }
     function mark(el) { if (tgt === el) return; if (tgt) tgt.classList.remove("core-coach-on"); tgt = el; if (tgt) tgt.classList.add("core-coach-on"); }
     function build() {
       box = doc.createElement("div");
@@ -202,6 +208,9 @@
       if (fresh) {
         // はじめて出すときだけ、決めた側に場所が無ければページを動かして空ける（押す所は画面に残す）
         const need = want === "below" ? r.bottom + gap + h + BOTTOM - vh : gap + h + 8 - r.top;
+        // 下に出すのにページがそれ以上動けないと、吹き出しは「正解のわけ」の上にかぶっていた（2026-12-27）。
+        // 吹き出しの高さぶんの空きを、案内が出ているあいだだけ末尾に足して、押す所を上へ動かせるようにする
+        if (want === "below" && need > 0) { pad(h + gap + BOTTOM); r = el.getBoundingClientRect(); }
         if (need > 0) {
           const dy = want === "below" ? Math.min(need, Math.max(0, r.top - 8)) : -need;
           if (dy) { scrollBy(0, dy); r = el.getBoundingClientRect(); }
@@ -249,6 +258,7 @@
       if (raf) cancelAnimationFrame(raf); raf = 0;
       mark(null);
       if (box) box.remove(); box = null;
+      if (padEl) { padEl.remove(); padEl = null; }
       if (done !== null && typeof o.onEnd === "function") { try { o.onEnd(done); } catch (e) { setTimeout(() => { throw e; }); } }
     }
     // 案内をやめてホームへもどる（QA の共通部品が、はじめての練習を飛ばしてホームから測るのに使う）
@@ -663,5 +673,5 @@
     try { window.open(u, "_blank", "noopener"); } catch (err) { /* 開けない */ }
   }, true);
 
-  window.Core = { v: 12, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
+  window.Core = { v: 13, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
 })();

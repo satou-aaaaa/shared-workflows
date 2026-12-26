@@ -55,6 +55,23 @@ try {
     if (!good) errors.push('「？」の置き方');
     await ctx.close();
   }
+  // 答えの画面の吹き出しが「正解のわけ」の上にかぶらない（2026-12-27 公開ゲームを遊んで。Core v13 の pad。incidents/2026-12-27-coach-over-explanation.md）。
+  // ページが画面にちょうど収まり、下に「次へ」がある答えの画面。pad が効かない（消した）作り物では、吹き出しがわけの上に出て落ちる
+  for (const [name, extra, wantOver] of [['pad あり', '', false], ['pad を消した', '<style>#core-coach-pad{display:none!important}</style>', true]]) {
+    const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>x</title><script>${core}</script>${extra}</head><body style="margin:0">
+<main style="height:640px;overflow:hidden;box-sizing:border-box;padding:12px"><h1 style="margin:0">正解！</h1><p id="why" style="margin:380px 0 0">歯に有害なガスなどが出る場所で常時働く人に、歯科医師が行う健診なので、歯科医師の健診です（第48条）。出典：労働安全衛生規則。</p>
+<button type="button" id="next" style="position:absolute;top:560px;left:16px;width:300px;height:56px">結果を見る</button></main>
+<script>Core.coach.start([{ sel: "#next", text: "できました。わけを読んだら、ここを押して進みます。", button: "" }], {});</script></body></html>`;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 640 } });
+    await ctx.route('https://core-qa.test/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    const pg = await ctx.newPage(); await pg.goto('https://core-qa.test/'); await pg.waitForTimeout(900);
+    const t = await pg.evaluate(() => { const a = document.getElementById('core-coach').getBoundingClientRect(), r = document.getElementById('why').getBoundingClientRect(), n = document.getElementById('next').getBoundingClientRect();
+      return { over: Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 1, nextHidden: Math.min(a.bottom, n.bottom) - Math.max(a.top, n.top) > 1, nextIn: n.top >= 0 && n.bottom <= innerHeight }; });
+    const good = t.over === wantOver && !t.nextHidden && t.nextIn;
+    console.log(`${good ? '✓' : '✗'} 吹き出しが正解のわけにかぶらない（${name}）：${JSON.stringify(t)}`);
+    if (!good) errors.push(`吹き出しの置き場（${name}）`);
+    await ctx.close();
+  }
 } finally { await browser.close(); }
 if (errors.length) { console.error(`✗ template/qa/core-check.mjs の検査がおかしい: ${errors.join('・')}`); process.exit(1); }
 console.log('✓ template/qa/core-check.mjs は、正しい画面で通り、壊した画面で落ちる');
