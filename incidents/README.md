@@ -79,6 +79,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-26 | 検査の見逃し | [3D ゲームで橋を渡ると、主人公がはまって動けなくなった](2026-12-26-game-player-stuck.md) | 対策中 |
 | 2026-12-25 | 公開・CI | [design-doc が import 先の scripts/lib を取らず、全リポジトリの新しい PR の Design doc が赤になった](2026-12-25-design-doc-sparse-lib.md) | 対策済み |
 | 2026-12-25 | 手順の抜け | [手順書の「いつ動くか」が実際の定期実行とずれていた](2026-12-25-routine-docs-drifted.md) | 対策済み |
 | 2026-12-25 | 公開・CI | [外の相手の一時的な不調でも CI 失敗の Issue が立っていた](2026-12-25-transient-errors-made-issues.md) | 対策済み |
@@ -156,7 +157,6 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 | 2026-12-09 | 動作 | [Setup service が、指定の無い Stripe で止まり、D1 の無い Worker に D1 を作りかけた](2026-12-09-setup-service-optional-steps.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [サブドメインへ移したあとも、古い workers.dev のアドレスを Google OAuth に入れかけた](2026-12-09-old-url-after-move.md) | 対策済み |
 | --- | --- | --- | --- |
-| 2026-12-26 | 検査の見逃し | [3D ゲームで橋を渡ると、主人公がはまって動けなくなった](2026-12-26-game-player-stuck.md) | 対策中 |
 | 2026-12-09 | 動作 | [ADR の形を厳しくしたら、採用済みの ADR が直せずに PR が止まった](2026-12-09-adr-format-locks-old-adrs.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [別のスレッドの Create repo の実行を、自分の作成の成功と読み違えた](2026-12-09-create-repo-read-other-run.md) | 対策済み |
 | 2026-12-09 | 手順の抜け | [非公開の商用アプリ6つが repos.txt に無く、監督の点検から漏れていた](2026-12-09-private-apps-missing-from-repos-txt.md) | 対策済み |
