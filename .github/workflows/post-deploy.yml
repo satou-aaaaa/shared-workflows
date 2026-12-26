@@ -69,7 +69,14 @@ jobs:
         run: |
           set -euo pipefail
           # gh api は 404 でもエラーの本文を標準出力に出すので、|| true で受けない（incidents/2026-11-01-pages-404-body-as-url.md）
-          base=$(gh api "repos/$R/pages" --jq .html_url 2>/dev/null) || base=""
+          # Pages が「無い」（404）と API の一時的な失敗は分ける。後者を素通りすると、公開を見ていないのに緑になる（lighthouse.yml と同じ。#549）
+          base=""; got=""
+          for try in 1 2 3; do
+            if out=$(gh api "repos/$R/pages" --jq .html_url 2>&1); then base="$out"; got=1; break; fi
+            if grep -qE '404|Not Found' <<<"$out"; then got=1; break; fi
+            sleep $((try * 5))
+          done
+          if [ -z "$got" ]; then echo "::error title=Pages の情報を取れませんでした::GitHub の API が3回失敗しました。公開を見られていません（再実行する）"; exit 1; fi
           case "$base" in https://*) ;; *) base="" ;; esac
           if [ -z "$base" ]; then echo "Pages が有効になっていないので終わります" | tee -a "$GITHUB_STEP_SUMMARY"; echo "result=skip" >> "$GITHUB_OUTPUT"; exit 0; fi
           (cd .shared && npm i --no-save --no-audit --no-fund playwright-core@1.56.1 >/dev/null)

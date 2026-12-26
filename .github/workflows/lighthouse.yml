@@ -36,7 +36,15 @@ jobs:
         run: |
           set -euo pipefail
           # gh api は 404 でもエラーの本文を標準出力に出すので、|| true で受けない（incidents/2026-11-01-pages-404-body-as-url.md）
-          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) || url=""
+          # Pages が「無い」（404）と、API が一時的に失敗した（5xx・通信）は分ける。後者を「Pages が無い」で素通りすると、測れていないのに緑になる
+          # （2026-12-26 #549 keihanzai-dore #1 の CodeRabbit）。3回試して、404 以外で取れなければ落とす
+          url=""; got=""
+          for try in 1 2 3; do
+            if out=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>&1); then url="$out"; got=1; break; fi
+            if grep -qE '404|Not Found' <<<"$out"; then got=1; break; fi
+            sleep $((try * 5))
+          done
+          if [ -z "$got" ]; then echo "::error title=Pages の情報を取れませんでした::GitHub の API が3回失敗しました。Pages が無いのではなく、測れていません（再実行する）"; exit 1; fi
           case "$url" in https://*) ;; *) url="" ;; esac
           if [ -z "$url" ]; then echo "Pages が有効になっていないので、何もせずに終わります" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           # 5回測って中央値で見る。速さは1回ごとに揺れ、1回だけだと下限を1点割って落ちることがあった
