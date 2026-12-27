@@ -203,6 +203,14 @@ ok('保存できたら帯を消す', !made.some((m) => m.id === 'savewarn' && m.
   ok('感想フォーム：付属情報に版・画面・問題・大きさ・ブラウザ・日付・見やすさが入る', /版: shd-v12 \/ 共通部品 core \d/.test(info) && /画面: 練習/.test(info) && /問題: t4\|m1/.test(info) && /390x844/.test(info) && /Safari \/ iOS/.test(info) && /日付: 2026-11-21/.test(info) && /見やすさ: read/.test(info), info);
   ok('感想フォーム：内容（自由記入）は空のまま・名前やメールの欄を作らない', !u.searchParams.has('entry.1894161961') && !/mail|名前/.test(info));
   ok('感想フォーム：機種名や細かい版を入れない', !/iPhone OS 18_0|AppleWebKit|Mobile\/15E148/.test(info));
+  // 版14：感想・要望はゲーム名だけ。不具合・まちがいだけ端末の情報を入れ、リンクの下に何が入るかを書く（#549・ADR-0011）
+  for (const k of ['fun', 'wish', undefined]) {
+    const mi = new URL(Core.feedbackUrl({ game: '震度よみ', ver: 'shd-v12', screen: '練習', q: 't4|m1', kind: k })).searchParams.get('entry.1094269478') || '';
+    ok(`感想フォーム：${k || '種類なし'}の付属情報はゲーム名だけ（画面の大きさ・ブラウザ・日付・見やすさ・版・問題を入れない）`, mi === 'ゲーム: 震度よみ');
+  }
+  ok('感想フォーム：不具合の付属情報には端末の情報が入る', /390x844/.test(new URL(Core.feedbackUrl({ game: 'g', kind: 'bug' })).searchParams.get('entry.1094269478') || ''));
+  ok('感想フォーム：不具合・まちがいのリンクの下の一言に、内容・送り先（Google フォーム）・目的・消せることがある', /FB_NOTE = \{\s*bug: "[^"]*調べるため[^"]*画面の大きさ[^"]*Google フォーム[^"]*送る前に消せます[^"]*",\s*data: "[^"]*調べるため[^"]*Google フォーム[^"]*送る前に消せます/.test(src));
+  ok('感想フォーム：リンクの下の一言を足す関数と、エラーの帯の一言がある', /function fbNotes\(/.test(src) && /FB_NOTE\.bug/.test(src));
 }
 ok('Core.coach に start・stop・active がある', ['start', 'stop', 'leave', 'active'].every((k) => typeof Core.coach[k] === 'function'));
 
