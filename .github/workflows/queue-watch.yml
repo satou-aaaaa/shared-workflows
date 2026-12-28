@@ -1,0 +1,38 @@
+name: Queue watch
+
+# 非公開リポジトリの CI が長く queued のままになっていないかを30分ごとに見て、あれば Issue「CI が待ちのまま（非公開リポジトリ）」にする（Claude は使わない）。
+# 2026-12-29: PC のランナーを止める印（PAUSED）が付いたまま、非公開サービス6本の CI が約1時間動かなかった。健全性の見張り（health-watch.yml）は
+# 1日2回・2時間以上の待ちでしか気づけない。PC の watchdog は PAUSED を意図した停止と見て何もしない。PC が止まっていても動くよう、
+# 公開リポジトリのこの Actions（無料）で見る（incidents/2026-12-29-runner-paused-left-on.md）。中身は scripts/ci-queue.mjs、手順は routines/ci-budget.md。
+# 鍵：環境 template-sync の TEMPLATE_SYNC_TOKEN（全リポジトリの Actions を読める）。Issue はこのリポジトリの github.token で書く。
+on:
+  schedule:
+    # 30分ごと（GitHub は混むと schedule の回を落とすので、ときどき抜けても次の回で見る）
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: queue-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: template-sync
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: 非公開リポジトリの待ちを見て、あれば Issue にする
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          GH_ISSUE_TOKEN: ${{ github.token }}
+        run: node scripts/ci-queue.mjs stuck --private --min 45 --issue "$GITHUB_REPOSITORY"
