@@ -230,6 +230,7 @@ shokaki-yomi game
 shoku-yomi game
 shokubutsu-nakama game
 shokuchudoku-yobo game
+shokuhin-eigyo game
 shokuhin-hyoji game
 shotokuzei-ikura game
 shukujitsu-yurai game
