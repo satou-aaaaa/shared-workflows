@@ -18,7 +18,7 @@
 ## 対策
 - [x] 直す: 出し方を `ui/login-link.js` の `CoedoLogin.showStagingLink` に1つだけ持ち、答えの形に頼らず「自分のサイトの #login=<64桁>」かだけを見る（coedo-kit #67、各サービスの配布 PR）。
 - [x] 防ぐ: `test/login-staging.test.js`（部品の動き）と `testing/shared/ui-parts.test.js`（各サービスが手書きせず部品を使い、読み込みもしていること）。
-- [ ] 見つける: 検証サイトを実ブラウザでログインまで通す試験は「UI・UX テスト」担当の仕事（担当: 全サービスの UI・UX テストを足す スレッド、期限: 2026-12-20）。
+- [ ] 見つける: 検証サイトを実ブラウザでログインまで通す試験は「UI・UX テスト」担当の仕事（担当: 全サービスの UI・UX テストを足す スレッド、期限: 2027-01-09）。（12/28 に延ばした。実ブラウザの試験は非公開の有料サービス repo 側で、この見回りの読める範囲の外。`routines/ui-rules.md` の U30〜U34 の配り状況を次の確認で読む）
 
 ## 再発防止の確かめ方
 - coedo-kit で `npm test`（`test/login-staging.test.js`）。各サービスで `npm test`（`test/ui-parts.test.js`）。

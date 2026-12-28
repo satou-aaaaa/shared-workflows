@@ -21,4 +21,4 @@
 ## 対策
 - [x] 直す: 5サービスの入力を「許す形だけ」に（文字は文字だけ・長さ超えは断る・数は数だけ・本文が JSON のオブジェクトでなければ先に 400）。台帳・問い合わせ・帳簿 MCP も同様（hyoka #40・flow #46・roumu #55・skill #48・yosoku #34・coedo-kit #60）。
 - [x] 防ぐ: coedo-kit に共通の道具（`testing/fuzz.mjs`・`permissions.mjs`・`clock.mjs`・`lifecycle.mjs`、`kit/util.js` の `rejectBadJsonBody`・`cleanText`・`cleanNumber`・`cleanEnum`）を足して各サービスへ配り、worker.js の道が入力の試験・権限の表に無いと落ちる仕掛けにした（coedo-kit #60・ADR-0016）。新しいサービスの立ち上げ手順にも入れた（`routines/onboarding.md` 手順6の8）。
-- [ ] 見つける: 毎日の改善の回で、パターン表の「入力の検査」に載っていない道がないかと、`fuzz.test.js` の一覧に載らない書く道がないか（落ちる検査が見張る）を確かめる。足すべき欄の追加が出たら表に1行（担当: 毎日の改善の回、期限: 2026-12-18）。
+- [x] 見つける: 毎日の改善の回で、パターン表の「入力の検査」に載っていない道がないかと、`fuzz.test.js` の一覧に載らない書く道がないかを確かめる（`routines/service-improve.md`「毎日の見直しで読むもの」に書いた。この PR）

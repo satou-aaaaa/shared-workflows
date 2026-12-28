@@ -21,7 +21,7 @@
 - [x] 直す: 止まっていた各サービスの deploy・backup・watch の切り替えと `with:` の重なりは、[2026-12-15-deploy-backup-watch-on-github-runner.md](2026-12-15-deploy-backup-watch-on-github-runner.md) で直した。この記録は「なぜ5日間気づかなかったか」＝見つける仕組みの欠けを扱う（残りの ops-backup の ubuntu-latest 固定は health-watch が見つけた。直したあと Issue が閉じるのを確かめる）。
 - [x] 防ぐ: `scripts/sibling-patterns.json` に「前に直した形が他に残っていないか」の型を足し、health-watch が全リポジトリで見る（`scripts/health-watch.mjs` の sibling・dup-key。この PR）。直した件は incidents の「防ぐ」に、型を1つ足すのを決まりにした（`routines/health-watch.md` 手順3）。
 - [x] 見つける: `scripts/health-watch.mjs` が全リポジトリのワークフローを見て、一度も成功していない・定期なのに成功が止まった・失敗にジョブが無い・待ち行列のまま・自動で止められた、を Issue「健全性の見張り」にする。Actions の `health-watch.yml`（毎日2回）と PC の `scripts/health-watch-pc.sh` がお互いを36時間で見張る（`routines/health-watch.md`・この PR）。
-- [ ] 見つける: 健全性の見張りを PC の watchdog から6時間ごとに呼ぶ（担当: コーディネーター経由で satou さんの PC の watchdog.ps1 へ1行、期限: 2026-12-18）。
+- [ ] 見つける: 健全性の見張りを PC の watchdog から6時間ごとに呼ぶ（担当: コーディネーター経由で satou さんの PC の watchdog.ps1 へ1行、期限: 2027-01-09）。（12/28 に延ばした。PC 側は health-watch-pc.sh まで入っていて、watchdog からの呼び出し1行が PC の前に戻るまで未了）
 
 ## 再発防止の確かめ方
 - `node scripts/health-watch.mjs --self-test`（Lint）。止まった定期・ジョブの無い失敗・待ち行列・重なったキーを入れると落ちる。

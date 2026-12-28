@@ -51,6 +51,7 @@ bash scripts/check-ci-failure-transient.sh
 bash scripts/check-create-repo-topic.sh
 bash scripts/check-site-watch-pages.sh
 node scripts/check-budgets.mjs
+node scripts/check-gh-api.mjs
 node scripts/check-ci-load.mjs
 node scripts/ci-failure-sweep.mjs --self-test
 node scripts/research-weekly.mjs --self-test

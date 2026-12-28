@@ -72,6 +72,8 @@ for (const f of readdirSync(dir).sort()) {
     // 証拠: #12・owner/repo#12・v31・18版・`path`・[名前](リンク)・この PR・手順10（「〇〇の PR」だけは番号が無いので数えない）
     if (m[1] === 'x' && /^(防ぐ|見つける)$/.test(m[2]) && !/#\d+|\bv\d+|\d+版|`[^`]+`|\]\([^)]+\)|この ?PR|手順 ?\d+/.test(a)) errors.push(`${p}: 済んだ対策「${a.slice(0, 30)}…」に証拠が無い（PR の番号・版・\`ファイル\`・リンク・手順の番号のどれかを書く）`);
     if (m[1] === ' ' && !(/担当: /.test(a) && /期限: \d{4}-\d{2}-\d{2}/.test(a))) errors.push(`${p}: 済んでいない対策には「担当: 」と「期限: YYYY-MM-DD」を書く（${a.slice(0, 30)}…）`);
+    // 期限を延ばせるのは1回まで。2回目は担当を変えるか、やらないと決めて記録する（延ばし続けて次にやることに積もった。incidents/2026-12-28-patrol-401-proxy-token.md）
+    if ((a.match(/に延ばした/g) || []).length > 1) errors.push(`${p}: 期限を2回以上延ばしている（担当を変えるか、やらない理由を書いて閉じる）（${a.slice(0, 30)}…）`);
   }
   if (actions.length && !actions.some((a) => /\] (防ぐ|見つける):/.test(a))) errors.push(`${p}: 「防ぐ:」か「見つける:」の対策が無い（直しただけで終わらせない）`);
   lines.forEach((line, i) => {

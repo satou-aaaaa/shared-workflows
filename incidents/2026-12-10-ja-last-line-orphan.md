@@ -17,4 +17,4 @@
 ## 対策
 - [x] 直す: 会社のサイトの public/style.css に、p・li・td・th などへ `word-break: auto-phrase; text-wrap: pretty` を足した（coedoworks-site の PR）。直す前後で、最後の行が1〜2字の文を測ると 約55か所→0 か所。
 - [x] 防ぐ: `scripts/ui-check.mjs` に設定 `"orphans": true`（U15）を足した。画面に出た文の最後の行が1〜2字なら落とす。会社のサイトの qa/ui-check.json で有効（この PR）。
-- [ ] 防ぐ: 有料サービスの各 repo（roumu・skill-saiyo・teigaku-flow・teigaku-hyoka・yosoku・zairyu）の qa/ui-check.json にも `"orphans": true` を足し、落ちたら共通の見た目（coedo-kit の ui/base.css）の本文にも同じ2行を足して `sync.mjs --css` で配る（担当: 有料サービスのデザイン担当スレッド、期限: 2026-12-17）。
+- [ ] 防ぐ: 有料サービスの各 repo（roumu・skill-saiyo・teigaku-flow・teigaku-hyoka・yosoku・zairyu）の qa/ui-check.json にも `"orphans": true` を足し、落ちたら共通の見た目（coedo-kit の ui/base.css）の本文にも同じ2行を足して `sync.mjs --css` で配る（担当: 有料サービスのデザイン担当スレッド、期限: 2027-01-09）。（12/28 に延ばした。対象は非公開の有料サービス repo で、この見回りの読める範囲の外。サービスを育てる回（`routines/service-improve.md`）で1つずつ足す）

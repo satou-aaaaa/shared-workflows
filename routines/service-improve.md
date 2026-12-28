@@ -85,6 +85,12 @@
 4. 実際の使われ方で思いついた新しい行を、表に1〜2行足す（状態は「未」）。足さずに終わらない。
 5. 表が空に近いとき（「未」が3行より少ない）は、その日の最初に、上の8つの切り口で新しい行を6行以上考えて足す。
 
+## 毎日の見直しで読むもの（実装の前に数行。incidents/ の「見つける」を、日付でなく毎回の手順にしたもの）
+1. パターン表（`docs/usage-patterns.md`）に「同じ結果になる別の道（上書き・再招待・再登録）」と「件数が多いとき」の行があるか。無ければ「未」で足す（incidents/2026-12-11-retention-starvation-and-last-admin-invite.md）。
+2. 表の「入力の検査」に載っていない道がないか。`fuzz.test.js` の一覧に載らない書く道がないか（落ちる検査が見張る）。足すべき欄があれば表に1行（incidents/2026-12-11-lax-input-and-untested-flows.md）。
+3. 各サービスの `silent-ok` の理由が今も本当かを数行だけ読み直す。本当でなければ直す（incidents/2026-12-11-silent-rewrite.md）。
+4. `test/ux.config.mjs` に画面・入力欄・仕事の抜けが無いか（「UI の見直し」の手順1）。
+
 ## 開発手法を1つずつ入れる（月1・毎月8〜14日の回。2026-12-11 satou さん「1つずつ ADR を付けて入れる」）
 `routines/dev-flow.md` の I で「次に」の手法を、1回に1つだけ入れる。順番は上から：①型検査（JSDoc＋tsc --checkJs・ドメインの層だけ）②ミューテーション（料金・期限・LMSR の計算だけ・差分）③契約テスト（kit ↔ サービス、Stripe・メールの代役）④サービスへの ESLint ⑤OWASP ASVS と権限の表の対応 ⑥外の失敗（Stripe・メール・D1 のエラーや遅延）をわざと起こす試験（SQLite 型・依存なし） ⑦公開前チェックの表（runbook・Kubernetes の「上がる条件」型・依存なし）。
 1. 入れる前に、そのリポジトリの ADR を1本書く（`node scripts/design-doc.mjs adr`。依存は devDependencies だけ・本番に入れない・戻し方を書く）。
