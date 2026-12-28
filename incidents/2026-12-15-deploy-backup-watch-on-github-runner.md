@@ -23,7 +23,7 @@
 - [x] 直す: 全非公開 repo の deploy・backup・watch・staging・questions・links・usage-watch を `fromJSON(vars.CI_RUNNER || '"ubuntu-latest"')` にした（各 repo の PR）。flow・roumu の design-doc.yml の with: 重なりも直した。
 - [x] 防ぐ: coedo-kit の `testing/shared/workflows.test.js`（キーの重なりと、runs-on に ubuntu-* を直に書くことを `npm test` で落とす。わざとなら行に `# runner-ok: 理由`）を全サービスへ配った（ADR-0018 の共通テスト）。
 - [x] 防ぐ: 「run で node・npx・npm を使うのに setup-node が無い」も同じ共通テストで落とす（coedo-kit #65 と各サービスの PR）。backup・watch に setup-node を足した。
-- [ ] 見つける: PC ランナーが止まったとき（PC 再起動・WSL 再起動）に気づく仕組み（watchdog への追加）。担当: 手元から satouさんの PC で確認できるスレッド。期限: 2026-12-18（PAT 期限）。
+- [ ] 見つける: PC ランナーが止まったとき（PC 再起動・WSL 再起動）に気づく仕組み（watchdog への追加）。担当: 手元から satouさんの PC で確認できるスレッド。期限: 2027-01-09（PAT 期限）。（12/28 に延ばした。PC の watchdog.ps1 を直す作業で、PC の前に戻る1月上旬の待ち）
 
 ## 再発防止の確かめ方
 - 各サービスの `npm test`（test/workflows.test.js）。ubuntu-* を直に書くと落ちる。

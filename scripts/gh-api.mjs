@@ -9,6 +9,8 @@
 //   - 最後に使った時間と回数を出す（usage）。予算の WARN_RATE% を超えたら警告。リポジトリが増えて時間切れが近いことを先に知らせる
 // GITHUB_TOKEN の回数は「1つのリポジトリにつき1時間1,000回」（Rate limits for the REST API）。同じ時間帯に動く定期の検査で分け合う。
 
+import { execFile } from 'node:child_process';
+
 const started = Date.now();
 const BUDGET_SEC = Number(process.env.BUDGET_SEC || 0); // 0 なら時間の予算なし（手元で動かすとき）
 const API_MAX = Number(process.env.API_MAX || 0); // 0 なら回数の予算なし
@@ -22,6 +24,31 @@ let remaining = null; // GitHub が返す x-ratelimit-remaining（core）
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// クラウドの作業環境では GH_TOKEN が本物でない代わりの文字（proxy-…）で、本物の鍵は gh コマンドが通る道だけで付く。
+// fetch で直に読むと 401 になり、夜の見回りが一部しか読めなかった（incidents/2026-12-28-patrol-401-proxy-token.md）。
+// 401 が返ったら gh api で読み直す（-i で状態・ヘッダー・本文を受け取り、fetch の Response と同じ形にして返す）
+export function parseGhInclude(out) {
+  const i = out.search(/\r?\n\r?\n/);
+  const head = (i < 0 ? out : out.slice(0, i)).split(/\r?\n/);
+  const body = i < 0 ? '' : out.slice(i).replace(/^\r?\n\r?\n/, '');
+  const status = Number(head[0].match(/HTTP\/[\d.]+ (\d+)/)?.[1] || 0);
+  const headers = new Headers();
+  for (const l of head.slice(1)) { const k = l.indexOf(':'); if (k > 0) headers.append(l.slice(0, k).trim(), l.slice(k + 1).trim()); }
+  return { status, headers, body };
+}
+function ghFetch(path, opts, timeoutMs) {
+  const args = ['api', '-i', '-H', `Accept: ${opts.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'}`, opts.graphql ? 'graphql' : path.replace(/^https:\/\/api\.github\.com\//, '')];
+  if (opts.graphql) args.push('-X', 'POST', '--input', '-');
+  return new Promise((resolve, reject) => {
+    const p = execFile('gh', args, { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+      const r = parseGhInclude(String(stdout || ''));
+      if (!r.status) return reject(err || new Error('gh api の応答を読めない'));
+      resolve(new Response([204, 304].includes(r.status) ? null : r.body, { status: r.status, headers: r.headers }));
+    });
+    if (opts.graphql) p.stdin.end(JSON.stringify(opts.graphql));
+  });
+}
+
 // 予算の残り。読む前に確かめ、足りなければ投げる（呼ぶ側はそのリポジトリを「確かめられなかった」に入れる）
 export class OverBudget extends Error {}
 export function checkBudget(reserve = 0.1) {
@@ -33,6 +60,7 @@ export function checkBudget(reserve = 0.1) {
 // opts.raw: 中身をそのまま（ファイル）・opts.nullOn404: 無ければ null・opts.full: { body, headers } で返す
 // opts.graphql: { query, variables } を GraphQL で読む（REST とは別の回数の枠。1回で多くを読めるので、PR ごとに読むものに使う）
 export function makeApi(token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '') {
+  let viaGh = false;
   return async function api(path, opts = {}) {
     for (let attempt = 0; ; attempt++) {
       checkBudget(0.05);
@@ -43,7 +71,7 @@ export function makeApi(token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN
       calls++;
       let res;
       try {
-        res = await fetch(opts.graphql ? 'https://api.github.com/graphql' : path.startsWith('https://') ? path : `https://api.github.com/${path}`, {
+        res = viaGh ? await ghFetch(path, opts, TIMEOUT_MS) : await fetch(opts.graphql ? 'https://api.github.com/graphql' : path.startsWith('https://') ? path : `https://api.github.com/${path}`, {
           method: opts.graphql ? 'POST' : 'GET',
           ...(opts.graphql ? { body: JSON.stringify(opts.graphql) } : {}),
           headers: {
@@ -56,6 +84,10 @@ export function makeApi(token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN
       } catch (e) {
         if (attempt < 2) { await sleep(2000 * (attempt + 1)); continue; }
         throw new Error(`${e.name === 'TimeoutError' ? `${TIMEOUT_MS / 1000}秒で応答なし` : e.message} ${path}`);
+      }
+      if (res.status === 401 && !viaGh && token) {
+        viaGh = true; // この回は以後 gh で読む
+        try { res = await ghFetch(path, opts, TIMEOUT_MS); } catch (e) { throw new Error(`401 ${path}（gh api でも読めない: ${e.message}）`); }
       }
       const left = res.headers.get('x-ratelimit-remaining');
       if (left !== null && res.headers.get('x-ratelimit-resource') === 'core') remaining = Number(left);

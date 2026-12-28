@@ -21,4 +21,4 @@
 - [x] 直す: coedo-kit の ui/base.css に `input:not([type])` と、1行の欄・select の min-height 52px を足した（coedo-kit #45）。労務の義務パックの export をやめた（roumu-gimu-pack #45）。
 - [x] 防ぐ: 幅・高さの規則が漏れたら落ちるテスト（coedo-kit の `test/kit.test.js`）と、労務の義務パックの `test/repo.test.js`（src/worker.js の export の検査。6サービスすべてに入った）。
 - [x] 防ぐ: 新しい有料サービスを作る手順に、この検査を写す指示を足した（`routines/onboarding.md` 手順6の1。この PR）。
-- [ ] 見つける: 同じ種類の欄どうしの幅・高さが画面でそろっているかを ui-check（shared-workflows の scripts/ui-check.mjs）で測る（担当: 毎日の改善の回、期限: 2026-12-24）。
+- [x] 見つける: 同じ種類の欄どうしの幅・高さが画面でそろっているかを ui-check で測る（`routines/ui-rules.md` の U29「同じ行に並んだ同じ大きさの箱は字の位置を 2px 以内に」・ui-check `layout`（rowalign）が落とす。2026-12-28 に確かめた）

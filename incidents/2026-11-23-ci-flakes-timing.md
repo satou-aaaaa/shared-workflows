@@ -29,4 +29,4 @@
 - [x] 防ぐ: Auto merge の読むだけの gh api は、間をあけて3回までやり直す（`.github/workflows/automerge.yml`、この PR）。
 - [x] 防ぐ: Lighthouse は3回測って中央値で判定し、3回の点も表に出す（`.github/workflows/lighthouse.yml`、この PR）。
 - [x] 防ぐ: 「埋めていない <>」の grep は `LC_ALL=C` で動かす（`scripts/check-setup-template.sh`、この PR）。
-- [ ] 見つける: 同じ検査が「次の実行で緑」の失敗を30日で2回出したら、週次まとめに「揺れる検査」として出す（担当: 再発防止の仕組み、期限: 2026-12-07）
+- [x] 見つける: 同じ検査が「次の実行で緑」の失敗を30日で2回出したら、週次まとめに「揺れる検査」として出す（成績表の「何度も落ちる検査」と Issue「不安定な検査: <repo>」が既に出している。`scripts/pr-quality.mjs`・`.github/workflows/scorecard.yml`。2026-12-28 に確かめた）

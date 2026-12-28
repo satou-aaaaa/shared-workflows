@@ -22,5 +22,5 @@
 ## 対策
 - [x] 直す: 各ランナーの .env でキャッシュをランナーごとに分け、PATH を Linux 側だけにして11台を起動し直した。sudo の代役を CI の PATH にだけ置いた（依存が揃っていれば成功、足りなければ失敗。root の権限は増やさない）。
 - [x] 防ぐ: 設定を `configure-runner-env.sh` にまとめて `setup-private-runners.sh` から呼ぶようにし、試験 `test-runner-env.sh`（9件）を付けた（PC の E:\wsl。手順は `routines/ci-budget.md` の「自前ランナー」）。
-- [ ] 防ぐ: Chromium と依存の事前導入（prepare-wsl-runner.sh）を satou さんが1回実行する（担当: satou さん、期限: 2026-12-11）。
-- [ ] 見つける: 新しい repo にランナーを足す手順（routines/ci-budget.md）に、「登録後に check を1本回してから変数 CI_RUNNER を入れる」を書く（担当: 毎日の改善の回、期限: 2026-12-17）。
+- [ ] 防ぐ: Chromium と依存の事前導入（prepare-wsl-runner.sh）を satou さんが1回実行する（担当: satou さん、期限: 2027-01-09）。（12/28 に延ばした。satou さんの PC で1回走らせる作業で、PC の前に戻る1月上旬の待ち。after-pc-back の作業に入れた）
+- [x] 見つける: 新しい repo にランナーを足す手順（routines/ci-budget.md）に、「登録後に check を1本回してから変数 CI_RUNNER を入れる」を書く（`routines/ci-budget.md` の「登録したら、先に check を1本回して通ってから変数を入れる」。2026-12-28 に確かめた）

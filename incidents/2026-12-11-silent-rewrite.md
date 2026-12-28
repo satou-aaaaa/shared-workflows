@@ -20,7 +20,7 @@
 ## 対策
 - [x] 直す: 上の各所を、断る（400 で理由）・そのまま残す・変えたと知らせる（件数の上限は total・truncated を返して画面に出す）に直した。画面の maxlength を全部外し、サーバーの理由を出す（PR は coedo-kit・各サービス）。読めない残業時間は行ごとに理由を出す。
 - [x] 防ぐ: coedo-kit の `testing/fuzz.mjs` に「受け入れたら、送った値がそのまま保存されているか」（長い文字・制御文字・知らない値・小数・配列に足した値。snapshot が空なら落ちる）を足した。`testing/silent.mjs` が src の `.slice(0, N)`・`substring`・`parseInt`・制御文字を消す `replace`・`Math.min(Math.max(` と、画面の `maxlength` を見つけ、理由のある行（`// silent-ok: 理由`）以外は落とす。各サービスの `test/silent.test.js` が見る。決めは coedo-kit の ADR-0017。立ち上げ手順（routines/onboarding.md 手順6の8）にも入れた。
-- [ ] 見つける: 毎日の改善の回で、各サービスの `silent-ok` の理由が今も本当かを数行だけ読み直す（担当: 毎日の改善の回（ドラえもん）・期限: 2026-12-18）。
+- [x] 見つける: 毎日の改善の回で、各サービスの `silent-ok` の理由が今も本当かを数行だけ読み直す（`routines/service-improve.md`「毎日の見直しで読むもの」に書いた。この PR）
 
 ## 再発防止の確かめ方
 - coedo-kit と各サービスの `npm test`（test/silent.test.js・test/fuzz.test.js）。道・欄・書き方を足して黙った書き換えが入ると落ちる。
