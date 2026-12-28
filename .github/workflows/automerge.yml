@@ -183,7 +183,13 @@ jobs:
           reverts=$(gh api "repos/$REPO/pulls?state=closed&sort=updated&direction=desc&per_page=50" \
             --jq "[.[] | select(.merged_at != null and .merged_at >= \"$since\" and (.title | startswith(\"差し戻し:\")))] | length")
           if [ "${reverts:-0}" -ge 2 ]; then echo "直近24時間に差し戻しが ${reverts} 回あったので、自動ではマージしません（原因を直す PR は担当がマージする）"; exit 0; fi
-          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA" --jq .message
+          # GitHub の 5xx（502 など）は、少し待って3回まで同じ呼び出しをやり直す。マージの PUT は、同じ sha なら二重に走っても1回しか効かない。
+          # 1回の 502 で落ちると、人が別の道でマージしたあとも「Auto merge の失敗」の Issue が閉じなかった（2026-12-27 hozon-kikan #30。incidents/2026-12-28-automerge-502-issue-left.md）
+          for try in 1 2 3; do
+            if out=$(gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA" --jq .message 2>&1); then echo "$out"; break; fi
+            echo "$out"
+            case "$out" in *"HTTP 5"*) [ "$try" -lt 3 ] || exit 1; sleep $((try * 10));; *) exit 1;; esac
+          done
           echo "merged=true" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$new_files" > "$RUNNER_TEMP/changed.txt"
       # CI failure issue は、この手順が動いた成功だけで「Auto merge の失敗」の Issue を閉じる（マージしないで終わった成功では閉じない）
