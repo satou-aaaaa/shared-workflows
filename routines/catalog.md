@@ -57,6 +57,7 @@ satou さんのところで繰り返し行われる作業を1か所に並べた�
 | 控えの見張り（毎朝の書き出しが止まったら Issue。Claude が止まった合図） | satou-aaaaa/ops-backup（非公開）`watch.yml` | 毎日 12:23 JST |
 | CI時間 Issue | このリポジトリ `ci-time-report.yml` | 木曜 05:29 JST |
 | 非公開リポジトリの Actions の無料枠の見張り Issue「Actions の無料枠」（60% 超え・月末に使い切る見込み。直し方は [ci-budget.md](ci-budget.md)） | このリポジトリ `actions-usage.yml`（`scripts/actions-usage.mjs`。公開リポジトリなので枠を使わない） | 毎日 09:11 JST |
+| 非公開リポジトリの CI が45分以上 queued のままの見張り Issue「CI が待ちのまま」（PC のランナー停止・PAUSED の付けっぱなし・支払い上限を早く知る。直し方は [ci-budget.md](ci-budget.md)「自前ランナー」） | このリポジトリ `queue-watch.yml`（`scripts/ci-queue.mjs stuck --private`） | 30分ごと |
 | 全リポジトリのワークフローが静かに止まっていないかの見張り Issue「健全性の見張り」（一度も成功していない・定期なのに成功が止まった・支払い上限・待ち行列・同じキーの重なり・横展開漏れ。直し方は [health-watch.md](health-watch.md)） | このリポジトリ `health-watch.yml`（`scripts/health-watch.mjs`）と PC の `scripts/health-watch-pc.sh`（お互いを見張る。動いた印は `health-ping.yml`） | 毎日 09:41・21:41 JST（PC は6時間ごと） |
 | 個人データの漏えいの疑い・サービスの障害が起きたときの手順（法令の期限：速報3〜5日・確報30日。お客様への連絡の雛形つき。[incident-response.md](incident-response.md)） | このリポジトリの手順書（定期実行は無い。見つけた人が読む） | 起きたとき |
 | 有料サービスの公開前・月1の運用の点検（法令・Stripe の再試行・メールの認証・目標の数字・Workers の運用。[paid-launch-check.md](paid-launch-check.md)） | このリポジトリの手順書（定期実行は無い。公開前に読む。公開後は service-improve の月1の回） | 公開前・月1 |

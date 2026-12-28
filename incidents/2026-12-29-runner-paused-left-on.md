@@ -18,4 +18,5 @@ watchdog・runner-guard・health-watch のどれも、PAUSED が残っている�
 - [x] 直す: ランナー11本を start-repo-runners.sh と runner-guard.sh で起こし直した（PC 上の作業。12/29。PAUSED は確認した時点で、誰かが消したあとだった）
 - [x] 防ぐ: stop-runners.ps1・pause-all-ci.ps1 が PAUSED に時刻・呼んだ人・理由を書く（PC の `E:\actions-runner`。バックアップ `.bak-20261229`。この PR に写しを置かない）
 - [x] 見つける: watchdog が、PAUSED が2時間以上残っていたら watchdog.log に1時間に1回書き、PAUSED-ALERT.txt を作る（PC の `watchdog.ps1`、バックアップ `.bak-20261229`。試運転 -DryRun は通した。警告そのものは PAUSED を付けた状態ではまだ試していない。手順は `routines/ci-budget.md`「自前ランナー」）
+- [x] 見つける: PC が止まっていても動くクラウド側の見張りを足した。非公開リポジトリの queued が45分を超えると Issue を立てる（`.github/workflows/queue-watch.yml`・`scripts/ci-queue.mjs`。30分ごと。この PR）
 - [ ] 見つける: 警告を実際に出して確かめ、PAUSED-ALERT.txt があるとき、健全性の見張りの PC 側（`scripts/health-watch-pc.sh`）が印の note に載せ、Issue の先頭に出す（担当: 毎日の改善の回（shared-workflows）、期限: 2027-01-09）

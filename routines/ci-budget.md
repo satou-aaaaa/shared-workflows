@@ -44,7 +44,7 @@
 - 登録したら、先に check を1本回して通ってから変数を入れる。
 - PC が止まっていた・ランナーが動いているのに仕事を取らないときの自動の直し：`ci-selfhost/runner-guard.sh`（待ちが20分を超えたら Listener を止めて start-repo-runners.sh に起こし直させる／GitHub が24時間で取り消した実行を、枝の先頭が同じものだけ1回やり直す）。PC の watchdog.ps1 の `start-repo-runners.sh` の次の行で `bash /mnt/e/wsl/runner-guard.sh` を呼ぶ（PC のファイルなので satou さんの手で1回入れる）。
 
-- ランナーを意図して止めると `E:\actions-runner\PAUSED` が付き、watchdog・runner-guard は何も起こさない。PAUSED には作った時刻・呼んだ人・理由が書かれる。2時間以上残ると watchdog.log と `PAUSED-ALERT.txt` に出る。CI が queued のまま動かないときは、まず PAUSED を見る（消す＝`start-runners.cmd`）。止めたつもりのない PAUSED は消してよい（incidents/2026-12-29-runner-paused-left-on.md）。
+- ランナーを意図して止めると `E:\actions-runner\PAUSED` が付き、watchdog・runner-guard は何も起こさない。PAUSED には作った時刻・呼んだ人・理由が書かれる。2時間以上残ると watchdog.log と `PAUSED-ALERT.txt` に出る。CI が queued のまま動かないときは、まず PAUSED を見る（消す＝`start-runners.cmd`）。クラウド側の見張りは Actions「Queue watch」（`queue-watch.yml`・30分ごと）で、非公開リポジトリの queued が45分を超えると Issue「CI が待ちのまま（非公開リポジトリ）」を立てる（PC が止まっていても動く）。止めたつもりのない PAUSED は消してよい（incidents/2026-12-29-runner-paused-left-on.md）。
 
 ## 完了条件
 - Issue「Actions の無料枠」が閉じている（次の朝の Actions usage が下がったのを見て閉じる）か、月末の見込みが 100% 未満。
