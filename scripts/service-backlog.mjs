@@ -25,7 +25,7 @@ const section = (text, head) => {
 
 export function parseRoadmap(text) {
   const next = section(text, '次にやる').filter((l) => /^\d+\.\s/.test(l));
-  const actionable = next.filter((l) => !WAITING.test(l) && !/済み（PR/.test(l));
+  const actionable = next.filter((l) => !WAITING.test(l) && !/済み（PR/.test(l) && !/^\d+\.\s*✅/.test(l));
   const done = section(text, '済み');
   const dates = done.map((l) => /^- (\d{4}-\d{2}-\d{2})/.exec(l)?.[1]).filter(Boolean).sort();
   const wide = done.map((l) => /^- (\d{4}-\d{2}-\d{2}) 広い調査/.exec(l)?.[1]).filter(Boolean).sort();
@@ -69,6 +69,7 @@ function selfTest() {
 ## 次にやる（上から順に）
 0. **【聞く】フォーム**：待ち
 0. **途中でログイン**：済み（PR #1）
+9. ✅（2026-12-22 実装）**済みの印だけの項目**
 1. **印刷**
 2. **集計**
 3. **検索**
@@ -81,8 +82,8 @@ function selfTest() {
 1. **ここは別の節**
 `;
   const a = parseRoadmap(sample);
-  ok(a.items === 5, `項目の数: ${a.items}（別の節を数えた・小見出しの箇条書きを数えた）`);
-  ok(a.actionable === 3, `実装できる: ${a.actionable}（【聞く】と 済み（PR を除く）`);
+  ok(a.items === 6, `項目の数: ${a.items}（別の節を数えた・小見出しの箇条書きを数えた）`);
+  ok(a.actionable === 3, `実装できる: ${a.actionable}（【聞く】・済み（PR・先頭が ✅ の項目を除く）`);
   ok(a.lastDone === '2026-12-15' && a.lastWide === '2026-12-15', `日付: ${a.lastDone} ${a.lastWide}`);
   ok(judge(a, '2026-12-16').wide && /3件/.test(judge(a, '2026-12-16').why), '実装できる3件で広い調査にならない');
   const rich = { items: 9, actionable: 8, lastDone: '2026-12-15', lastWide: '2026-12-10' };
