@@ -168,6 +168,7 @@ menkyo-nenrei game
 menzei-ikura game
 mezame-omote game
 mizu-mamoru game
+mochinushi-kimari game
 moraisugi-kimari game
 mukashi-jikoku game
 mukashi-narabe game
