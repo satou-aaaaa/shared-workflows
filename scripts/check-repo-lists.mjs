@@ -41,6 +41,18 @@ for (const p of files) {
   });
 }
 
+// 2b. 手順書・ワークフローが「satou-aaaaa/名前」と書いているリポジトリが repos.txt に在るか（非公開は GITHUB_TOKEN で一覧が取れず、Common check が見られない。
+//     2026-12-30 new-games と tenbin-paid が repos.txt に無いまま、点検の対象から外れていた。incidents/2026-12-30-private-repos-missing-from-repos-txt.md）
+const NOT_IN_LIST = new Set(['shared-workflows', 'ops-backup', 'kotlin-csv', 'a', 'g', 'priv', 'pub']); // 自分・別の置き場・他人のもの・書き方の例
+const mentioned = new Map();
+for (const p of files) {
+  for (const m of read(p).matchAll(/satou-aaaaa\/([A-Za-z0-9][A-Za-z0-9._-]*)/g)) {
+    const n = m[1].replace(/\.$/, '');
+    if (!names.has(n) && !NOT_IN_LIST.has(n) && !/^game-[a-z]$/.test(n) && !mentioned.has(n)) mentioned.set(n, p);
+  }
+}
+for (const [n, p] of mentioned) errors.push(`${p}: satou-aaaaa/${n} と書いているが repos.txt に無い。足す（非公開なら private）。他人のものや書き方の例なら scripts/check-repo-lists.mjs の NOT_IN_LIST に足す`);
+
 // 3. ゲームの表
 const pp = read('routines/project-practices.md');
 const sec = pp.split(/^### ゲーム\s*$/m)[1]?.split(/^##/m)[0];

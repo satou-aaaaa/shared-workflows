@@ -80,6 +80,7 @@ Lint（`scripts/check-incidents.mjs`）が、見出し・種類・対策の形�
 新しい順。
 
 | 日付 | 種類 | 何が起きたか | 状態 |
+| 2026-12-30 | 検査の見逃し | [非公開の new-games と tenbin-paid が repos.txt に無く、点検の対象から外れていた](2026-12-30-private-repos-missing-from-repos-txt.md) | 対策中 |
 | 2026-12-30 | 検査の見逃し | [育てる回の残り件数が、済みの項目も数えて「実装してよい」と言っていた](2026-12-30-backlog-counts-done-items.md) | 対策中 |
 | 2026-12-29 | 検査の見逃し | [天秤の書の参考判例で、事件番号と掲載誌が裁判所のページと違っていた](2026-12-29-tenbin-cite-number-wrong.md) | 対策中 |
 | 2026-12-29 | 権限・設定 | [PC のランナーを止める印（PAUSED）が付いたままで、非公開リポジトリの CI が約1時間待ちになった](2026-12-29-runner-paused-left-on.md) | 対策中 |

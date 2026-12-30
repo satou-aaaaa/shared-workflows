@@ -180,6 +180,7 @@ nancho-yomi game
 nedan-timemachine game
 nemuri-kotsu game
 nenkin-shikumi game
+new-games private # 3D ゲーム「名付け師」（Godot）
 nijushi-sekki game
 nou-damasu game
 nukemichi-fusagi game
@@ -256,6 +257,7 @@ teigaku-flow private # 商用アプリ（Cloudflare Workers）
 teigaku-hyoka private # 商用アプリ（Cloudflare Workers）
 teko-tsuriai game
 tenbin game
+tenbin-paid private # 天秤の書の有料側（問題・API。コエドワークスへ移す途中）
 tenji-yomi game
 tenkizu-yomi game
 tenso-edawakare game
