@@ -141,6 +141,18 @@ jobs:
             return 0
           }
 
+          # ==settled-begin==
+          # Auto merge の失敗のあと、マージを待つ PR がもう1件も開いていないか（0=開いていない＝失敗は済んだこと 1=開いている・読めない）。
+          # main の Auto merge はほとんど skipped なので、失敗を人が別の道で解決しても「成功の実行」が出ず、手で閉じた Issue を
+          # 見回りが同じ失敗でまた立てていた（2026-12-28 hozon-kikan #30→#31。incidents/2026-12-31-automerge-issue-reopened-by-sweep.md）。
+          # PR も issues の一覧に入る（issues: write だけで読める）。読めないときは「開いている」と見なし、今までどおり知らせる
+          automerge_settled() {
+            local n
+            n=$(gh api "repos/${GH_REPO}/issues?state=open&per_page=100" --paginate --jq '[.[] | select(.pull_request != null)] | length' 2>/dev/null | paste -sd+ - | bc 2>/dev/null) || return 1
+            [ "$n" = 0 ]
+          }
+          # ==settled-end==
+
           # 1つのワークフローの1回の実行について、Issue を立てる・コメントする・閉じる
           report() {
             local wf=$1 conclusion=$2 url=$3 sha=$4 event=$5 rid=${6:-}
@@ -195,6 +207,12 @@ jobs:
               for r in $later; do
                 if real_success "$r"; then echo "${wf}: あとの実行 ${r} がもう成功しているので、実行 ${rid} の失敗は知らせない"; return 0; fi
               done
+            fi
+            # Auto merge だけ: マージを待つ PR がもう無いなら、失敗は済んだこととして知らせない（上の automerge_settled）
+            if [ "$wf" = "Auto merge" ] && [ "$conclusion" = "failure" ] && automerge_settled; then
+              echo "${wf}: 開いている PR が無いので、実行 ${rid:-?} の失敗は済んだこととして知らせない"
+              if [ -n "$num" ]; then gh issue close "$num" --comment "開いている PR が1件も無く、マージを待つものが残っていないので閉じます（失敗した実行: ${url}）"; fi
+              return 0
             fi
             # 同じ実行を2回知らせない（見回りと workflow_run の両方が同じ失敗を見ることがある）
             if [ -n "$num" ] && gh issue view "$num" --json body,comments --jq '[.body] + [.comments[].body] | join("\n")' | grep -qF "$url"; then
