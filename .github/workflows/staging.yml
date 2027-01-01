@@ -67,7 +67,7 @@ jobs:
           fi
           case "$DB_NAME" in *-stg) ;; *) echo "::error::検証の D1 の名前は -stg で終える（本番の DB を指さないため）: $DB_NAME"; exit 1 ;; esac
       - if: steps.keys.outputs.ready == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - if: steps.keys.outputs.ready == 'true'

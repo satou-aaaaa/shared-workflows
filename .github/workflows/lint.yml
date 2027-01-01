@@ -28,7 +28,7 @@ jobs:
             echo "::error::この PR には変更が1つも無い。push が断られていないか（git ls-remote の枝の先が手元と同じか）を確かめる"; exit 1
           fi
           echo "変更のあるファイル: $CHANGED"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # 手元と同じ準備の1コマンドで actionlint を入れる（版は scripts/setup.sh にだけ書く。準備の手順が古びたらここで気づく）
