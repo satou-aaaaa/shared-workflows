@@ -34,11 +34,11 @@
 | funka-level | 2026-12-25 | funka-level#33（週1・12/25。「ほど以上」） |
 | fuyo-ikura | 2026-12-25 | fuyo-ikura#27（週1・12/25。特定親族特別控除に説明） |
 | gairai-miwake | 2026-12-25 | gairai-miwake#30（週1・12/25。条件付も法律上は特定外来生物なので、正解が2つに読めたのを直した） |
-| gamen-no-wana |  |  |
-| ganseki-nakama |  |  |
-| gensen-ikura |  |  |
-| genso-kigo |  |  |
-| gogen-suiri |  | gogen-suiri#11（第3弾）（検査の指摘だけ直した。通しの読み合わせはまだ） |
+| gamen-no-wana | 2027-01-01 | 直す所なし（週1・1/1） |
+| ganseki-nakama | 2027-01-01 | ganseki-nakama#30（週1・1/1。片麻岩と結晶片岩の問いを読み分けられるように） |
+| gensen-ikura | 2027-01-01 | gensen-ikura#29（週1・1/1。旅費の手がかりの言葉） |
+| genso-kigo | 2027-01-01 | 直す所なし（週1・1/1） |
+| gogen-suiri | 2027-01-01 | gogen-suiri#11（第3弾）・直す所なし（週1・1/1） |
 | gurafu-minuki |  |  |
 | gyosei-kigen | 2026-11-21 | gyosei-kigen#3（第1弾） |
 | haigusha-ikura |  |  |
