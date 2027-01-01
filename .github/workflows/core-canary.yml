@@ -72,7 +72,7 @@ jobs:
           else echo "::notice::まだ index.html に写す形（core-remote.txt に足したあと、次の写しで切り替わる）。この PR の core.js では回さない"; fi
           # http の検査（ゲームのフォルダが / ）は ./game-core/ を読む
           mkdir -p game-core && cp ../game-core/core.js game-core/core.js
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.remote.outputs.on == 'true'
         with:
           node-version-file: game/.nvmrc
